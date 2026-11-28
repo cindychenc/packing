@@ -36,7 +36,7 @@ try:
           { name: 'Porto', label: 'Portugal', kind: 'place', country: 'Portugal', cc: 'PT', lat: 41.15, lng: -8.61 } ];
           window.SUITCASE_MAP_FAKE = true;
           // where ideas are: Milodon Cave is near Puerto Natales; a far-away 'Grey Glacier boat' must not be pinned
-          window.SUITCASE_IDEAS_FAKE = { 'milodon cave': { lat: -51.57, lng: -72.62 }, 'grey glacier boat': { lat: -45.0, lng: -72.0 } };""")
+          window.SUITCASE_IDEAS_FAKE = { 'milodon cave': { lat: -51.57, lng: -72.62 }, 'costa australis, puerto natales': { lat: -51.73, lng: -72.51, address: 'Av. Pedro Montt 262, Puerto Natales' }, 'grey glacier boat': { lat: -45.0, lng: -72.0 } };""")
         page.on('console', lambda m: m.type == 'error' and errors.append('console: ' + m.text))
         page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
         U = 'http://127.0.0.1:8000/'
@@ -508,6 +508,11 @@ try:
         page.click('.sf-del'); page.wait_for_function("!document.querySelector('.sf')")
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(not [x for x in db.get('stays', []) if x['name'] == 'Binhe Grand Hotel'] and page.is_visible('.bk-b'), 'Delete booking goes back to no stay')
+        page.click('.bk-b'); page.click('.bk-mark'); page.wait_for_selector('.sf')
+        page.fill('.sf-url', 'https://www.hostelworld.com/hostels/p/555/costa-australis'); page.click('.sf-go'); page.wait_for_selector('.sf-name')
+        ok(page.input_value('.sf-name') == 'Costa Australis' and 'Pedro Montt' in page.input_value('.sf-addr') and 'from the map' in page.inner_text('.sf'),
+           f"a page that can't be read: the address is looked up on the map ({page.input_value('.sf-addr')!r})")
+        page.click('.sf-x'); page.wait_for_selector('.bk-b')
         page.click('.bk-b'); page.click('.bk-arr'); page.wait_for_selector('.dpan .dp-box:has-text("Book on arrival")')
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(x['status'] == 'on arrival' for x in db.get('stays', [])) and 'On arrival' in page.inner_text('.pcard.live'), 'book on arrival is kept and shows in the rows')

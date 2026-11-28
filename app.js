@@ -1852,15 +1852,23 @@
       const { data, error } = await Promise.race([call, late]);
       if (!error && data && data.found) page = data;
     } catch (e) { /* not deployed or blocked: the link is enough */ }
+    // the page didn't say where it is (sites often block servers): look the hotel up on the map near the stop instead
+    let near = null;
+    if ((!page || !page.address) && f.kind !== 'rental') {
+      const nm = (page && page.name) || f.name, at = placeAt()[S.s.place];
+      if (nm && at) near = await PLACES.findNear(nm + ', ' + S.s.place, at, 40) || await PLACES.findNear(nm, at, 40);
+    }
     if (stayForm !== f) return;
     f.busy = false; f.open = true;
+    if (near && near.address) { f.address = near.address; f.lat = near.lat; f.lng = near.lng; }
     if (page) {
       if (page.name) f.name = page.name;
       if (page.address && f.kind !== 'rental') f.address = page.address;
       if (page.cin) f.cin = page.cin; if (page.cout) f.cout = page.cout;
       if (page.lat != null) { f.lat = page.lat; f.lng = page.lng; }
       f.msg = 'Filled in from the listing. Check the details below.';
-    } else f.msg = slow ? 'The listing took too long to answer. Check the details below.' : p.site ? 'Read what the link says. The page couldn’t be read, so check the rest below.' : 'Fill in the details below.';
+    } else if (near && near.address) f.msg = 'The listing page couldn’t be read, so the address is from the map. Check it below.';
+    else f.msg = slow ? 'The listing took too long to answer. Check the details below.' : p.site ? 'Read what the link says. The page couldn’t be read, so check the rest below.' : 'Fill in the details below.';
     paintSel();
   }
 

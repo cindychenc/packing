@@ -119,7 +119,7 @@
       if (!res.ok) return null;
       const f = ((await res.json()).features || [])[0], c = f && f.geometry && f.geometry.coordinates;
       if (!c) return null;
-      const hit = { lat: c[1], lng: c[0], name: f.properties && f.properties.name };
+      const pr = f.properties || {}, hit = { lat: c[1], lng: c[0], name: pr.name, address: pr.full_address || [pr.address, pr.place_formatted].filter(Boolean).join(', ') || '' };
       return km(hit, near) <= maxKm ? hit : null;
     } catch (e) { return null; }
   }
