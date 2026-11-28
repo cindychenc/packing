@@ -1678,7 +1678,9 @@
         h('button', { class: 'dp-ib', 'aria-label': 'Previous day', disabled: at <= 0, onclick: () => go(order[at - 1]) }, '‹'),
         h('button', { class: 'dp-ib', 'aria-label': 'Next day', disabled: at < 0 || at >= order.length - 1, onclick: () => go(order[at + 1]) }, '›')));
     return h('section', { class: 'dpan', 'aria-label': 'Day details: ' + dn + ' in ' + S.s.place },
-      head, planSec(S, row, stays, o), ideasOpen || selIdea ? pmap.card : null, staySec(S, stays, here, o), xferSec(S, row), notesSec(row));
+      head, planSec(S, row, stays, o), ideasOpen || selIdea ? pmap.card : null, staySec(S, stays, here, o), xferSec(S, row), notesSec(row),
+      h('div', { class: 'dp-foot' }, h('button', { class: 'dp-rm', onclick: () => { const res = LAYOUT.removeDay(currentLayout(), curPhase, S.j); if (!res.error) closeDay(); tryLayout(res); } },
+        'Remove this day'), h('span', { class: 'muted' }, S.s.n > 1 ? S.s.place + ' becomes ' + plural(S.s.n - 1, 'night') : 'This is the only night in ' + S.s.place + ', so the stop goes too')));
   }
   function markSel(id) { document.querySelectorAll('.pcard.live .f-row[data-day]').forEach(r => { r.classList.toggle('sel', r.dataset.day === id); if (r.hasAttribute('aria-expanded')) r.setAttribute('aria-expanded', String(r.dataset.day === id)); }); }
   function closeDay() { selDay = null; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false;
@@ -1698,18 +1700,23 @@
       h('span', { class: 'dp-ft' }, x.text), x.time ? h('span', { class: 'dp-tm' }, h('i', null, x.pre), ' ' + x.time) : null);
     const parts = String(row.plan || '').split(' · ').map(t => t.trim()).filter(Boolean);
     const save = list => setDayPlan(row.id, list.join(' · '));
-    let dragFrom = null;
     const lines = parts.map((t, i) => {
       const inp = h('input', { class: 'dp-in', value: t, 'aria-label': 'Plan item ' + (i + 1) });
       inp.addEventListener('change', () => { const v = inp.value.trim(), next = parts.slice(); if (v) next[i] = v; else next.splice(i, 1); save(next); });
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
-      const el = h('div', { class: 'dp-row', draggable: 'true' }, h('span', { class: 'dp-grip', title: 'Drag to reorder', 'aria-hidden': 'true' }, '⋮⋮'), inp,
+      const grip = h('span', { class: 'dp-grip', title: 'Drag to reorder', 'aria-hidden': 'true' }, '⋮⋮');
+      const el = h('div', { class: 'dp-row', 'data-i': String(i) }, grip, inp,
         row.plan_auto && i === 0 ? h('span', { class: 'f-auto', title: 'Filled in from your route', role: 'img', 'aria-label': 'Filled in from your route' }, svg(AUTO_ICON)) : null,
         h('button', { class: 'dp-x', 'aria-label': 'Remove ' + t, onclick: () => save(parts.filter((_, q) => q !== i)) }, '×'));
-      el.addEventListener('dragstart', e => { dragFrom = i; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(i)); } catch (er) { /* old browsers */ } });
-      el.addEventListener('dragover', e => { if (dragFrom !== null) { e.preventDefault(); el.classList.add('over'); } });
-      el.addEventListener('dragleave', () => el.classList.remove('over'));
-      el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('over'); if (dragFrom === null || dragFrom === i) return; const next = parts.slice(), [m] = next.splice(dragFrom, 1); next.splice(i, 0, m); dragFrom = null; save(next); });
+      // drag the grip with a mouse, a finger or a pen (pointer events, so it works on touch screens too)
+      let over = null;
+      const mark = k => { document.querySelectorAll('.dpan .dp-row.over').forEach(x => x.classList.remove('over')); over = k; if (k !== null && k !== i) { const x = document.querySelector('.dpan .dp-row[data-i="' + k + '"]'); if (x) x.classList.add('over'); } };
+      grip.addEventListener('pointerdown', e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); el.classList.add('dragging'); over = i; });
+      grip.addEventListener('pointermove', e => { if (!el.classList.contains('dragging')) return;
+        const hit = document.elementFromPoint(e.clientX, e.clientY), r = hit && hit.closest('.dpan .dp-row[data-i]'); if (r) mark(+r.dataset.i); });
+      const end = ok => { if (!el.classList.contains('dragging')) return; el.classList.remove('dragging'); const to = over; mark(null);
+        if (ok && to !== null && to !== i) { const next = parts.slice(), [m] = next.splice(i, 1); next.splice(to, 0, m); save(next); } };
+      grip.addEventListener('pointerup', () => end(true)); grip.addEventListener('pointercancel', () => end(false));
       return el;
     });
     const add = h('input', { class: 'dp-in', placeholder: 'Add to the plan…', 'aria-label': 'Add to the plan for ' + selDayName(S.st + S.j) });
@@ -1993,7 +2000,7 @@
       stay = h('span', { class: 'f-stay' + (lab || !x ? '' : ' cont') + (x && x.status === 'booked' ? ' ok' : '') },
         lab ? h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none'), title: x && x.status === 'booked' ? 'Stay · ' + lab : lab === 'On arrival' ? 'Book on arrival' : 'No stay booked' }, bedI, lab) : null);
     }
-    const el = h('div', { class: rowCls + (sugg ? ' hass' : '') + (stay ? ' hasstay' : ''), 'data-day': d.id }, ...[box, col, stay, rm].filter(Boolean));
+    const el = h('div', { class: rowCls + (sugg ? ' hass' : '') + (stay ? ' hasstay' : ''), 'data-day': d.id }, ...[box, col, stay].filter(Boolean));   // removing a day is in its panel
     // clicking a day opens it (its details beside, the map zoomed to its stop); clicking it again closes it
     if (o.place) { el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-expanded', String(selDay === d.id));
       el.addEventListener('click', e => { if (e.target.closest('button,a')) return; selectDay(d.id); });
