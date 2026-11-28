@@ -867,18 +867,22 @@
 
   /* ───────────── trip page ───────────── */
   async function loadTrip(id) {
-    const [t, d, p, pl, si] = await Promise.all([
+    const [t, d, p, pl, si, st, tr, pv] = await Promise.all([
       sb.from('trips').select('*').eq('id', id).maybeSingle(),
       sb.from('days').select('*').eq('trip_id', id).order('idx', { ascending: true }),
       sb.from('phases').select('*').eq('trip_id', id).order('sort', { ascending: true }),
       sb.from('places').select('name,lat,lng,country').eq('trip_id', id),
-      sb.from('stop_ideas').select('*').eq('trip_id', id).order('sort', { ascending: true })
+      sb.from('stop_ideas').select('*').eq('trip_id', id).order('sort', { ascending: true }),
+      sb.from('stays').select('*').eq('trip_id', id),
+      sb.from('transfers').select('*').eq('trip_id', id),
+      sb.from('booking_private').select('*').eq('trip_id', id)
     ]);
     const err = t.error || d.error || p.error;
     if (err) throw err;
     if (!t.data) return null;
     datesFor(t.data, d.data);
-    return { trip: t.data, days: d.data, phases: p.data, places: pl.error ? [] : (pl.data || []), ideas: si.error ? [] : (si.data || []) };   // no stop_ideas table yet (migration 005 not run): no ideas
+    return { trip: t.data, days: d.data, phases: p.data, places: pl.error ? [] : (pl.data || []), ideas: si.error ? [] : (si.data || []),
+      stays: st.error ? [] : (st.data || []), transfers: tr.error ? [] : (tr.data || []), priv: pv.error ? [] : (pv.data || []) };   // no stop_ideas table yet (migration 005 not run): no ideas
   }
   // Each day's date (only on the client): the trip's start date + its position. None while the trip has no dates.
   function datesFor(trip, days) {
@@ -887,7 +891,7 @@
 
   async function tripView(id, tab) {
     if (!tripData || tripData.trip.id !== id) {
-      loading(); editingDates = false; settingStart = false; curPhase = 0; lastPhase = 0; addingPhase = false; selDay = null; selIdea = null; resetDraft(); if (pendingStop) { draft.text = pendingStop.name; draft.pick = pendingStop; pendingStop = null; }
+      loading(); editingDates = false; settingStart = false; curPhase = 0; lastPhase = 0; addingPhase = false; selDay = null; selIdea = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; resetDraft(); if (pendingStop) { draft.text = pendingStop.name; draft.pick = pendingStop; pendingStop = null; }
       try { tripData = await loadTrip(id); }
       catch (e) { show(topbar(), h('main', null, h('div', { class: 'notice warn' }, 'Couldn\'t load this trip: ' + errText(e)))); return; }
       if (!tripData) {
@@ -1161,6 +1165,7 @@
      The tabs are the phase list (click = pick), each as wide as its phase is long. The picked phase is a card
      with its stops and days; a map of its stops sits on the right. Stops are runs of days with the same place (layout.js). */
   const PLACES = window.SuitcasePlaces;
+  const LISTING = window.LISTING;
   let curPhase = 0;          // index of the phase card in focus
   let lastPhase = 0;         // for the slide-in direction
   let addingPhase = false;   // the blank "Add a phase" card is in focus
@@ -1249,9 +1254,10 @@
       const mineI = s.place ? ideasFor(s.place, p.id) : [], recI = mineI.filter(REC);
       const pool = (recI.length ? recI : mineI.filter(x => x.source === 'top')).filter(x => !planIdx(p, s).has(normIdea(x.text)));   // Top visited stands in when the route gave none
       let emptyN = 0;
+      const sStays = s.place ? stopStays({ p, s }) : [];
       for (let j = s.start; j < s.start + s.n; j++) {
         const sugg = live && s.place && !p.days[j].plan && pool.length ? pool[emptyN++ % pool.length] : null;
-        flow.append(flowDay(L, i, j, st + j, fmt, live, !s.place, j === s.start ? leg : null, { place: s.place, sugg, first: j === s.start }));
+        flow.append(flowDay(L, i, j, st + j, fmt, live, !s.place, j === s.start ? leg : null, { place: s.place, sugg, first: j === s.start, stays: sStays, off: j - s.start }));
       }
     });
     if (live) flow.append(stopRow({ placeholder: 'Add next stop', ghostFrom: st + p.days.length, fmt, lastPhase: i === L.phases.length - 1,
@@ -1352,9 +1358,9 @@
     return { L, p, j, s, st: LAYOUT.startIdx(L, curPhase) };
   }
   function selectDay(id) {
-    if (selDay === id) return;
-    selDay = id; selIdea = null; selCat = null;
-    document.querySelectorAll('.pcard.live .f-row[data-day]').forEach(r => r.classList.toggle('sel', r.dataset.day === id));
+    if (selDay === id) { closeDay(); return; }   // clicking the open day again closes it
+    selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false;
+    markSel(id);
     paintSel();
   }
   const placeAt = () => { const at = {}; (tripData.places || []).forEach(x => { if (x.lat != null) at[x.name] = x; }); return at; };
@@ -1378,11 +1384,12 @@
       pmap.el = h('div', { class: 'pmap-in', role: 'img' });
       pmap.tag = h('span', { class: 'pmap-tag' });
       pmap.card = h('div', { class: 'pmi hidden', role: 'region' });
+      pmap.panel = h('div', { class: 'pmap-panel' });
     }
     pmap.el.setAttribute('aria-label', 'Map of the stops in this phase: ' + pts.map(x => x.place).join(', '));
     pmap.phaseTag = LAYOUT.nameOf(L, curPhase);
     pmap.nStops = stops.length;
-    const box = h('div', { class: 'pmap' }, pmap.el, pmap.tag, pmap.card);
+    const box = pmap.box = h('div', { class: 'pmap' + (selInfo() ? ' wp' : '') }, pmap.el, pmap.tag, pmap.panel);
     const bounds = () => { let a = [180, 90], b = [-180, -90]; pts.forEach(x => { a = [Math.min(a[0], x.lng), Math.min(a[1], x.lat)]; b = [Math.max(b[0], x.lng), Math.max(b[1], x.lat)]; });
       if (a[0] === b[0] && a[1] === b[1]) { a = [a[0] - 1, a[1] - 1]; b = [b[0] + 1, b[1] + 1]; } return [a, b]; };
     pmap.bounds = bounds();
@@ -1505,12 +1512,12 @@
   }
 
   function paintSel() {
-    if (!pmap.card || !pmap.card.isConnected) return;
+    if (!pmap.panel || !pmap.panel.isConnected) return;
     const S = selInfo(), all = S ? ideasFor(S.s.place, S.p.id) : [];
     const rec = all.filter(REC).slice(0, 6), cats = S ? ['you', 'top'] : [];
     if (S) setTimeout(() => placeIdeas(S.s.place), 0);
     if (selCat && !cats.includes(selCat)) selCat = null;
-    const whole = () => { selDay = null; selIdea = null; selCat = null; document.querySelectorAll('.pcard.live .f-row.sel').forEach(r => r.classList.remove('sel')); paintSel(); };
+    const whole = closeDay;
     pmap.tag.replaceChildren(...[S ? pmap.phaseTag + ' · ' + S.s.place : pmap.phaseTag + ' · ' + plural(pmap.nStops, 'stop'),
       S ? h('button', { class: 'pmap-z', onclick: whole }, 'Whole phase') : null].filter(Boolean));
     let rows = [];
@@ -1574,7 +1581,12 @@
       pmap.card.replaceChildren(...kids.filter(Boolean));   // replaceChildren would print a null
       pmap.card.setAttribute('aria-label', 'Ideas for ' + dn + ' in ' + S.s.place);
       pmap.card.classList.remove('hidden');
-    } else { pmap.card.classList.add('hidden'); pmap.card.replaceChildren(); pmap.morePins = []; }
+      // the day's details take the map's place; the map stays as a strip on top
+      const sc = pmap.box ? pmap.box.scrollTop : 0, was = pmap.box && pmap.box.classList.contains('wp');
+      pmap.panel.replaceChildren(dayPanel(S));
+      if (pmap.box) { pmap.box.classList.add('wp'); if (was) pmap.box.scrollTop = sc; else pmap.box.scrollTop = 0; }
+    } else { pmap.card.classList.add('hidden'); pmap.card.replaceChildren(); pmap.morePins = []; pmap.panel.replaceChildren(); if (pmap.box) pmap.box.classList.remove('wp'); }
+    if (pmap.gl) setTimeout(() => pmap.gl.resize(), 0);
     camera(S, rows);
   }
   function camera(S, rows) {
@@ -1589,18 +1601,345 @@
     pmap.zoomed = true; pmap.el.classList.toggle('zoomed', rows.length > 0);
     // the stop and its pinned ideas fit in the top part of the map, above the ideas card
     const pins = rows.concat(pmap.morePins || []).filter(x => x.lat != null);
-    const pad = { top: 60, left: 50, right: 50, bottom: rows.length || pins.length ? Math.round((pmap.el.clientHeight || 600) * .45) + 20 : 50 };
-    if (pins.length) {
+    // where you sleep at this stop: booked stays with a place on the map, and the one being filled in
+    const hotels = stopStays(S).filter(x => x.status === 'booked' && x.lat != null).map(x => ({ lat: x.lat, lng: x.lng, title: x.name }));
+    if (stayForm && stayForm.lat != null && stayForm.day === selDay) hotels.push({ lat: stayForm.lat, lng: stayForm.lng, title: stayForm.name || 'Your stay' });
+    const fit = pins.concat(hotels);
+    const pad = { top: 24, left: 40, right: 40, bottom: 24 };   // the map is a strip above the day's details
+    if (fit.length) {
       let a = [pt.lng, pt.lat], b = [pt.lng, pt.lat];
-      pins.forEach(x => { a = [Math.min(a[0], x.lng), Math.min(a[1], x.lat)]; b = [Math.max(b[0], x.lng), Math.max(b[1], x.lat)]; });
+      fit.forEach(x => { a = [Math.min(a[0], x.lng), Math.min(a[1], x.lat)]; b = [Math.max(b[0], x.lng), Math.max(b[1], x.lat)]; });
       m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
       m.fitBounds([a, b], { padding: pad, maxZoom: 12, duration: 600 });
-    } else m.easeTo({ center: [pt.lng, pt.lat], zoom: 10, padding: { top: 0, left: 0, right: 0, bottom: pad.bottom }, duration: 600 });
+    } else m.easeTo({ center: [pt.lng, pt.lat], zoom: 11, padding: { top: 0, left: 0, right: 0, bottom: 0 }, duration: 600 });
     pins.forEach(x => {
       const el = h('button', { class: 'pmk-i ' + x.st + (selIdea === x.id ? ' on' : ''), title: x.title, 'aria-label': 'Idea: ' + x.title + (x.status ? ' (' + x.status + ')' : ''),
         onclick: e => { e.stopPropagation(); selIdea = selIdea === x.id ? null : x.id; paintSel(); } }, x.here ? '✓' : x.letter);
       pmap.marks.push(new pmap.mb.Marker({ element: el }).setLngLat([x.lng, x.lat]).addTo(m));
     });
+    hotels.forEach(x => pmap.marks.push(new pmap.mb.Marker({ element: h('span', { class: 'pmk-h', title: x.title, role: 'img', 'aria-label': 'Stay: ' + x.title }, 'H') }).setLngLat([x.lng, x.lat]).addTo(m)));
+  }
+
+
+  /* ───────────── The day panel ("5b" A on the canvas) ─────────────
+     Picking a day opens its details where the map was; the map shrinks to a strip on top, zoomed to the stop.
+     Plan (fixed times from bookings, then your lines), ideas on demand, where you sleep, how you get around, notes.
+     Stays and transfers are pinned to a day (day_id), so they work before the trip has dates. */
+  let ideasOpen = false;     // the ideas card under the plan is open
+  let bkMenu = false;        // the "Book a stay" menu is open
+  let stayForm = null;       // the stay being added or edited (see stayFormFor)
+  let rngOpen = false, rngPick = null;   // the stay's date calendar, and its first click
+  const BED = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 15h18M7 10V7h4v3"/></svg>';
+  const LOCK = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  const KINDS = [['site', 'Booking site'], ['rental', 'Home rental'], ['direct', 'Direct with the hotel'], ['camping', 'Camping'], ['other', 'Other']];
+  const BOOK_SITES = ['Booking.com', 'Hostelworld', 'Agoda', 'Expedia', 'Hotels.com', 'Trip.com', 'Other site'];
+  const RENT_SITES = ['Airbnb', 'VRBO', 'Other'];
+  const MODES = [['train', 'Train'], ['bus', 'Bus'], ['drive', 'Shared taxi'], ['drive', '4WD'], ['fly', 'Flight'], ['boat', 'Ferry']];
+  const hm5 = t => (t ? String(t).slice(0, 5) : '');
+
+  // the stop's days, and each stay at it as offsets into them (a stay pinned to a day outside this stop isn't here)
+  function stopStays(S) {
+    const ids = []; for (let j = S.s.start; j < S.s.start + S.s.n; j++) ids.push(S.p.days[j].id);
+    return (tripData.stays || []).map(x => { const o = ids.indexOf(x.day_id); return o < 0 ? null : Object.assign({}, x, { off: o, n: Math.max(1, Math.min(x.nights || 1, ids.length - o)) }); })
+      .filter(Boolean).sort((a, b) => a.off - b.off);
+  }
+  const stayOn = (list, o) => list.find(x => o >= x.off && o < x.off + x.n) || null;
+  const dayDate = idx => LAYOUT.dateAt(tripData.trip.start_date, idx);
+  const privFor = id => (tripData.priv || []).find(x => x.booking_type === 'stay' && x.booking_id === id) || {};
+
+  // the transfer into a stop on its first day, from the route (the first day's plan says how: "Fly from …")
+  function legInto(S) {
+    if (S.j !== S.s.start) return null;
+    let prev = null; const L = S.L;
+    const stops = []; L.phases.forEach((q, i) => LAYOUT.stopsOf(q).forEach(s => { if (s.place) stops.push({ i, s, q }); }));
+    const k = stops.findIndex(x => x.i === curPhase && x.s.start === S.s.start);
+    if (k > 0) prev = stops[k - 1].s.place;
+    if (!prev || prev === S.s.place) return null;
+    const plan = S.p.days[S.j].plan || '', mode = legMode(plan);
+    return { from: prev, to: S.s.place, mode, label: (LEG_NAME[mode] || 'Travel') + ' · ' + prev + ' → ' + S.s.place };
+  }
+  const LEG_NAME = { fly: 'Flight', train: 'Train', bus: 'Bus', drive: 'Drive', boat: 'Ferry', hike: 'Hike', any: 'Travel' };
+  const nextStopOf = S => { const L = S.L, all = []; L.phases.forEach((q, i) => LAYOUT.stopsOf(q).forEach(s => { if (s.place) all.push({ i, s }); }));
+    const k = all.findIndex(x => x.i === curPhase && x.s.start === S.s.start); return k >= 0 && all[k + 1] ? all[k + 1].s.place : null; };
+
+  function dayPanel(S) {
+    const d = S.p.days[S.j], row = tripData.days.find(x => x.id === d.id) || d, idx = S.st + S.j, o = S.j - S.s.start, dn = selDayName(idx);
+    const stays = stopStays(S), here = stayOn(stays, o);
+    // ‹ › go through the phase's days at stops
+    const order = []; LAYOUT.stopsOf(S.p).forEach(s => { if (s.place) for (let j = s.start; j < s.start + s.n; j++) order.push(S.p.days[j].id); });
+    const at = order.indexOf(d.id);
+    const go = id => { if (!id) return; selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false;
+      markSel(id); paintSel(); };
+    const head = h('div', { class: 'dp-head' },
+      h('div', { class: 'dp-t' }, h('button', { class: 'dp-crumb', onclick: closeDay }, '‹ ' + pmap.phaseTag + ' · whole phase'),
+        h('b', null, (tripData.trip.start_date ? dn : 'Day ' + (idx + 1)) + ' · ' + S.s.place),
+        h('span', { class: 'dp-sub' }, plural(S.s.n, 'night') + ' in ' + S.s.place)),
+      h('span', { class: 'dp-nav' },
+        h('button', { class: 'dp-ib', 'aria-label': 'Previous day', disabled: at <= 0, onclick: () => go(order[at - 1]) }, '‹'),
+        h('button', { class: 'dp-ib', 'aria-label': 'Next day', disabled: at < 0 || at >= order.length - 1, onclick: () => go(order[at + 1]) }, '›')));
+    return h('section', { class: 'dpan', 'aria-label': 'Day details: ' + dn + ' in ' + S.s.place },
+      head, planSec(S, row, stays, o), ideasOpen || selIdea ? pmap.card : null, staySec(S, stays, here, o), xferSec(S, row), notesSec(row));
+  }
+  function markSel(id) { document.querySelectorAll('.pcard.live .f-row[data-day]').forEach(r => { r.classList.toggle('sel', r.dataset.day === id); if (r.hasAttribute('aria-expanded')) r.setAttribute('aria-expanded', String(r.dataset.day === id)); }); }
+  function closeDay() { selDay = null; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false;
+    markSel(null); paintSel(); }
+
+  /* Plan: what's fixed by a booking (check out, arrive, check in) can't be moved; your own lines can be edited,
+     dragged into a new order or removed. */
+  function planSec(S, row, stays, o) {
+    const fixed = [], late = [];
+    const prevStay = o > 0 ? stayOn(stays, o - 1) : null, nowStay = stayOn(stays, o);
+    if (prevStay && prevStay.status === 'booked' && prevStay !== nowStay) fixed.push({ pre: 'by', time: hm5(prevStay.check_out_time) || '11:00', text: 'Check out · ' + prevStay.name });
+    const leg = legInto(S);
+    const xf = (tripData.transfers || []).find(x => x.day_id === row.id && !x.label);
+    if (leg) fixed.push({ pre: 'arrive', time: hm5(xf && xf.arrives), text: leg.label.replace(/ → .*/, '') + ' from ' + leg.from });
+    if (nowStay && nowStay.status === 'booked' && nowStay.off === o) late.push({ pre: 'from', time: hm5(nowStay.check_in_time) || '14:00', text: 'Check in · ' + nowStay.name });
+    const lock = x => h('div', { class: 'dp-row fixed', title: 'Fixed by a booking · can’t be moved' }, h('span', { class: 'dp-lock' }, svg(LOCK)),
+      h('span', { class: 'dp-ft' }, x.text), x.time ? h('span', { class: 'dp-tm' }, h('i', null, x.pre), ' ' + x.time) : null);
+    const parts = String(row.plan || '').split(' · ').map(t => t.trim()).filter(Boolean);
+    const save = list => setDayPlan(row.id, list.join(' · '));
+    let dragFrom = null;
+    const lines = parts.map((t, i) => {
+      const inp = h('input', { class: 'dp-in', value: t, 'aria-label': 'Plan item ' + (i + 1) });
+      inp.addEventListener('change', () => { const v = inp.value.trim(), next = parts.slice(); if (v) next[i] = v; else next.splice(i, 1); save(next); });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+      const el = h('div', { class: 'dp-row', draggable: 'true' }, h('span', { class: 'dp-grip', title: 'Drag to reorder', 'aria-hidden': 'true' }, '⋮⋮'), inp,
+        row.plan_auto && i === 0 ? h('span', { class: 'f-auto', title: 'Filled in from your route', role: 'img', 'aria-label': 'Filled in from your route' }, svg(AUTO_ICON)) : null,
+        h('button', { class: 'dp-x', 'aria-label': 'Remove ' + t, onclick: () => save(parts.filter((_, q) => q !== i)) }, '×'));
+      el.addEventListener('dragstart', e => { dragFrom = i; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(i)); } catch (er) { /* old browsers */ } });
+      el.addEventListener('dragover', e => { if (dragFrom !== null) { e.preventDefault(); el.classList.add('over'); } });
+      el.addEventListener('dragleave', () => el.classList.remove('over'));
+      el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('over'); if (dragFrom === null || dragFrom === i) return; const next = parts.slice(), [m] = next.splice(dragFrom, 1); next.splice(i, 0, m); dragFrom = null; save(next); });
+      return el;
+    });
+    const add = h('input', { class: 'dp-in', placeholder: 'Add to the plan…', 'aria-label': 'Add to the plan for ' + selDayName(S.st + S.j) });
+    add.addEventListener('keydown', e => { if (e.key === 'Enter' && add.value.trim()) { const v = add.value.trim(); add.value = ''; save(parts.concat([v])); setTimeout(() => { const a = document.querySelector('.dpan .dp-add .dp-in'); if (a) a.focus(); }, 30); } });
+    const nIdeas = ideasFor(S.s.place, S.p.id).length;
+    const see = h('button', { class: 'dp-see', 'aria-expanded': String(ideasOpen || !!selIdea), onclick: () => { ideasOpen = !(ideasOpen || selIdea); selIdea = null; selCat = null; paintSel(); } },
+      h('span', { class: 'f-sgi', 'aria-hidden': 'true' }, '✦'), ' ' + (ideasOpen || selIdea ? 'Hide ideas' : 'See ideas'));
+    return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Plan', h('span', null, parts.length > 1 ? 'Drag ⋮⋮ to reorder' : '')),
+      h('div', { class: 'dp-list' }, ...fixed.map(lock), ...lines, ...late.map(lock), h('div', { class: 'dp-row dp-add' }, h('span', { class: 'dp-grip', 'aria-hidden': 'true' }, '+'), add, nIdeas || S.s.place ? see : null)));
+  }
+
+  /* Where you sleep: nothing yet (search a site, mark it booked, or book on arrival), the form, or the stay with Edit. */
+  function staySec(S, stays, here, o) {
+    const sh = h('div', { class: 'dp-sh' }, 'Stay', h('span', null, here && here.status === 'booked' ? 'Night ' + (o - here.off + 1) + ' of ' + here.n : ''));
+    const box = (cls, ...kids) => h('div', { class: 'dp-box ' + cls }, ...kids);
+    const bed = on => h('span', { class: 'dp-bed' + (on ? ' on' : '') }, svg(BED));
+    if (stayForm && stayForm.day === selDay) return h('div', { class: 'dp-sec' }, sh, stayFormBox(S, stays));
+    if (here && here.status === 'on arrival') return h('div', { class: 'dp-sec' }, sh, box('dp-empty', h('span', { class: 'dp-bh' }, bed(false),
+      h('span', { class: 'dp-bt' }, h('b', null, 'Book on arrival'), h('span', { class: 'muted' }, 'You’ll find a place when you get to ' + S.s.place)),
+      h('button', { class: 'dp-edit', onclick: () => delStay(here.id, 'Back to no stay') }, 'Change'))));
+    if (here && here.status === 'booked') return h('div', { class: 'dp-sec' }, sh, box('', h('span', { class: 'dp-bh' }, bed(true), h('b', { class: 'dp-bn' }, here.name || 'Booked'),
+      h('button', { class: 'dp-edit', onclick: () => { stayForm = stayFormFor(S, stays, here); bkMenu = false; paintSel(); } }, 'Edit'))));
+    // nothing booked for this night
+    const first = S.st + S.s.start, ci = dayDate(first + o), co = dayDate(first + S.s.n);
+    const menu = bkMenu ? h('div', { class: 'bk-m', role: 'menu' },
+      ...LISTING.searches(S.s.place, ci, co).map(x => h('a', { class: 'bk-o', role: 'menuitem', href: x.href, target: '_blank', rel: 'noopener', title: 'Search ' + x.name + ' for ' + S.s.place }, h('span', null, x.name), h('span', { class: 'bk-x', 'aria-hidden': 'true' }, '↗'))),
+      h('div', { class: 'bk-f' },
+        h('button', { class: 'bk-mark', onclick: () => { bkMenu = false; stayForm = stayFormFor(S, stays, null); paintSel(); } }, 'Mark as booked'),
+        h('button', { class: 'bk-arr', onclick: () => { bkMenu = false; onArrival(S, stays); } }, 'Book on arrival'))) : null;
+    return h('div', { class: 'dp-sec' }, sh, box('dp-empty', h('span', { class: 'dp-bh' }, bed(false), h('b', null, 'No stay booked')),
+      h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(bkMenu), onclick: () => { bkMenu = !bkMenu; paintSel(); } }, h('span', null, 'Book a stay'), h('span', { 'aria-hidden': 'true' }, '▾')), menu)));
+  }
+
+  // A new stay starts from this day to the end of the stop; an existing one opens with what was saved.
+  function stayFormFor(S, stays, x) {
+    if (x) { const pv = privFor(x.id); return { day: selDay, edit: x.id, kind: x.kind || 'site', site: x.booked_via || '', url: pv.listing_url || '', name: x.name || '', address: x.address || '',
+      cin: hm5(x.check_in_time) || '14:00', cout: hm5(x.check_out_time) || '11:00', notes: pv.notes || '', contact: pv.contact || '', start: x.off, n: x.n, lat: x.lat, lng: x.lng, open: true, datesSet: true }; }
+    const o = S.j - S.s.start;
+    return { day: selDay, edit: null, kind: 'site', site: '', url: '', name: '', address: '', cin: '14:00', cout: '11:00', notes: '', contact: '', start: o, n: S.s.n - o, open: false, datesSet: false };
+  }
+  // what's typed in the form, so a re-render (switching type, picking dates) keeps it
+  function keepForm() {
+    const f = stayForm, q = c => document.querySelector('.dpan ' + c); if (!f) return;
+    [['name', '.sf-name'], ['address', '.sf-addr'], ['cin', '.sf-cin'], ['cout', '.sf-cout'], ['url', '.sf-url'], ['notes', '.sf-notes'], ['contact', '.sf-contact'], ['site', '.sf-site']]
+      .forEach(([k, c]) => { const el = q(c); if (el) f[k] = el.value; });
+  }
+  const rerender = () => { keepForm(); paintSel(); };
+  function stayFormBox(S, stays) {
+    const f = stayForm, K = f.kind, link = K === 'site' || K === 'rental', open = !link || f.open;
+    const sel = (cls, opts, cur, onch, label) => { const el = h('select', { class: 'sf-in ' + cls, 'aria-label': label }, ...opts.map(([v, t]) => h('option', { value: v, selected: v === cur ? true : null }, t)));
+      el.addEventListener('change', () => onch(el.value)); return el; };
+    const field = (label, el) => h('label', { class: 'sf-l' }, h('span', null, label), el);
+    const inp = (cls, v, ph, label, type) => h('input', { class: 'sf-in ' + cls, value: v || '', placeholder: ph || '', 'aria-label': label, type: type || 'text' });
+    const kindSel = sel('sf-kind', KINDS, K, v => { keepForm(); f.kind = v; paintSel(); }, 'Booked on');
+    const urlIn = inp('sf-url', f.url, 'Paste the link', K === 'rental' ? 'Listing URL' : 'Booking URL', 'url');
+    urlIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); autoFill(S); } });
+    const urlRow = link ? field(K === 'rental' ? 'Listing URL' : 'Booking URL', h('span', { class: 'sf-urlrow' }, urlIn,
+      h('button', { class: 'sf-go', disabled: f.busy ? true : null, onclick: () => autoFill(S) }, f.busy ? 'Reading…' : 'Auto fill'))) : null;
+    const note = f.msg ? h('span', { class: 'sf-msg' + (f.msgBad ? ' bad' : ''), role: f.msgBad ? 'alert' : 'status' }, f.msg) : null;
+    const ld = f.linkDates ? h('span', { class: 'sf-msg' }, 'Link says ' + rangeText(S, f.linkDates.start, f.linkDates.n) + ' ',
+      h('button', { class: 'link-btn', onclick: () => { keepForm(); f.start = f.linkDates.start; f.n = f.linkDates.n; f.linkDates = null; paintSel(); } }, 'Use these')) : null;
+    const tog = link ? h('button', { class: 'sf-tog', 'aria-expanded': String(open), onclick: () => { keepForm(); f.open = !open; paintSel(); } },
+      h('span', null, open ? 'Hide details' : 'Or enter details manually'), h('span', { 'aria-hidden': 'true' }, open ? '▴' : '▾')) : null;
+    const nameLbl = K === 'camping' ? 'Campground name' : K === 'rental' ? 'Listing name' : 'Stay name';
+    const rest = open ? h('div', { class: 'sf-rest' },
+      field(nameLbl, inp('sf-name', f.name, K === 'camping' ? 'e.g. Pine Lake campground' : K === 'rental' ? 'e.g. Courtyard loft near the old town' : 'e.g. Zhangye Binhe Hotel', nameLbl)),
+      K === 'site' ? field('Booking site', sel('sf-site', BOOK_SITES.map(x => [x, x]), f.site || 'Booking.com', v => { f.site = v; }, 'Booking site')) : null,
+      K === 'rental' ? field('Rental site', sel('sf-site', RENT_SITES.map(x => [x, x]), f.site || 'Airbnb', v => { f.site = v; }, 'Rental site')) : null,
+      K !== 'rental' ? field(K === 'camping' ? 'Location' : 'Address', h('textarea', { class: 'sf-in sf-addr', rows: 2, placeholder: K === 'camping' ? 'Campground address or GPS pin' : 'Street, city', 'aria-label': K === 'camping' ? 'Location' : 'Address' }, f.address || '')) : null,
+      h('div', { class: 'sf-two' }, field(K === 'camping' ? 'Arrive after' : 'Check-in time', inp('sf-cin', f.cin, '', 'Check-in time', 'time')),
+        field(K === 'camping' ? 'Leave by' : 'Check-out time', inp('sf-cout', f.cout, '', 'Check-out time', 'time'))),
+      K === 'direct' ? field('Phone or email', inp('sf-contact', f.contact, 'To reach the hotel', 'Phone or email')) : null,
+      K === 'camping' || K === 'other' ? field('Notes', h('textarea', { class: 'sf-in sf-notes', rows: 2, placeholder: K === 'camping' ? 'Site or pitch number, permits, what to bring…' : 'Anything useful', 'aria-label': 'Notes' }, f.notes || '')) : null) : null;
+    return h('div', { class: 'dp-box sf' },
+      h('span', { class: 'dp-bh' }, h('span', { class: 'dp-bed on' }, svg(BED)), h('b', { class: 'dp-bn' }, 'Your stay'), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { stayForm = null; rngOpen = false; paintSel(); } }, '×')),
+      field('Booked on', kindSel), datesField(S), urlRow, note, ld, tog, rest,
+      h('div', { class: 'sf-acts' }, h('button', { class: 'sf-del', onclick: () => { if (f.edit) delStay(f.edit, 'Booking deleted'); else { stayForm = null; paintSel(); } } }, 'Delete booking'),
+        h('button', { class: 'btn small primary', onclick: () => saveStayForm(S, stays) }, 'Confirm')));
+  }
+  const dayLabel = idx => (tripData.trip.start_date ? md(dayDate(idx)) : 'Day ' + (idx + 1));
+  const rangeText = (S, a, n) => { const first = S.st + S.s.start; return dayLabel(first + a) + ' – ' + dayLabel(first + a + n) + ' (' + plural(n, 'night') + ')'; };
+
+  /* Dates: one field that opens a picker — a month calendar when the trip has dates, the stop's days when it doesn't.
+     Only the stop's nights can be picked; click check-in, then check-out. */
+  function datesField(S) {
+    const f = stayForm, first = S.st + S.s.start, N = S.s.n;
+    const lbl = idx => (tripData.trip.start_date ? wd(dayDate(idx)) + ', ' + md(dayDate(idx)) : 'Day ' + (idx + 1));
+    const btn = h('button', { class: 'sf-rng', 'aria-expanded': String(rngOpen), onclick: () => { keepForm(); rngOpen = !rngOpen; rngPick = null; paintSel(); } },
+      h('span', null, lbl(first + f.start)), h('span', { class: 'muted' }, '→'), h('span', null, lbl(first + f.start + f.n)), h('span', { class: 'sf-rn' }, plural(f.n, 'night')));
+    const pick = off => {
+      if (rngPick === null) { if (off >= N) return; rngPick = off; paintSel(); return; }
+      if (off <= rngPick) { rngPick = off < N ? off : rngPick; paintSel(); return; }
+      keepForm(); f.start = rngPick; f.n = off - rngPick; f.datesSet = true; f.linkDates = null; rngPick = null; rngOpen = false; paintSel();
+    };
+    const cls = off => 'rc' + (rngPick !== null ? (off === rngPick ? ' pend' : '') : off === f.start ? ' st' : off === f.start + f.n ? ' en' : off > f.start && off < f.start + f.n ? ' in' : '');
+    let picker = null;
+    if (rngOpen) {
+      let cells, headTxt;
+      if (tripData.trip.start_date) {
+        const d0 = pd(dayDate(first + (rngPick !== null ? rngPick : f.start))), y = d0.getUTCFullYear(), m = d0.getUTCMonth();
+        const lead = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+        headTxt = d0.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        cells = [...'SMTWTFS'].map(x => h('span', { class: 'rw' }, x));
+        for (let q = 0; q < lead; q++) cells.push(h('span'));
+        for (let dd = 1; dd <= dim; dd++) {
+          const off = diffDays(dayDate(first), iso(new Date(Date.UTC(y, m, dd)))), ok = off >= 0 && off <= N;
+          cells.push(h('button', { class: cls(off) + (ok ? ' ok' : ' dis'), disabled: ok ? null : true, onclick: () => pick(off) }, String(dd)));
+        }
+      } else {
+        headTxt = 'Days at ' + S.s.place;
+        cells = []; for (let off = 0; off <= N; off++) cells.push(h('button', { class: cls(off) + ' ok wide', onclick: () => pick(off) }, 'Day ' + (first + off + 1)));
+      }
+      picker = h('div', { class: 'sf-cal' + (tripData.trip.start_date ? '' : ' days') }, h('div', { class: 'sf-calh' }, h('b', null, headTxt), h('span', { class: 'muted' }, rngPick === null ? 'Pick check-in' : 'Now pick check-out')),
+        h('div', { class: 'sf-grid' }, ...cells));
+    }
+    return h('div', { class: 'sf-l' }, h('span', null, 'Dates'), btn, picker, h('span', { class: 'sf-hint' }, plural(f.n, 'night') + ' booked · stop has ' + N));
+  }
+
+  /* Auto fill: what the link says (site, dates, a name), then what its page says (parse-listing: name, address, times). */
+  async function autoFill(S) {
+    keepForm();
+    const f = stayForm, p = LISTING.parse(f.url);
+    if (!p.ok) { f.msg = 'That doesn’t look like a link. Check it, or enter the details yourself.'; f.msgBad = true; paintSel(); return; }
+    f.url = p.url; f.msg = ''; f.msgBad = false;
+    if (p.site) { f.kind = p.rental ? 'rental' : 'site'; f.site = p.site; }
+    if (p.name && !f.name) f.name = p.name;
+    if (p.checkin && tripData.trip.start_date) {
+      const first = S.st + S.s.start, a = diffDays(dayDate(first), p.checkin), n = diffDays(p.checkin, p.checkout);
+      if (a >= 0 && a < S.s.n) {
+        const nn = Math.max(1, Math.min(S.s.n - a, n));
+        if (!f.datesSet) { f.start = a; f.n = nn; } else if (a !== f.start || nn !== f.n) f.linkDates = { start: a, n: nn };
+      }
+    }
+    f.busy = true; paintSel();
+    let page = null;
+    try { const { data, error } = await sb.functions.invoke('parse-listing', { body: { url: p.url } }); if (!error && data && data.found) page = data; } catch (e) { /* not deployed or blocked: the link is enough */ }
+    if (stayForm !== f) return;
+    f.busy = false; f.open = true;
+    if (page) {
+      if (page.name) f.name = page.name;
+      if (page.address && f.kind !== 'rental') f.address = page.address;
+      if (page.cin) f.cin = page.cin; if (page.cout) f.cout = page.cout;
+      if (page.lat != null) { f.lat = page.lat; f.lng = page.lng; }
+      f.msg = 'Filled in from the listing. Check the details below.';
+    } else f.msg = p.site ? 'Read what the link says. The page couldn’t be read, so check the rest below.' : 'Fill in the details below.';
+    paintSel();
+  }
+
+  const stayRowOf = (S, x) => { const first = S.st + S.s.start, ids = []; for (let j = S.s.start; j < S.s.start + S.s.n; j++) ids.push(S.p.days[j].id);
+    return { day_id: ids[x.start], nights: x.n, check_in_date: dayDate(first + x.start), check_out_date: dayDate(first + x.start + x.n) }; };
+  // Make room for nights [a, a+n): other stays there are trimmed, split or removed; "on arrival" goes.
+  async function clearNights(S, stays, a, n, keepId) {
+    const b = a + n, ops = [];
+    stays.filter(x => x.id !== keepId && x.off < b && x.off + x.n > a).forEach(x => {
+      const left = a - x.off, right = x.off + x.n - b;
+      if (x.status !== 'booked' || (left <= 0 && right <= 0)) { ops.push(sb.from('stays').delete().eq('id', x.id)); return; }
+      if (left > 0) ops.push(sb.from('stays').update(stayRowOf(S, { start: x.off, n: left })).eq('id', x.id));
+      if (right > 0) { const copy = { trip_id: x.trip_id, status: x.status, kind: x.kind, name: x.name, address: x.address, booked_via: x.booked_via, check_in_time: x.check_in_time, check_out_time: x.check_out_time, place: x.place, lat: x.lat, lng: x.lng };
+        ops.push(left > 0 ? sb.from('stays').insert(Object.assign(copy, stayRowOf(S, { start: b, n: right }))) : sb.from('stays').update(stayRowOf(S, { start: b, n: right })).eq('id', x.id)); }
+    });
+    const res = await Promise.all(ops); return res.find(r => r.error) || null;
+  }
+  async function reloadBookings() {
+    const id = tripData.trip.id;
+    const [st, tr, pv] = await Promise.all([sb.from('stays').select('*').eq('trip_id', id), sb.from('transfers').select('*').eq('trip_id', id), sb.from('booking_private').select('*').eq('trip_id', id)]);
+    tripData.stays = st.error ? [] : st.data || []; tripData.transfers = tr.error ? [] : tr.data || []; tripData.priv = pv.error ? [] : pv.data || [];
+  }
+  async function saveStayForm(S, stays) {
+    keepForm();
+    const f = stayForm, name = (f.name || '').trim().slice(0, 200);
+    if (!name) { f.open = true; f.msg = 'Add the ' + (f.kind === 'camping' ? 'campground' : f.kind === 'rental' ? 'listing' : 'stay') + '’s name.'; f.msgBad = true; paintSel(); setTimeout(() => { const el = document.querySelector('.dpan .sf-name'); if (el) el.focus(); }, 30); return; }
+    const site = f.kind === 'site' ? f.site || 'Booking.com' : f.kind === 'rental' ? f.site || 'Airbnb' : f.kind === 'direct' ? 'Direct' : f.kind === 'camping' ? 'Camping' : 'Other';
+    const addr = f.kind === 'rental' ? '' : (f.address || '').trim().slice(0, 300);
+    let lat = f.lat != null ? f.lat : null, lng = f.lng != null ? f.lng : null;
+    const old = f.edit && (tripData.stays || []).find(x => x.id === f.edit);
+    if (addr && (lat == null || (old && old.address !== addr && f.lat === old.lat))) { const at = placeAt()[S.s.place]; const hit = at ? await PLACES.findNear(addr, at, 60) : null; lat = hit ? hit.lat : null; lng = hit ? hit.lng : null; }
+    const row = Object.assign({ trip_id: tripData.trip.id, status: 'booked', kind: f.kind, name, address: addr || null, booked_via: site, place: S.s.place,
+      check_in_time: f.cin || null, check_out_time: f.cout || null, lat, lng }, stayRowOf(S, f));
+    setSave('saving', 'Saving…');
+    let err = await clearNights(S, stays, f.start, f.n, f.edit), id = f.edit;
+    if (!err) { const r = f.edit ? await sb.from('stays').update(row).eq('id', f.edit).select().single() : await sb.from('stays').insert(row).select().single(); err = r.error; if (r.data) id = r.data.id; }
+    if (!err && id) {
+      const pv = { trip_id: tripData.trip.id, booking_type: 'stay', booking_id: id, listing_url: f.kind === 'site' || f.kind === 'rental' ? (LISTING.parse(f.url).ok ? LISTING.parse(f.url).url : null) : null,
+        contact: f.kind === 'direct' ? (f.contact || '').trim().slice(0, 200) || null : null, notes: f.kind === 'camping' || f.kind === 'other' ? (f.notes || '').trim().slice(0, 2000) || null : null };
+      const r = await sb.from('booking_private').upsert(pv, { onConflict: 'booking_type,booking_id' }); if (r.error) console.warn('private', r.error);   // the stay itself is saved; the private bits can be added again
+    }
+    if (err) { setSave('error', 'Not saved'); toast('Couldn’t save the stay: ' + errText(err), true); return; }
+    stayForm = null; rngOpen = false; await reloadBookings(); setSave('saved', 'All changes saved');
+    toast(name + ' · ' + plural(f.n, 'night') + ' booked'); renderTrip('planner');
+  }
+  async function delStay(id, msg) {
+    setSave('saving', 'Saving…');
+    const { error } = await sb.from('stays').delete().eq('id', id);
+    if (error) { setSave('error', 'Not saved'); toast('Couldn’t change the stay: ' + errText(error), true); return; }
+    stayForm = null; await reloadBookings(); setSave('saved', 'All changes saved'); toast(msg); renderTrip('planner');
+  }
+  async function onArrival(S, stays) {
+    const free = []; for (let o = 0; o < S.s.n; o++) if (!stayOn(stays, o)) free.push(o);
+    if (!free.length) return;
+    const a = free[0], n = free[free.length - 1] - a + 1;   // the stop's nights not booked yet (a booked stay inside stays booked)
+    setSave('saving', 'Saving…');
+    const { error } = await sb.from('stays').insert(Object.assign({ trip_id: tripData.trip.id, status: 'on arrival', place: S.s.place }, stayRowOf(S, { start: a, n })));
+    if (error) { setSave('error', 'Not saved'); toast('Couldn’t save: ' + errText(error), true); return; }
+    await reloadBookings(); setSave('saved', 'All changes saved'); renderTrip('planner');
+  }
+
+  /* Getting around: the route's leg into this stop on its first day, and any transfer you add (a mode, or a line of text). */
+  function xferSec(S, row) {
+    const leg = legInto(S), mine = (tripData.transfers || []).filter(x => x.day_id === row.id), next = nextStopOf(S);
+    const add = async patch => { setSave('saving', 'Saving…');
+      const { error } = await sb.from('transfers').insert(Object.assign({ trip_id: tripData.trip.id, status: 'to book', day_id: row.id, date: dayDate(S.st + S.j) }, patch));
+      if (error) { setSave('error', 'Not saved'); toast('Couldn’t add it: ' + errText(error), true); return; }
+      await reloadBookings(); setSave('saved', 'All changes saved'); paintSel(); };
+    const del = async id => { const { error } = await sb.from('transfers').delete().eq('id', id); if (error) { toast('Couldn’t remove it: ' + errText(error), true); return; } await reloadBookings(); paintSel(); };
+    const flip = async x => { const st = x.status === 'booked' ? 'to book' : 'booked'; const { error } = await sb.from('transfers').update({ status: st }).eq('id', x.id); if (error) { toast('Couldn’t change it: ' + errText(error), true); return; } x.status = st; paintSel(); };
+    const item = x => h('div', { class: 'dp-box xf' }, h('b', null, x.label || (x.kind + (x.from_place && x.to_place ? ' · ' + x.from_place + ' → ' + x.to_place : ''))),
+      h('button', { class: 'dp-st ' + (x.status === 'booked' ? 'ok' : 'tb'), title: 'Click to change', onclick: () => flip(x) }, '● ' + (x.status === 'booked' ? 'Booked' : 'To book')),
+      h('button', { class: 'dp-x', 'aria-label': 'Remove transfer', onclick: () => del(x.id) }, '×'));
+    const legBox = leg ? h('div', { class: 'dp-box xf' }, h('span', { class: 'f-ico', 'aria-hidden': 'true' }, svg(LEG_ICON[leg.mode] || LEG_ICON.any)), h('b', null, leg.label), h('span', { class: 'muted' }, 'from your route')) : null;
+    const free = h('input', { class: 'sf-in', placeholder: 'Or type it, e.g. Taxi to the airport 08:00', 'aria-label': 'Add a transfer' });
+    free.addEventListener('keydown', e => { if (e.key === 'Enter' && free.value.trim()) add({ kind: 'Other', label: free.value.trim().slice(0, 120) }); });
+    const empty = !leg && !mine.length ? h('div', { class: 'dp-box dp-empty' }, h('span', { class: 'muted' }, 'No transfer this day. Add one:'),
+      h('div', { class: 'xf-modes' }, ...MODES.map(([m, t]) => h('button', { class: 'xf-m', onclick: () => add({ kind: t, from_place: S.s.place, to_place: next }) }, svg(LEG_ICON[m] || LEG_ICON.any), ' ' + t))), free) : null;
+    return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Getting around'), legBox, ...mine.map(item), empty);
+  }
+
+  function notesSec(row) {
+    const ta = h('textarea', { class: 'sf-in dp-notes', rows: 3, placeholder: 'Anything to remember for this day', 'aria-label': 'Notes for this day' }, row.notes || '');
+    ta.addEventListener('input', () => { row.notes = ta.value || null; clearTimeout(row._tnotes); row._tnotes = setTimeout(() => saveDayField(row.id, { notes: row.notes }), 600); });
+    return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Notes'), ta);
   }
 
   const AUTO_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.9zM19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>';
@@ -1623,24 +1962,26 @@
     const xfer = leg ? h('span', { class: 'f-xfer' }, svg(LEG_ICON[legMode(d.plan)]), leg.from + ' → ' + leg.to) : null;
     const rowCls = 'f-row' + (xfer ? ' hasx' : '') + (live && selDay === d.id ? ' sel' : '');
     if (!live) return h('div', { class: rowCls }, box, h('span', { class: 'f-col' }, h('span', { class: 'f-plan' + (d.plan ? '' : ' muted') }, d.plan || 'No plan yet', mark), xfer));
-    const plan = h('input', { class: 'f-in', value: d.plan || '', placeholder: 'Add a plan', 'aria-label': 'Plan for ' + fmt.shortDay(idx) });
-    plan.addEventListener('input', () => {
-      if (!row) return; const v = plan.value.trim() || null; row.plan = v;
-      const patch = { plan: v };
-      if (row.plan_auto) { row.plan_auto = false; patch.plan_auto = false; if (mark) mark.remove(); }
-      clearTimeout(row._tplan); row._tplan = setTimeout(() => saveDayField(row.id, patch), 500);
-    });
-    plan.addEventListener('keydown', e => { if (e.key === 'Enter') plan.blur(); });
+    // the plan is edited in the day's panel; the row shows it and opens the day
+    const plan = h('span', { class: 'f-plan' + (d.plan ? '' : ' muted') }, d.plan || (o.place ? 'Nothing planned yet' : 'Add a plan'));
     const field = mark ? h('span', { class: 'f-pw' }, plan, mark) : plan;
     const sugg = o.sugg ? h('span', { class: 'f-sugg', title: 'Suggested in your route' }, h('span', { class: 'f-sgi', 'aria-hidden': 'true' }, '✦'), h('b', null, ideaParts(o.sugg.text).title),
       h('button', { class: 'f-use', 'aria-label': 'Use “' + o.sugg.text + '” for ' + fmt.shortDay(idx), onclick: e => { e.stopPropagation(); setDayPlan(d.id, o.sugg.text); } }, 'Use')) : null;
     const col = xfer || sugg ? h('span', { class: 'f-col' }, field, sugg, xfer) : field;
-    // Where you sleep: shown, not working yet (stays come later). The stop's first night carries it, the others a line.
-    const stay = live && o.place ? h('span', { class: 'f-stay' + (o.first ? '' : ' cont') }, o.first ? h('span', { class: 'f-stay-b', title: 'Stays are coming soon', 'aria-disabled': 'true' },
-      h('span', { class: 'f-bed', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + HL_ICONS.stay + '"/></svg>' }), 'Add a stay') : null) : null;
+    // Where you sleep, from the stop's stays: the name on a stay's first night, a line on the nights after; "To book" where there's none.
+    let stay = null;
+    if (live && o.place) {
+      const x = stayOn(o.stays || [], o.off), prev = o.off > 0 ? stayOn(o.stays || [], o.off - 1) : null;
+      const bedI = h('span', { class: 'f-bed', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + HL_ICONS.stay + '"/></svg>' });
+      const lab = x ? (x.off === o.off ? (x.status === 'booked' ? x.name || 'Booked' : 'On arrival') : null) : (o.off === 0 || prev ? 'To book' : null);
+      stay = h('span', { class: 'f-stay' + (lab || !x ? '' : ' cont') + (x && x.status === 'booked' ? ' ok' : '') },
+        lab ? h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none'), title: x && x.status === 'booked' ? 'Stay · ' + lab : lab === 'On arrival' ? 'Book on arrival' : 'No stay booked' }, bedI, lab) : null);
+    }
     const el = h('div', { class: rowCls + (sugg ? ' hass' : '') + (stay ? ' hasstay' : ''), 'data-day': d.id }, ...[box, col, stay, rm].filter(Boolean));
-    // focusing a day (typing in it or clicking the row) zooms the map to its stop and shows the stop's ideas
-    if (o.place) { el.addEventListener('focusin', () => selectDay(d.id)); el.addEventListener('click', () => selectDay(d.id)); }
+    // clicking a day opens it (its details beside, the map zoomed to its stop); clicking it again closes it
+    if (o.place) { el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-expanded', String(selDay === d.id));
+      el.addEventListener('click', e => { if (e.target.closest('button,a')) return; selectDay(d.id); });
+      el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); selectDay(d.id); } }); }
     return el;
   }
 

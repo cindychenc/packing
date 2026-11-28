@@ -268,9 +268,15 @@ try:
         page.wait_for_function("document.querySelectorAll('.pcard.live .f-row:not(.gh)').length === 7")
         ok('Lima +1 night · everything after moved 1 day later' in page.inner_text('#toast'), f'stop nights + ({page.inner_text("#toast")!r})')
         page.click('#toast button:has-text("Undo")'); page.wait_for_function("document.querySelectorAll('.pcard.live .f-row:not(.gh)').length === 6")
-        page.fill('input[aria-label="Plan for Day 1"]', 'Arrive · ceviche'); page.wait_for_timeout(800)
+        ok(not page.query_selector('.pcard.live .f-row input.f-in:not(.stop-in)') or page.query_selector('.f-row.free'), 'day rows are read-only')
+        page.click('.pcard.live .f-row[data-day] >> nth=0'); page.wait_for_selector('.dpan')
+        ok('Day 1 · Lima' in page.inner_text('.dpan .dp-t') and page.is_visible('.pmap.wp'), 'a day opens its details where the map was')
+        page.fill('.dpan .dp-add .dp-in', 'Arrive'); page.press('.dpan .dp-add .dp-in', 'Enter'); page.wait_for_timeout(300)
+        page.fill('.dpan .dp-add .dp-in', 'ceviche'); page.press('.dpan .dp-add .dp-in', 'Enter'); page.wait_for_timeout(500)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
-        ok(any(d['plan'] == 'Arrive · ceviche' for d in db['days']), 'plan typed in the row is saved')
+        ok(any(d['plan'] == 'Arrive · ceviche' for d in db['days']) and 'Arrive · ceviche' in page.inner_text('.pcard.live .f-row[data-day] >> nth=0'), 'plan added in the day panel is saved and shows in the row')
+        page.click('.pcard.live .f-row[data-day] >> nth=0'); page.wait_for_timeout(100)
+        ok(not page.query_selector('.dpan') and not page.query_selector('.pmap.wp'), 'clicking the open day again closes it')
         page.hover('.pcard.live .f-row >> nth=5'); page.click('button[aria-label="Remove Day 6"]')
         page.wait_for_function("document.querySelectorAll('.pcard.live .f-row:not(.gh)').length === 5")
         ok('Removed a day from Peru · 1 more day to plan' in page.inner_text('#toast'), f'remove a day ({page.inner_text("#toast")!r})')
@@ -394,10 +400,12 @@ try:
         ok(ideas == [('Puerto Natales', 'Grey Glacier boat'), ('Puerto Natales', 'Milodon Cave')], f"the stop's other lines are kept as ideas ({ideas})")
         ok(len(page.query_selector_all('.pcard.live .f-auto')) >= 2, 'prefilled plans show the mark')
         page.screenshot(path=str(SHOTS / '13c-prefilled.png'))
-        page.fill('.pcard.live .f-in >> nth=0', 'Arrive, then the Lastarria walk'); page.wait_for_timeout(700)
+        page.click('.pcard.live .f-row[data-day] >> nth=0'); page.wait_for_selector('.dpan .dp-list .dp-row:not(.fixed):not(.dp-add) .dp-in'); page.wait_for_timeout(200)
+        page.fill('.dpan .dp-list .dp-row:not(.fixed):not(.dp-add) .dp-in >> nth=0', 'Arrive, then the Lastarria walk'); page.press('.dpan .dp-list .dp-row:not(.fixed):not(.dp-add) .dp-in >> nth=0', 'Enter'); page.wait_for_timeout(700)
+        page.click('.dpan .dp-crumb')
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         d0 = [d for d in db['days'] if d['trip_id'] == t['id'] and d['idx'] == 0][0]
-        ok(d0['plan'] == 'Arrive, then the Lastarria walk' and d0['plan_auto'] is False, 'editing a prefilled plan makes it yours')
+        ok(d0['plan'].startswith('Arrive, then the Lastarria walk') and d0['plan_auto'] is False, f"editing a prefilled plan makes it yours ({d0['plan']!r})")
 
         # a day's stop ideas: select a day in Puerto Natales, see its ideas on the map, add one, open another's details
         page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector('.pcard.live .f-stop:has-text("Puerto Natales")')
@@ -405,9 +413,12 @@ try:
           if (el.classList.contains('f-stop')) on = el.textContent.includes('Puerto Natales'); else if (on && el.dataset.day) out.push(el.dataset.day); } return out; }''')
         ok(not page.is_visible('.pmi'), 'no ideas card until a day is picked')
         sugg = page.inner_text('.pcard.live .f-sugg') if page.query_selector('.pcard.live .f-sugg') else ''
-        page.click(f'.f-row[data-day="{pn[0]}"] .f-in'); page.wait_for_selector('.pmi:not(.hidden)')
-        ok('Grey Glacier boat' in page.inner_text('.pmi') and 'Milodon Cave' in page.inner_text('.pmi') and 'Puerto Natales' in page.inner_text('.pmap-tag')
-           and page.is_visible('.pmap-z') and page.query_selector(f'.f-row.sel[data-day="{pn[0]}"]'), "picking a day shows its stop's ideas on the map")
+        page.click(f'.f-row[data-day="{pn[0]}"]'); page.wait_for_selector('.dpan')
+        ok(not page.is_visible('.pmi') and page.is_visible('.dp-see'), 'ideas wait behind See ideas')
+        ok(page.is_visible('.dpan .dp-row.fixed:has-text("from Pucón")'), 'arriving from the last stop is a fixed row')
+        page.click('.dp-see'); page.wait_for_selector('.pmi:not(.hidden)')
+        ok('Grey Glacier boat' in page.inner_text('.pmi') and 'Milodon Cave' in page.inner_text('.pmi') and 'Puerto Natales' in page.inner_text('.dpan .dp-t')
+           and page.is_visible('.dp-crumb') and page.query_selector(f'.f-row.sel[data-day="{pn[0]}"]'), "picking a day shows its stop's ideas")
         page.wait_for_timeout(300)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         mc = [x for x in db['stop_ideas'] if x['text'] == 'Milodon Cave'][0]; gg = [x for x in db['stop_ideas'] if x['text'] == 'Grey Glacier boat'][0]
@@ -432,7 +443,7 @@ try:
         tp = [t for t in db['trips'] if t['name'] == 'Patagonia'][0]
         ok(tp.get('prefs', {}).get('loves') == ['outdoor adventure', 'markets'], f"the trip keeps what they said they like ({tp.get('prefs')!r})")
         ok(page.is_visible('.pmi-card.you') and page.is_visible('.pmi-card.top') and 'recommended' in page.inner_text('.pmi').lower(), 'the card shows Recommended, then For you and Top visited')
-        ok(page.query_selector('.f-row[data-day] .f-stay-b') is not None and 'Add a stay' in page.inner_text('.f-stay-b >> nth=0'), 'each stop shows where you sleep (not working yet)')
+        ok(page.query_selector('.f-row[data-day] .f-stay-b') is not None and 'To book' in page.inner_text('.f-stay-b >> nth=0'), 'each stop shows where you sleep: To book until booked')
         page.click('.pmi-card.you'); page.wait_for_selector('.pmi-r:has-text("Puerto Natales market")')
         inv = page.evaluate('window.__lastInvoke')
         ok(inv['name'] == 'stop-ideas' and inv['body']['kind'] == 'you' and inv['body']['place'] == 'Puerto Natales' and inv['body']['prefs'] == ['outdoor adventure', 'markets', 'multi-day treks']
@@ -448,24 +459,69 @@ try:
         page.click('.pmi-back'); page.click('.pmi-card.top'); page.wait_for_selector('.pmi-r:has-text("Mirador Dorotea hike")')
         ok(page.evaluate('window.__lastInvoke')['body']['kind'] == 'top', 'Top visited asks for the top list')
         page.click('.pmi-back')
-        page.click('.pmap-z'); page.wait_for_timeout(100)
-        ok(not page.is_visible('.pmi') and not page.query_selector('.f-row.sel'), 'whole phase clears the day')
+        page.click('.dp-crumb'); page.wait_for_timeout(100)
+        ok(not page.is_visible('.pmi') and not page.query_selector('.f-row.sel') and not page.query_selector('.dpan'), 'whole phase clears the day')
         # a stop the route gave no ideas: Top visited stands in, and its empty days suggest from it
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         have = {x['place'] for x in db['stop_ideas'] if x['source'] == 'route'}
         ec = page.evaluate('''() => { const out = []; let on = false; for (const el of document.querySelectorAll('.pcard.live .flow > *')) {
           if (el.classList.contains('f-stop')) on = el.textContent.includes('El Chaltén'); else if (on && el.dataset.day) out.push(el.dataset.day); } return out; }''')
         if 'El Chaltén' not in have and ec:
-            page.click(f'.f-row[data-day="{ec[-1]}"] .f-in'); page.wait_for_selector('.pmi-r:has-text("Mirador Dorotea hike")')
+            page.click(f'.f-row[data-day="{ec[-1]}"]'); page.click('.dp-see'); page.wait_for_selector('.pmi-r:has-text("Mirador Dorotea hike")')
             ok('most visited here' in page.inner_text('.pmi').lower(), 'no route ideas: Top visited stands in')
-            page.click('.pmap-z')
+            page.click('.dp-crumb')
         else: ok(True, '(El Chaltén has route ideas in this run)')
         ok(sugg == '', 'no suggestion while every day at the stop is planned')
-        page.fill(f'.f-row[data-day="{pn[2]}"] .f-in', ''); page.wait_for_timeout(700); page.click('.tl-ph:has-text("Central Chile")'); page.click('.tl-ph:has-text("Patagonia")')
+        page.click(f'.f-row[data-day="{pn[2]}"]'); page.wait_for_selector('.dpan')
+        while page.query_selector('.dpan .dp-list .dp-x'): page.click('.dpan .dp-list .dp-x >> nth=0'); page.wait_for_timeout(250)
+        page.click('.dp-crumb'); page.wait_for_timeout(300); page.click('.tl-ph:has-text("Central Chile")'); page.click('.tl-ph:has-text("Patagonia")')
         ok(page.inner_text(f'.f-row[data-day="{pn[2]}"] .f-sugg').startswith('✦') and 'Grey Glacier boat' in page.inner_text(f'.f-row[data-day="{pn[2]}"] .f-sugg'), 'an empty day suggests an idea not yet planned')
         page.click(f'.f-row[data-day="{pn[2]}"] .f-use'); page.wait_for_timeout(400)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok([d for d in db['days'] if d['id'] == pn[2]][0]['plan'] == 'Grey Glacier boat' and not any(page.query_selector(f'.f-row[data-day="{d}"] .f-sugg') for d in pn), 'use puts it on the day')
+
+        # where you sleep: book a stay from a day (search sites, mark booked with a link, auto fill), edit, delete; book on arrival
+        page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan')
+        ok('No stay booked' in page.inner_text('.dpan') and page.is_visible('.bk-b'), 'no stay: a Book a stay menu')
+        page.click('.bk-b'); links = page.eval_on_selector_all('.bk-o', 'els => els.map(e => [e.textContent, e.href])')
+        ok([l[0][:-1] for l in links] == ['Booking.com', 'Airbnb', 'Hotels.ca'] and all('Puerto' in l[1] for l in links), f'the menu searches booking sites for the stop ({links[0]})')
+        page.click('.bk-mark'); page.wait_for_selector('.sf')
+        ok(page.input_value('.sf-kind') == 'site' and page.is_visible('.sf-url') and not page.query_selector('.sf-name'), 'Mark as booked: dates, a link to auto fill, the rest folded')
+        ok('nights booked' in page.inner_text('.sf-hint'), 'the dates say how many nights')
+        page.fill('.sf-url', 'nope'); page.click('.sf-go'); page.wait_for_timeout(100)
+        ok('doesn’t look like a link' in page.inner_text('.sf'), 'a bad link says so')
+        page.fill('.sf-url', 'https://www.booking.com/hotel/cl/binhe-grand.html'); page.click('.sf-go'); page.wait_for_selector('.sf-name')
+        ok(page.input_value('.sf-name') == 'Binhe Grand Hotel' and '88 Binhe Road' in page.input_value('.sf-addr') and page.input_value('.sf-cin') == '15:00'
+           and page.evaluate('window.__lastInvoke')['name'] == 'parse-listing', 'Auto fill reads the link and the listing page')
+        page.evaluate("document.querySelector('.pmap.wp').scrollTop = 0"); page.screenshot(path=str(SHOTS / '13f-stay-form.png'))
+        page.click('.sf-acts .btn.primary'); page.wait_for_function("!document.querySelector('.sf')")
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        sy = [x for x in db.get('stays', []) if x['name'] == 'Binhe Grand Hotel']
+        pv = [x for x in db.get('booking_private', []) if sy and x['booking_id'] == sy[0]['id']]
+        ok(len(sy) == 1 and sy[0]['day_id'] == pn[1] and sy[0]['status'] == 'booked' and sy[0]['kind'] == 'site' and sy[0]['booked_via'] == 'Booking.com' and sy[0]['check_in_time'] == '15:00'
+           and sy[0]['nights'] >= 1 and pv and pv[0]['listing_url'].startswith('https://www.booking.com/'), f'the stay is saved, pinned to its day; the link is private ({sy})')
+        ok('Binhe Grand Hotel' in page.inner_text('.dpan') and page.is_visible('.dp-edit') and page.is_visible('.dpan .dp-row.fixed:has-text("Check in · Binhe Grand Hotel")'),
+           'booked: the name with Edit, and a fixed check-in row')
+        ok('Binhe Grand Hotel' in page.inner_text(f'.f-row[data-day="{pn[1]}"] .f-stay'), 'the row shows where you sleep')
+        page.click('.dp-edit'); page.wait_for_selector('.sf-name')
+        ok(page.input_value('.sf-name') == 'Binhe Grand Hotel' and page.input_value('.sf-url').startswith('https://www.booking.com/'), 'Edit opens what was saved')
+        page.click('.sf-del'); page.wait_for_function("!document.querySelector('.sf')")
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        ok(not [x for x in db.get('stays', []) if x['name'] == 'Binhe Grand Hotel'] and page.is_visible('.bk-b'), 'Delete booking goes back to no stay')
+        page.click('.bk-b'); page.click('.bk-arr'); page.wait_for_selector('.dpan .dp-box:has-text("Book on arrival")')
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        ok(any(x['status'] == 'on arrival' for x in db.get('stays', [])) and 'On arrival' in page.inner_text('.pcard.live'), 'book on arrival is kept and shows in the rows')
+        page.click('.dpan .dp-box:has-text("Book on arrival") .dp-edit'); page.wait_for_selector('.bk-b')
+        # getting around and notes
+        page.click('.xf-m:has-text("Bus")'); page.wait_for_selector('.dp-box.xf')
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        ok(any(x['kind'] == 'Bus' and x['day_id'] == pn[1] and x['status'] == 'to book' for x in db.get('transfers', [])), 'a transfer is added to the day')
+        page.click('.dp-box.xf .dp-x'); page.wait_for_selector('.xf-modes')
+        page.fill('.dp-notes', 'Bring cash for the bus'); page.wait_for_timeout(900)
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        ok([d for d in db['days'] if d['id'] == pn[1]][0]['notes'] == 'Bring cash for the bus', 'notes for the day are saved')
+        page.screenshot(path=str(SHOTS / '13e-day-panel.png'))
+        page.click('.dp-crumb')
         page.click('a.crumb'); page.wait_for_selector('.trip-card')
 
         # 9f. import: pasted rows, then an .xlsx file

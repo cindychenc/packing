@@ -136,6 +136,9 @@
             const b = (opts && opts.body) || {};
             window.__lastInvoke = { name, body: b };
             await new Promise(r => setTimeout(r, 150));
+            // parse-listing: Booking.com pages say who they are; everything else comes back empty (as when a site blocks it)
+            if (name === 'parse-listing') return /booking\.com/.test(b.url || '') ? { data: { found: true, name: 'Binhe Grand Hotel', address: '88 Binhe Road, Puerto Natales', cin: '15:00', cout: '12:00', lat: -51.73, lng: -72.5 }, error: null }
+              : { data: { found: false }, error: null };
             // stop-ideas: a fixed list per kind
             if (name === 'stop-ideas') {
               if (b.kind === 'you') return { data: { ideas: [{ title: 'Puerto Natales market', note: 'Busiest on Saturday mornings', len: '1 h', because: (b.prefs || [])[0] || null },
