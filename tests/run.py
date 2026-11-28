@@ -581,14 +581,14 @@ try:
         ok("Couldn't read that link" in al and 'needs a sign-in' in al and 'Download it as a PDF or CSV' in al and 'Start with an empty trip' in al and page.inner_text('.imp-read') == 'Try again', f'private link: why, and what to do instead ({al!r})')
         page.fill('.imp-link', 'https://docs.google.com/spreadsheets/d/abc/edit'); page.click('.imp-read'); page.wait_for_selector('.imp-pl')
         tx = page.inner_text('.nt-body')
-        ok('Found 3 stops in 2 phases' in tx and 'from docs.google.com' in tx and 'Torres del Paine' in page.inner_text('.imp-pl') and 'Gear for the trek' in page.inner_text('.imp-pl') and 'maybe Ushuaia' in page.inner_text('.imp-warn')
+        ok('Your plan from docs.google.com' in tx and '6 days · use another' in tx and 'Torres del Paine' in page.inner_text('.imp-pl') and 'Gear for the trek' in page.inner_text('.imp-pl') and 'maybe Ushuaia' in page.inner_text('.imp-warn')
            and page.is_enabled('.nt-foot button:has-text("Import plan")') and not page.query_selector('.imp-link'), f'link read: stops listed like a route, link field gone ({tx[:200]!r})')
         sent = page.evaluate('window.__lastInvoke')
         ok(sent['name'] == 'import-plan' and sent['body'].get('url', '').startswith('https://docs.google.com/'), 'the link goes to import-plan')
         page.click('.nt-body .link-btn:has-text("use another file or link")'); page.wait_for_selector('.imp-link')
         page.set_input_files('.newtrip input[type=file]', files=[{'name': 'Trip.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 fake'}]); page.wait_for_selector('.imp-pl')
         sent = page.evaluate('window.__lastInvoke')
-        ok(sent['body'].get('pdf') and sent['body'].get('name') == 'Trip.pdf' and 'from Trip.pdf' in page.inner_text('.nt-body'), 'a PDF is sent to import-plan')
+        ok(sent['body'].get('pdf') and sent['body'].get('name') == 'Trip.pdf' and 'Your plan from Trip.pdf' in page.inner_text('.nt-body'), 'a PDF is sent to import-plan')
         page.click('.nt-body .link-btn:has-text("use another file or link")'); page.wait_for_selector('.imp-link')
         import io, zipfile
         buf = io.BytesIO(); z = zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED)
@@ -600,7 +600,7 @@ try:
         page.set_input_files('.newtrip input[type=file]', files=[{'name': 'Peru plan.xlsx', 'mimeType': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'buffer': buf.getvalue()}])
         page.wait_for_selector('.imp-pl:has-text("Andes")')
         pv = page.inner_text('.nt-body')
-        ok('Found 2 stops in 2 phases' in pv and '3 days from Apr 5, 2027' in pv and 'Peru plan.xlsx' in pv and 'Lima' in page.inner_text('.imp-pl') and page.evaluate('window.__lastInvoke.name') == 'import-plan' and not page.evaluate('window.__lastInvoke.body.text'),
+        ok('Your plan from Peru plan.xlsx' in pv and '3 days from Apr 5, 2027' in pv and 'Lima' in page.inner_text('.imp-pl') and page.evaluate('window.__lastInvoke.name') == 'import-plan' and not page.evaluate('window.__lastInvoke.body.text'),
            f'xlsx: read in the browser, own phases, start date ({pv[:200]!r})')
         page.screenshot(path=str(SHOTS / '14-import.png'))
         page.click('.nt-foot button:has-text("Import plan")'); page.wait_for_selector('.pcard.live')

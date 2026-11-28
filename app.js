@@ -840,10 +840,9 @@
       function importPart() {
         const im = st.imp, p = im.plan;
         if (p) {   // what was found, listed like a route's stops, to check before importing
-          const nStops = p.phases.reduce((a, ph) => a + ph.stops.length, 0);
           const src = im.file || (im.url || '').replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0];
-          return [h('div', { class: 'nt-ttl' }, 'Bring in a plan you already have'), h('div', { class: 'imp-q' }, 'Found ' + plural(nStops, 'stop') + (p.phases.length > 1 ? ' in ' + plural(p.phases.length, 'phase') : '')),
-            h('p', { class: 'muted imp-help' }, plural(p.days, 'day') + (p.start ? ' from ' + fmtD(p.start) : '') + (src ? ' · from ' : ''), src ? h('b', null, src) : null, ' · ',
+          return [h('div', { class: 'nt-ttl' }, 'Bring in a plan you already have'), h('div', { class: 'imp-q' }, src ? 'Your plan from ' + src : 'Your plan'),
+            h('p', { class: 'muted imp-help' }, plural(p.days, 'day') + (p.start ? ' from ' + fmtD(p.start) : '') + ' · ',
               h('button', { type: 'button', class: 'link-btn', onclick: () => { Object.assign(im, { plan: null, file: null, why: null, msg: null }); draw(); } }, 'use another file or link')),
             h('div', { class: 'cx-pl imp-pl' }, p.phases.map(ph => h('div', null, h('div', { class: 'cx-pgh' }, ph.name || 'Phase'),
               ph.stops.map(t => { const what = (t.plans || []).find(x => x); return h('div', { class: 'cx-ps' }, h('span', { class: 'pd' }, plural(t.nights, 'day')), h('span', null, h('b', null, t.place), what ? h('i', null, what) : null)); })))),
