@@ -842,7 +842,7 @@
         if (p) {   // what was found, listed like a route's stops, to check before importing
           const nStops = p.phases.reduce((a, ph) => a + ph.stops.length, 0);
           const src = im.file || (im.url || '').replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0];
-          return [h('div', { class: 'nt-ttl' }, 'Found ' + plural(nStops, 'stop') + (p.phases.length > 1 ? ' in ' + plural(p.phases.length, 'phase') : '')),
+          return [h('div', { class: 'nt-ttl' }, 'Bring in a plan you already have'), h('div', { class: 'imp-q' }, 'Found ' + plural(nStops, 'stop') + (p.phases.length > 1 ? ' in ' + plural(p.phases.length, 'phase') : '')),
             h('p', { class: 'muted imp-help' }, plural(p.days, 'day') + (p.start ? ' from ' + fmtD(p.start) : '') + (src ? ' · from ' : ''), src ? h('b', null, src) : null, ' · ',
               h('button', { type: 'button', class: 'link-btn', onclick: () => { Object.assign(im, { plan: null, file: null, why: null, msg: null }); draw(); } }, 'use another file or link')),
             h('p', { class: 'muted imp-help' }, 'Check it before importing. You can change anything after.'),
