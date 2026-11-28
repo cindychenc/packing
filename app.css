@@ -897,3 +897,5 @@ textarea.sf-in { resize: vertical; }
 .imp-warn { font-size: 13px; color: #8A5A00; margin: 0; }
 .cx-add { display: block; margin-top: 3px; font-size: 12px; color: var(--text2); background: var(--fill); border-radius: 999px; padding: 2px 8px; width: max-content; max-width: 100%; }
 .cx-add .link-btn { font-size: 12px; }
+.imp-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 8px; }
+.imp-card .imp-help { margin-top: -4px; }

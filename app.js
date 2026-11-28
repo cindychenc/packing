@@ -841,12 +841,12 @@
         const im = st.imp, p = im.plan;
         if (p) {   // what was found, listed like a route's stops, to check before importing
           const src = im.file || (im.url || '').replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0];
-          return [h('div', { class: 'nt-ttl' }, 'Bring in a plan you already have'), h('div', { class: 'imp-q' }, src ? 'Your plan from ' + src : 'Your plan'),
+          return [h('div', { class: 'nt-ttl' }, 'Bring in a plan you already have'), h('div', { class: 'imp-card' }, h('div', { class: 'imp-q' }, src ? 'Your plan from ' + src : 'Your plan'),
             h('p', { class: 'muted imp-help' }, plural(p.days, 'day') + (p.start ? ' from ' + fmtD(p.start) : '') + ' · ',
               h('button', { type: 'button', class: 'link-btn', onclick: () => { Object.assign(im, { plan: null, file: null, why: null, msg: null }); draw(); } }, 'use another file or link')),
             h('div', { class: 'cx-pl imp-pl' }, p.phases.map(ph => h('div', null, h('div', { class: 'cx-pgh' }, ph.name || 'Phase'),
               ph.stops.map(t => { const what = (t.plans || []).find(x => x); return h('div', { class: 'cx-ps' }, h('span', { class: 'pd' }, plural(t.nights, 'day')), h('span', null, h('b', null, t.place), what ? h('i', null, what) : null)); })))),
-            (p.unplaced || []).length ? h('p', { class: 'imp-warn' }, 'Couldn\'t place ' + plural(p.unplaced.length, 'line') + ': ' + p.unplaced.map(x => '“' + x + '”').join(', ') + '. They\'re added to the notes on day 1.') : null,
+            (p.unplaced || []).length ? h('p', { class: 'imp-warn' }, 'Couldn\'t place ' + plural(p.unplaced.length, 'line') + ': ' + p.unplaced.map(x => '“' + x + '”').join(', ') + '. They\'re added to the notes on day 1.') : null),
             h('p', { class: 'muted imp-help' }, 'Check it before importing. You can change anything after.')];
         }
         const busy = !!im.busy, why = im.why ? IMP_WHY[im.why] : null;
