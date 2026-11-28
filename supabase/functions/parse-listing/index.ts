@@ -72,12 +72,16 @@ Deno.serve(async (req) => {
 
   let html = '';
   try {
-    const res = await fetch(u.toString(), { redirect: 'follow', signal: AbortSignal.timeout(7000),
+    const res = await fetch(u.toString(), { redirect: 'follow', signal: AbortSignal.timeout(8000),
       headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36', 'Accept-Language': 'en' } });
     const final = new URL(res.url).hostname.toLowerCase().replace(/^www\./, '');
     if (!res.ok || !SITES.some(s => final === s || final.endsWith('.' + s))) return reply(200, { found: false, reason: 'blocked' });
-    const buf = await res.arrayBuffer();
-    html = new TextDecoder().decode(buf.byteLength > MAX_BYTES ? buf.slice(0, MAX_BYTES) : buf);
+    // read at most MAX_BYTES, then stop (listing pages can be huge)
+    const reader = res.body!.getReader(), parts: Uint8Array[] = []; let size = 0;
+    while (size < MAX_BYTES) { const { done, value } = await reader.read(); if (done) break; parts.push(value); size += value.byteLength; }
+    reader.cancel().catch(() => {});
+    const all = new Uint8Array(size); let at = 0; for (const p of parts) { all.set(p, at); at += p.byteLength; }
+    html = new TextDecoder().decode(all.subarray(0, MAX_BYTES));
   } catch { return reply(200, { found: false, reason: 'blocked' }); }
 
   const ld = fromJsonLd(html);

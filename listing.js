@@ -20,7 +20,13 @@
     let name = '';
     if (!rental) {
       const segs = u.pathname.split('/').filter(z => /[a-z]{3,}-[a-z]/i.test(z) && !/^(hotel|hostels?|rooms|pwa|search)$/i.test(z));
-      if (segs.length) name = title(decodeURIComponent(segs.sort((a, b) => b.length - a.length)[0])).slice(0, 120);
+      if (segs.length) {
+        let s = decodeURIComponent(segs.sort((a, b) => b.length - a.length)[0])
+          .replace(/\.(html?|php)$/i, '').replace(/\.[a-z]{2}(-[a-z]{2})?$/i, '')   // Booking.com: name.en-gb.html
+          .replace(/(^|-)amp(-|$)/gi, '$1&$2').replace(/-39-/g, "'");          // &amp; and &#39; spelled into the path
+        name = title(s).replace(/\s*&\s*/g, '&').replace(/\b(\w)&(\w)\b/g, '$1&$2').replace(/' (\w)/g, "'$1").slice(0, 120);
+        name = name.replace(/'(\w)/g, (m, c) => "'" + c.toUpperCase());
+      }
     }
     const g = k => u.searchParams.get(k);
     let checkin = g('checkin') || g('check_in') || g('checkIn') || g('startDate') || g('chkin') || '';

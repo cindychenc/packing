@@ -1845,7 +1845,13 @@
     }
     f.busy = true; paintSel();
     let page = null;
-    try { const { data, error } = await sb.functions.invoke('parse-listing', { body: { url: p.url } }); if (!error && data && data.found) page = data; } catch (e) { /* not deployed or blocked: the link is enough */ }
+    let slow = false;
+    try {
+      const call = sb.functions.invoke('parse-listing', { body: { url: p.url } });
+      const late = new Promise(res => setTimeout(() => { slow = true; res({ data: null, error: 'slow' }); }, 15000));   // never leave it "Reading…"
+      const { data, error } = await Promise.race([call, late]);
+      if (!error && data && data.found) page = data;
+    } catch (e) { /* not deployed or blocked: the link is enough */ }
     if (stayForm !== f) return;
     f.busy = false; f.open = true;
     if (page) {
@@ -1854,7 +1860,7 @@
       if (page.cin) f.cin = page.cin; if (page.cout) f.cout = page.cout;
       if (page.lat != null) { f.lat = page.lat; f.lng = page.lng; }
       f.msg = 'Filled in from the listing. Check the details below.';
-    } else f.msg = p.site ? 'Read what the link says. The page couldn’t be read, so check the rest below.' : 'Fill in the details below.';
+    } else f.msg = slow ? 'The listing took too long to answer. Check the details below.' : p.site ? 'Read what the link says. The page couldn’t be read, so check the rest below.' : 'Fill in the details below.';
     paintSel();
   }
 

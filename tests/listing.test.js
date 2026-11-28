@@ -29,4 +29,8 @@ t('searches carry the place and the dates', () => {
   assert.ok(s[0].href.includes('ss=Zhangye') && s[0].href.includes('checkin=2027-04-04'));
   assert.ok(!L.searches('Zhangye').some(x => /checkin|startDate/.test(x.href)));
 });
+t('Booking.com slugs with entities and a language suffix', () => {
+  assert.strictEqual(L.parse('https://www.booking.com/hotel/it/b-amp-b-milano-sant-39-ambrogio.en-gb.html?aid=1').name, "B&B Milano Sant'Ambrogio");
+  assert.strictEqual(L.parse('https://www.booking.com/hotel/fr/hotel-amparo.fr.html').name, 'Hotel Amparo');
+});
 console.log(n + ' passed');
