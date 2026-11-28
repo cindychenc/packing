@@ -79,7 +79,7 @@
     const hl = (highlights || []).filter(h => h && !h.skip && h.place);
     return (phases || []).map(p => {
       const stops = (p.stops || []).map(s => { const h = hl.find(x => norm(x.place) === norm(s.place));
-        return { place: s.place, nights: s.nights, what: tidy(h ? h.text : s.why || '') }; });
+        return { place: s.place, nights: s.nights, what: tidy(h ? h.text : s.why || ''), split: !!s.split, src: s }; });
       return { name: p.name || '', days: stops.reduce((a, s) => a + (s.nights || 0), 0), stops };
     });
   }
@@ -118,7 +118,7 @@
       const cut = Math.min(stops[i].nights - 1, sum - total); stops[i].nights -= cut; sum -= cut;
     }
     while (sum < total) {
-      const room = stops.filter(s => s.nights < cap); if (!room.length) break;
+      const room = stops.filter(s => s.nights < cap && !s.split); if (!room.length) break;   // a night added to split a drive stays one night
       const low = Math.min(...room.map(s => s.nights));
       for (const s of room) { if (sum >= total) break; if (s.nights === low) { s.nights++; sum++; } }
     }
@@ -208,6 +208,7 @@
           next += len;
         } else { lines[next].push(text); next = Math.min(next + 1, n); }
       });
+      if (s.split) lines[0].push('Night stop to split the long ' + (s.split.word === 'car' ? 'drive' : s.split.word + ' ride'));   // added to break up a long leg
       // Claude's other lines for this stop become ideas, unless they repeat a highlight or the travel line
       const whereAt = k => (Array.isArray(s.plan_where) && typeof s.plan_where[k] === 'string' && s.plan_where[k].trim()) || null;
       plansIn.forEach((t, k) => {

@@ -36,6 +36,8 @@ try:
           { name: 'Porto', label: 'Portugal', kind: 'place', country: 'Portugal', cc: 'PT', lat: 41.15, lng: -8.61 } ];
           window.SUITCASE_MAP_FAKE = true;
           // where ideas are: Milodon Cave is near Puerto Natales; a far-away 'Grey Glacier boat' must not be pinned
+          window.SUITCASE_ROAD_FAKE = (a, b) => { const near = (p, lat) => Math.abs(p.lat - lat) < 0.2; return (near(a, -51.73) && near(b, -49.33)) || (near(b, -51.73) && near(a, -49.33)) ? { h: 9, mid: { lat: -50.5, lng: -72.6 } } : undefined; };
+          window.SUITCASE_TOWN_FAKE = p => ({ name: 'Cerro Castillo', lat: -51.27, lng: -72.34, country: 'Chile', cc: 'CL', label: 'Cerro Castillo, Chile' });
           window.SUITCASE_IDEAS_FAKE = { 'milodon cave': { lat: -51.57, lng: -72.62 }, 'costa australis, puerto natales': { lat: -51.73, lng: -72.51, address: 'Av. Pedro Montt 262, Puerto Natales' }, 'grey glacier boat': { lat: -45.0, lng: -72.0 } };""")
         page.on('console', lambda m: m.type == 'error' and errors.append('console: ' + m.text))
         page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
@@ -368,6 +370,10 @@ try:
         ok('The big treks' in c1 and 'Only the big treks has the W Trek.' in c1 and 'W Trek, 5 days' in c1 and 'Skips the lakes' in c1 and '21 nights' in c1 and '2 flights · 1 bus' in c1 and 'Into Santiago, out of El Chaltén' in c1 and '!' not in c1, f'first column ({c1[:300]!r})')
         c3 = col(2)
         ok('km overland' in c3 and '2 drives' not in c3, f'no flights: a leg too long to drive stays a drive and is flagged ({c3[:300]!r})')
+        ok('Cerro Castillo' in c3 and 'Added to break up the 9 h drive' in c3 and 'Undo' in c3 and 'about 9 h by car' not in c3, f'a 9 h drive gets a night halfway ({c3[-400:]!r})')
+        page.click('.cx-c:nth-child(3n) .cx-add .link-btn' if False else '.cx-add .link-btn'); page.wait_for_timeout(200)
+        c3 = col(2)
+        ok('Cerro Castillo' not in c3 and 'about 9 h by car' in c3, f'Undo takes the night back and flags the long drive ({c3[-300:]!r})')
         page.wait_for_selector('img.cx-img')
         ok(page.get_attribute('img.cx-img >> nth=0', 'src').startswith('https://api.mapbox.com/styles/v1/mapbox/light-v11/static/path-3') and len(page.query_selector_all('img.cx-img')) == 3, 'a map per route (a still image without Mapbox GL)')
         ok('Picked: The big treks' in page.inner_text('.nt-foot') and page.is_visible('.nt-foot button:has-text("Build my trip from this")'), 'footer: picked route and Build')
@@ -399,7 +405,7 @@ try:
         ok(sorted(p['name'] for p in db['places'] if p['trip_id'] == t['id']) == ['El Chaltén', 'Pucón', 'Puerto Natales', 'Santiago'], 'stops found on the map are kept')
         plans = [d['plan'] for d in sorted([d for d in db['days'] if d['trip_id'] == t['id']], key=lambda d: d['idx'])]
         ok(plans[0] == 'Arrive in Santiago' and plans[1] is None and plans[3] == 'Fly from Santiago' and plans[7] == 'Fly from Pucón' and plans[8] == 'Start W Trek (5 days)'
-           and plans[10] == 'W Trek, day 3 of 5' and plans[12] == 'Finish W Trek' and plans[13] == 'Bus from Puerto Natales' and plans[14] == 'Fitz Roy day hikes' and plans[15] is None and plans[20] == 'Last night',
+           and plans[10] == 'W Trek, day 3 of 5' and plans[12] == 'Finish W Trek' and plans[13] == 'Bus from Puerto Natales (~11.5 h)' and plans[14] == 'Fitz Roy day hikes' and plans[15] is None and plans[20] == 'Last night',
            f'only the fixed days are filled in ({plans})')
         autos = [d['plan'] for d in sorted([d for d in db['days'] if d['trip_id'] == t['id']], key=lambda d: d['idx']) if d.get('plan_auto')]
         ok(len(autos) == len([x for x in plans if x]), f'every prefilled day is marked ({len(autos)})')

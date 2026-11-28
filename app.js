@@ -522,14 +522,18 @@
         return m;
       }
       async function prepareRoutes(routes) {
-        const total = lengthOf();
         const want = {};
         routes.forEach(r => r.phases.forEach(p => (p.stops || []).forEach(s => { s.place = String(s.place || '').trim(); want[s.place + '|' + (s.country || '')] = s; })));
         const keys = Object.keys(want).slice(0, 40);
         const found = await Promise.all(keys.map(k => PLACES.lookup(want[k].place, want[k].country, { lat: want[k].lat, lng: want[k].lng })));
         const at = {}; keys.forEach((k, i) => { if (found[i]) at[k] = found[i]; });
         await checkLegs(routes, at);
-        return routes.map(r => {
+        st.at = Object.assign(st.at || {}, at);
+        return routes.map(r => buildRoute(r));
+      }
+      function buildRoute(r) {
+        const total = lengthOf(), at = st.at || {};
+        {
           const fit = NT.fitNights(r.phases, total, NT.paceCap(st.ans.pace));
           const L = LAYOUT.fromDraft(r.phases, total).layout;
           const cp = NT.crucialPlans(r.phases, (r.highlights || []).concat(st.draft.shared || []));   // only the fixed days; the rest become ideas
@@ -543,35 +547,46 @@
               lat: f.lat, lng: f.lng, country: f.country || s.country, label: f.label });
           }));
           return { r, layout: L, stops, left: fit.left, tweak: null, ideas: cp.ideas };
-        });
+        }
       }
       /* Claude picks each leg's transport from what it knows, so the overland legs are checked against real roads (Mapbox
          Directions, the same account as the maps): no road means it needs a flight or a boat; very long or very far legs, and a
          border crossing on a one-night stop, are marked to check. What's found goes on the stop as leg_flag, which the
-         route table lists and the trip's travel line carries ("check locally"). One thing is changed: an overland leg too long
-         to be a real bus or drive (over 1,500 km, or more than a day on the road) becomes a flight, unless they said no flights.
-         Claude's hours are replaced by the road's when they're far too short for the distance. */
-      const TOO_FAR_KM = 1500, TOO_LONG_H = 24;
+         route table lists and the trip's travel line carries ("check locally"). What's changed:
+         - a leg too long to be a real bus or drive (over 1,500 km, or more than LONG_H on the road) becomes a flight,
+           unless they said no flights;
+         - a drive over SPLIT_H (8 h), or a bus or train too long for one overnight ride with no flights, gets a one-night stop
+           at a town about halfway, the night taken from the longest stay in that phase. The route table says so, with Undo;
+         - a bus or train of 12-20 h is one overnight ride ("overnight bus");
+         - Claude's hours are replaced by the road's when they're far too short for the distance. */
+      const TOO_FAR_KM = 1500, SPLIT_H = 8, LONG_H = { drive: 16, bus: 20, train: 20 };
       const toFlight = (s, km) => { s.next = 'fly'; s.hours = Math.round((km / 700 + 3) * 2) / 2; s.leg_note = 'check the nearest airport'; s.leg_flag = null; };
       const GROUND = { bus: 1.3, drive: 1, train: 1.1 };
       const roadCache = {};
-      async function roadHours(a, b) {
+      // { h: hours by car, mid: { lat, lng } about halfway along the road }, null when there's no road, undefined when it couldn't be checked
+      async function roadOf(a, b) {
         const k = [a.lng, a.lat, b.lng, b.lat].map(v => (+v).toFixed(3)).join(',');
         if (!(k in roadCache)) roadCache[k] = (async () => {
+          if (window.SUITCASE_ROAD_FAKE) return window.SUITCASE_ROAD_FAKE(a, b);
           if (window.SUITCASE_MAP_FAKE || !CFG.mapboxToken) return undefined;
           try {
-            const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
-            const res = await fetch('https://api.mapbox.com/directions/v5/mapbox/driving/' + a.lng + ',' + a.lat + ';' + b.lng + ',' + b.lat + '?overview=false&access_token=' + encodeURIComponent(CFG.mapboxToken), { signal: ctl.signal });
+            const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+            const res = await fetch('https://api.mapbox.com/directions/v5/mapbox/driving/' + a.lng + ',' + a.lat + ';' + b.lng + ',' + b.lat + '?overview=simplified&geometries=geojson&access_token=' + encodeURIComponent(CFG.mapboxToken), { signal: ctl.signal });
             clearTimeout(t);
             const j = await res.json();
             if (j.code === 'NoRoute' || j.code === 'NoSegment') return null;   // no road between them
-            return j.routes && j.routes[0] ? j.routes[0].duration / 3600 : undefined;
+            const r = j.routes && j.routes[0]; if (!r) return undefined;
+            const pts = (r.geometry && r.geometry.coordinates || []).map(c => ({ lng: c[0], lat: c[1] }));
+            let total = 0; const seg = pts.slice(1).map((q, i) => { const d = PLACES.km(pts[i], q); total += d; return d; });
+            let acc = 0, mid = pts[Math.floor(pts.length / 2)] || null;
+            for (let i = 0; i < seg.length; i++) { if (acc + seg[i] >= total / 2) { mid = pts[i + 1]; break; } acc += seg[i]; }
+            return { h: r.duration / 3600, mid };
           } catch (e) { return undefined; }   // couldn't check
         })();
         return roadCache[k];
       }
       async function checkLegs(routes, at) {
-        const jobs = [];
+        const jobs = [], splits = [];
         routes.forEach(r => {
           const list = []; r.phases.forEach(p => (p.stops || []).forEach(s => list.push(s)));
           list.forEach((s, i) => {
@@ -585,17 +600,41 @@
             if (ground && far > TOO_FAR_KM) { if (canFly) { toFlight(s, far); return; } flag(Math.round(far / 100) * 100 + ' km overland'); }
             if (ground && s.hours > 0 && far / s.hours > 90) s.hours = Math.round(far / 60 * 2) / 2;   // no bus covers 2,000 km in 5 h
             if (!ground) return;
-            jobs.push(roadHours(a, b).then(hrs => {
-              if (hrs === null) { s.leg_flag = 'no road found: may need a flight or boat'; return; }
-              if (hrs === undefined) return;
-              const by = hrs * GROUND[s.next];
-              if (by > TOO_LONG_H && canFly) { toFlight(s, far); return; }
+            jobs.push(roadOf(a, b).then(rd => {
+              if (rd === null) { s.leg_flag = 'no road found: may need a flight or boat'; return; }
+              if (!rd) return;
+              const by = rd.h * GROUND[s.next], word = s.next === 'drive' ? 'car' : s.next;
+              if (by > LONG_H[s.next] && canFly) { toFlight(s, far); return; }
               if (!s.hours || s.hours < by * 0.6) s.hours = Math.round(by * 2) / 2;
-              if (by > 12) flag('about ' + Math.round(by) + ' h by ' + (s.next === 'drive' ? 'car' : s.next));
+              if (s.next === 'drive' ? by > SPLIT_H && by <= 2 * LONG_H.drive : by > LONG_H[s.next] && by <= 2 * LONG_H[s.next]) splits.push({ r, s, by, mid: rd.mid, word });
+              else if (s.next !== 'drive' && by > 12 && by <= LONG_H[s.next]) { if (!s.leg_note) s.leg_note = 'overnight ' + s.next; }
+              else if (by > 12) flag('about ' + Math.round(by) + ' h by ' + word);
             }));
           });
         });
         await Promise.all(jobs);
+        // one night halfway: a town near the middle of the road, the night from the longest stay in that phase
+        for (const x of splits) {
+          const ph = x.r.phases.find(p => (p.stops || []).includes(x.s)), giver = ph && ph.stops.filter(o => o !== x.s && !o.split && o.nights > 1).sort((u, v) => v.nights - u.nights)[0];
+          const town = giver && x.mid ? await PLACES.townNear(x.mid).catch(() => null) : null;
+          if (!town || [x.s.place, x.s.leg_to].some(n => String(n).toLowerCase() === String(town.name).toLowerCase())) { x.s.leg_flag = x.s.leg_flag || 'about ' + Math.round(x.by) + ' h by ' + x.word; continue; }
+          const half = Math.round(x.by / 2 * 2) / 2, k = ph.stops.indexOf(x.s);
+          const lost = giver.plans && giver.plans.length >= giver.nights ? giver.plans.pop() : null; giver.nights--;
+          const stop = { place: town.name, country: town.country || x.s.country, nights: 1, next: x.s.next, hours: half, leg_note: x.s.leg_note || null, leg_flag: null, leg_to: x.s.leg_to,
+            plans: [], why: null, lat: town.lat, lng: town.lng,
+            split: { by: x.by, word: x.word, hours: x.s.hours, note: x.s.leg_note || null, giver, lost } };
+          at[town.name + '|' + (stop.country || '')] = town;
+          x.s.hours = half; x.s.leg_to = town.name; x.s.leg_note = null; x.s.leg_flag = null;
+          ph.stops.splice(k + 1, 0, stop);
+        }
+      }
+      // Undo an added night: the stop goes, the night goes back where it came from, and the long leg is flagged instead.
+      function unsplit(r, stop) {
+        const ph = r.phases.find(p => (p.stops || []).includes(stop)); if (!ph || !stop.split) return;
+        const k = ph.stops.indexOf(stop), prev = ph.stops[k - 1], sp = stop.split;
+        if (prev) { prev.hours = sp.hours; prev.leg_note = sp.note; prev.leg_to = stop.leg_to; prev.leg_flag = 'about ' + Math.round(sp.by) + ' h by ' + sp.word; }
+        sp.giver.nights++; if (sp.lost != null && sp.giver.plans) sp.giver.plans.push(sp.lost);
+        ph.stops.splice(k, 1);
       }
       // Put the day-by-day lines into a new layout's days, in order (days past the planned ones stay empty).
       function fillDays(L, lines) {
@@ -629,7 +668,9 @@
         // each route's phases and stops, as their own row under the maps (no Map / List switch)
         const stopList = x => h('div', { class: 'cx-pl' }, NT.phaseList(x.r.phases, (x.r.highlights || []).concat(st.draft.shared || [])).map(g => h('div', null,
             h('div', { class: 'cx-pgh' }, g.name || 'Phase', h('span', null, plural(g.days, 'day'))),
-            g.stops.map(t => h('div', { class: 'cx-ps' }, h('span', { class: 'pd' }, plural(t.nights, 'day')), h('span', null, h('b', null, t.place), t.what ? h('i', null, t.what) : null))))));
+            g.stops.map(t => h('div', { class: 'cx-ps' }, h('span', { class: 'pd' }, plural(t.nights, 'day')), h('span', null, h('b', null, t.place), t.what ? h('i', null, t.what) : null,
+              t.split ? h('span', { class: 'cx-add' }, 'Added to break up the ' + Math.round(t.src.split.by) + ' h ' + (t.src.split.word === 'car' ? 'drive' : t.src.split.word + ' ride') + ' · ',
+                h('button', { type: 'button', class: 'link-btn', onclick: e => { e.stopPropagation(); const k = st.routes.indexOf(x); unsplit(x.r, t.src); const nx = buildRoute(x.r); nx.tweak = x.tweak; dropMaps([x]); st.routes[k] = nx; draw(); } }, 'Undo')) : null))))));
         const tweakCell = (x, k) => {
           if (k !== st.cur) return null;
           if (busy(k)) return h('span', { class: 'muted' }, 'Redrawing this route…');

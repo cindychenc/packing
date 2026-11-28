@@ -106,6 +106,20 @@
     } catch (e) { return rough; }
   }
 
+  /* The town at (or nearest to) a point on a road, for a night halfway along a long drive: { name, lat, lng, country, label }, or null. */
+  async function townNear(pt) {
+    const fake = root.SUITCASE_TOWN_FAKE;
+    if (fake) return fake(pt) || null;
+    const token = (root.SUITCASE_CONFIG || {}).mapboxToken;
+    if (!token || !pt || pt.lat == null) return null;
+    try {
+      const res = await fetch('https://api.mapbox.com/search/geocode/v6/reverse?longitude=' + (+pt.lng) + '&latitude=' + (+pt.lat) + '&types=place,locality&limit=1&language=en&access_token=' + encodeURIComponent(token));
+      if (!res.ok) return null;
+      const f = ((await res.json()).features || [])[0], p = f ? fromFeature(f) : null;
+      return p && p.name && p.lat != null && km(p, pt) <= 80 ? p : null;   // too far from the road means no town there
+    } catch (e) { return null; }
+  }
+
   /* A thing to do near a stop ("Lago di Misurina", "Rifugio Lagazuoi"): Mapbox Search Box, which knows lakes, huts, museums
      and other points of interest, biased to the stop. Only a match within maxKm of the stop counts, else null. */
   async function findNear(q, near, maxKm) {
@@ -156,7 +170,7 @@
       '@2x?padding=40&access_token=' + encodeURIComponent(token);
   }
 
-  const api = { suggest, lookup, findNear, ccFor, km, staticMap, curved, polyline, phaseNameFor, continentOf, fromFeature };
+  const api = { suggest, lookup, findNear, townNear, ccFor, km, staticMap, curved, polyline, phaseNameFor, continentOf, fromFeature };
   root.SuitcasePlaces = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
