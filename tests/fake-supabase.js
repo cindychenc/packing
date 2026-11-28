@@ -143,8 +143,8 @@
             if (name === 'import-plan') {
               if (b.url && /notion\.so/.test(b.url)) return { data: { found: false, why: 'private' }, error: null };
               return { data: { found: true, plan: { title: null, start: null, days: 6, unplaced: ['maybe Ushuaia'], phases: [
-                { name: 'Torres del Paine', stops: [{ place: 'Santiago', country: 'Chile', nights: 1, plans: ['Arrive, a night to rest'] }, { place: 'Puerto Natales', country: 'Chile', nights: 2, plans: ['Gear for the trek', ''] }] },
-                { name: 'Southern Argentina', stops: [{ place: 'El Calafate', country: 'Argentina', nights: 3, plans: ['Perito Moreno glacier walk', '', ''] }] }] } }, error: null };
+                { name: 'Torres del Paine', stops: [{ place: 'Santiago', country: 'Chile', nights: 1, plans: ['Arrive, a night to rest'] }, { place: 'Puerto Natales', country: 'Chile', nights: 2, plans: ['Gear for the trek', ''], arrive: { mode: 'flight', company: 'LATAM', number: 'LA 97', departs: '07:40', booked: true }, stay: { name: 'Hostel Natales', site: 'Booking.com', booked: true } }] },
+                { name: 'Southern Argentina', stops: [{ place: 'El Calafate', country: 'Argentina', nights: 3, plans: ['Perito Moreno glacier walk', '', ''], arrive: { mode: 'bus', company: null, number: null, departs: null, booked: false }, stay: { name: 'Hostal del Glaciar', site: null, booked: false } }] }] } }, error: null };
             }
             // stop-ideas: a fixed list per kind
             if (name === 'stop-ideas') {

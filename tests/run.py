@@ -585,7 +585,20 @@ try:
            and page.is_enabled('.nt-foot button:has-text("Import plan")') and not page.query_selector('.imp-link'), f'link read: stops listed like a route, link field gone ({tx[:200]!r})')
         sent = page.evaluate('window.__lastInvoke')
         ok(sent['name'] == 'import-plan' and sent['body'].get('url', '').startswith('https://docs.google.com/'), 'the link goes to import-plan')
-        page.click('.nt-body .link-btn:has-text("Use another file or link")'); page.wait_for_selector('.imp-link')
+        pl = page.inner_text('.imp-pl')
+        ok('Flight from Santiago · LATAM LA 97 · 07:40 · booked' in pl and 'Hostel Natales · booked' in pl and 'Bus from Puerto Natales' in pl and 'Hostal del Glaciar · to book' in pl and 'Confirmation numbers aren' in page.inner_text('.imp-card'),
+           f'stays and transfers from the plan are listed ({pl!r})')
+        page.click('.nt-foot button:has-text("Import plan")'); page.wait_for_selector('.pcard.live')
+        db = page.evaluate('JSON.parse(localStorage.getItem("fake:db"))'); tid = page.evaluate('location.hash').split('/')[-1]
+        sy = [x for x in db.get('stays', []) if x['trip_id'] == tid]; xs = [x for x in db.get('transfers', []) if x['trip_id'] == tid]
+        days = sorted([d for d in db['days'] if d['trip_id'] == tid], key=lambda d: d['idx'])
+        ok(len(sy) == 1 and sy[0]['name'] == 'Hostel Natales' and sy[0]['status'] == 'booked' and sy[0]['nights'] == 2 and sy[0]['day_id'] == days[1]['id'], f'the booked stay is added on its stop ({sy})')
+        ok(sorted((x['kind'], x['status'], x.get('ref')) for x in xs) == [('bus', 'to book', None), ('flight', 'booked', 'LA 97')] and all(x['from_route'] for x in xs)
+           and [x for x in xs if x['kind'] == 'flight'][0]['day_id'] == days[1]['id'], f'transfers are added as the route legs ({xs})')
+        ok('Stay from your plan, not booked yet: Hostal del Glaciar' in (days[3].get('notes') or '') and 'maybe Ushuaia' in (days[0].get('notes') or ''), 'an unbooked stay and unplaced lines go in the notes')
+        page.click('a.crumb'); page.wait_for_selector('.trip-card')
+        page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
+        page.click('.nt-foot button:has-text("Import a plan you have")'); page.wait_for_selector('.imp-link')
         page.set_input_files('.newtrip input[type=file]', files=[{'name': 'Trip.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 fake'}]); page.wait_for_selector('.imp-pl')
         sent = page.evaluate('window.__lastInvoke')
         ok(sent['body'].get('pdf') and sent['body'].get('name') == 'Trip.pdf' and 'Your plan from Trip.pdf' in page.inner_text('.nt-body'), 'a PDF is sent to import-plan')

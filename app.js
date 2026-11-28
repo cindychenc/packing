@@ -803,6 +803,7 @@
         if (error || !data) { im.msg = await errorOf(error, 'Couldn\'t read the plan just now. Try again in a minute.'); draw(); return; }
         if (!data.found) { im.why = IMP_WHY[data.why] ? data.why : 'not_a_plan'; draw(); return; }
         const p = data.plan; p.ai = true;
+        { let prev = null; p.phases.forEach(ph => ph.stops.forEach(t => { t.prev = prev; if (!prev) delete t.arrive; prev = t.place; })); }
         // Pin the places on the map: Claude's coordinates are rough, so each is looked up (in its country) like a typed stop.
         im.busy = 'Finding the places on the map…'; draw();
         const all = []; p.phases.forEach(ph => ph.stops.forEach(s => all.push(s)));
@@ -844,7 +845,13 @@
           return [h('div', { class: 'nt-ttl' }, 'Bring in a plan you already have'), h('div', { class: 'imp-card' }, h('div', { class: 'imp-q' }, src ? 'Your plan from ' + src : 'Your plan'),
             h('p', { class: 'imp-when' }, plural(p.days, 'day') + (p.start ? ' from ' + fmtD(p.start) : '')),
             h('div', { class: 'cx-pl imp-pl' }, p.phases.map(ph => h('div', null, h('div', { class: 'cx-pgh' }, ph.name || 'Phase'),
-              ph.stops.map(t => { const what = (t.plans || []).find(x => x); return h('div', { class: 'cx-ps' }, h('span', { class: 'pd' }, plural(t.nights, 'day')), h('span', null, h('b', null, t.place), what ? h('i', null, what) : null)); })))),
+              ph.stops.map(t => { const what = (t.plans || []).find(x => x), ar = t.arrive, sy = t.stay;
+                const IMODE = { flight: ['fly', 'Flight'], bus: ['bus', 'Bus'], train: ['train', 'Train'], car: ['drive', 'Drive'], boat: ['boat', 'Ferry'], other: ['any', 'Travel'] };
+                return h('div', { class: 'cx-ps' }, h('span', { class: 'pd' }, plural(t.nights, 'day')), h('span', null, h('b', null, t.place),
+                  ar && t.prev ? h('span', { class: 'imx' }, svg(LEG_ICON[IMODE[ar.mode][0]]), [IMODE[ar.mode][1] + ' from ' + t.prev, [ar.company, ar.number].filter(Boolean).join(' '), ar.departs, ar.booked ? 'booked' : ''].filter(Boolean).join(' · ')) : null,
+                  what ? h('i', null, what) : null,
+                  sy ? h('span', { class: 'imx' }, svg(BED_ICON), sy.name + ' · ' + (sy.booked ? 'booked' : 'to book')) : null)); })))),
+            p.phases.some(ph => ph.stops.some(t => t.stay || (t.arrive && t.prev))) ? h('p', { class: 'muted imp-help' }, 'Stays and transfers come in as the plan has them, booked or to book. Confirmation numbers aren\'t copied.') : null,
             (p.unplaced || []).length ? h('p', { class: 'imp-warn' }, 'Couldn\'t place ' + plural(p.unplaced.length, 'line') + ': ' + p.unplaced.map(x => '“' + x + '”').join(', ') + '. They\'re added to the notes on day 1.') : null),
             h('button', { type: 'button', class: 'link-btn imp-another', onclick: () => { Object.assign(im, { plan: null, file: null, why: null, msg: null }); draw(); } }, 'Use another file or link'),
             h('p', { class: 'muted imp-help' }, 'Check it before importing. You can change anything after.')];
@@ -937,6 +944,7 @@
           const places = stops.filter(s => s.lat != null && !seen[s.place] && (seen[s.place] = 1))
             .map(s => ({ trip_id: data.id, name: s.place, lat: s.lat, lng: s.lng, country: s.country || null, found_as: s.label || null }));
           if (places.length) sb.from('places').upsert(places, { onConflict: 'trip_id,name' }).then(x => { if (x && x.error) console.warn('places not saved', x.error.message); });
+          if (o.plan && o.plan.ai) await importBookings(data.id, layout, o.plan);
           // Prefilled days are marked (the planner shows an icon until someone edits them), and Claude's other lines are kept as ideas.
           // Both need migration 005; before it they're skipped with a warning and the trip still works.
           const autoIds = layout.phases.flatMap(p => p.days).filter(d => d.auto).map(d => d.id);
@@ -951,6 +959,26 @@
           pendingStop = one;
         }
         close(); location.hash = '#/trip/' + data.id;   // close() also removes the route maps
+      }
+
+      /* An imported plan's stays and transfers, on each stop's first day: booked ones as booked, the rest to book.
+         An unbooked stay keeps no name (a stay's name means it's booked): its name goes in that day's notes instead. */
+      async function importBookings(tripId, layout, plan) {
+        const days = layout.phases.flatMap(q => q.days), stays = [], xfers = [], notes = [];
+        const KIND = { flight: 'flight', bus: 'bus', train: 'train', car: 'car', boat: 'boat', other: 'other' };
+        let at = 0;
+        plan.phases.forEach(ph => ph.stops.forEach(t => {
+          const d = days[at]; at += t.nights; if (!d) return;
+          if (t.stay && t.stay.booked) stays.push({ trip_id: tripId, status: 'booked', kind: /airbnb|vrbo/i.test(t.stay.site || '') ? 'rental' : t.stay.site ? (/direct/i.test(t.stay.site) ? 'direct' : 'site') : 'other',
+            name: t.stay.name.slice(0, 200), booked_via: (t.stay.site || 'Other').slice(0, 60), place: t.place, day_id: d.id, nights: t.nights, lat: null, lng: null });
+          else if (t.stay) notes.push({ id: d.id, text: 'Stay from your plan, not booked yet: ' + t.stay.name });
+          if (t.arrive && t.prev) xfers.push({ trip_id: tripId, day_id: d.id, from_route: true, kind: KIND[t.arrive.mode] || 'other', from_place: t.prev, to_place: t.place,
+            company: t.arrive.company, ref: t.arrive.number, departs: t.arrive.departs, status: t.arrive.booked ? 'booked' : 'to book', arrive_days: 0 });
+        }));
+        const warn = (what, r) => { if (r && r.error) console.warn(what + ' not imported', r.error.message); };
+        if (stays.length) warn('stays', await sb.from('stays').insert(stays));
+        if (xfers.length) warn('transfers', await sb.from('transfers').insert(xfers));
+        for (const n of notes) { const d = days.find(x => x.id === n.id); const text = [d && d.notes, n.text].filter(Boolean).join('\n'); warn('notes', await sb.from('days').update({ notes: text }).eq('id', n.id)); }
       }
 
       // Escape closes the calendar or the tweak box before it closes the pop-up.
@@ -1416,6 +1444,7 @@
     return out;
   }
   const LI = d => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+  const BED_ICON = LI('M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 15h18M7 10V7h4v3');
   const LEG_ICON = { fly: LI('M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'),
     bus: LI('M8 6v6M15 6v6M2 12h19.6M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3M9 18h5M7 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'),
     train: LI('M8 3h8a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM5 11h14M8 21l2-3M16 21l-2-3M9 15h.01M15 15h.01'),

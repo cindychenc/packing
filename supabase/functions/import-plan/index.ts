@@ -60,6 +60,10 @@ them into a trip: phases, each with its stops in order, each stop with its night
   stops by country, in order. Name each phase in a few words.
 - plans: one short line per night, what the plan says they do that day, under 10 words; leave a night's line empty if it says nothing.
 - start: the first day's date (YYYY-MM-DD) only if the plan gives real dates.
+- arrive: how they get to this stop from the one before, only if the plan says (mode, company or airline, flight or train
+  number, departure time HH:MM, and booked true if the plan says it's booked or shows a ticket). Not for the first stop.
+- stay: where they sleep at this stop, only if the plan names it (name, the site it was booked on, booked true if booked).
+- Never copy confirmation or booking numbers, PINs, passwords, prices paid or personal details: leave them out entirely.
 - unplaced: up to 5 lines from the plan that sound like trip plans but don't fit a stop or night (maybes, open questions), word for word, short.
 - If this isn't a travel plan at all, or it's only a sign-in or error page, set is_plan to false and leave phases empty.`;
 const TOOL = {
@@ -73,7 +77,12 @@ const TOOL = {
       stops: { type: 'array', items: { type: 'object', required: ['place', 'nights'], properties: {
         place: { type: 'string' }, country: { type: 'string' }, nights: { type: 'integer', minimum: 1 },
         lat: { type: 'number' }, lng: { type: 'number' },
-        plans: { type: 'array', items: { type: 'string' }, description: 'One line per night, in order.' } } } } } } },
+        plans: { type: 'array', items: { type: 'string' }, description: 'One line per night, in order.' },
+        arrive: { type: 'object', description: 'How they get here from the stop before, if the plan says.', properties: {
+          mode: { type: 'string', enum: ['flight', 'bus', 'train', 'car', 'boat', 'other'] }, company: { type: 'string' }, number: { type: 'string', description: 'Flight or train number, e.g. LA 97. Never a booking code.' },
+          departs: { type: 'string', description: 'HH:MM' }, booked: { type: 'boolean' } } },
+        stay: { type: 'object', description: 'Where they sleep here, if the plan names it.', properties: {
+          name: { type: 'string' }, site: { type: 'string', description: 'Where it was booked, e.g. Booking.com, Airbnb, direct.' }, booked: { type: 'boolean' } } } } } } } } },
     unplaced: { type: 'array', items: { type: 'string' } } } },
 };
 
@@ -143,6 +152,14 @@ Deno.serve(async (req) => {
       const nights = Math.min(120, Math.max(1, Math.round(+x.nights) || 1)), st: any = { place: s(x.place, 80), nights, country: s(x.country, 60) || null };
       st.plans = Array.from({ length: nights }, (_, k) => s(Array.isArray(x.plans) ? x.plans[k] : '', 120));
       if (Math.abs(+x.lat) <= 90 && Math.abs(+x.lng) <= 180 && (+x.lat || +x.lng)) { st.lat = +x.lat; st.lng = +x.lng; }
+      // how they get here, and where they sleep: booked or to book. Never a booking code (a "number" that isn't a flight / train number is dropped).
+      const ar = x.arrive;
+      if (ar && typeof ar === 'object' && ['flight', 'bus', 'train', 'car', 'boat', 'other'].includes(ar.mode)) {
+        const num = s(ar.number, 12).toUpperCase();
+        st.arrive = { mode: ar.mode, company: s(ar.company, 60) || null, number: /^[A-Z0-9]{2}\s?\d{1,5}[A-Z]?$/.test(num) ? num : null,
+          departs: /^([01]?\d|2[0-3]):[0-5]\d$/.test(s(ar.departs, 5)) ? s(ar.departs, 5).padStart(5, '0') : null, booked: ar.booked === true };
+      }
+      if (x.stay && typeof x.stay === 'object' && s(x.stay.name)) st.stay = { name: s(x.stay.name, 120), site: s(x.stay.site, 40) || null, booked: x.stay.booked === true };
       return st; }) })).filter((p: any) => p.stops.length);
   if (!phases.length) return reply(200, no('not_a_plan'));
   const days = phases.reduce((a: number, p: any) => a + p.stops.reduce((b: number, x: any) => b + x.nights, 0), 0);
