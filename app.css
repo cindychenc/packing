@@ -419,7 +419,7 @@ details.archived summary::-webkit-details-marker { display: none; }
 .nt-body > .imp-ta { margin-top: 0; }
 .impdrop { font: inherit; font-size: 15px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1.5px dashed #BBB; border-radius: 14px; background: #FAFAFA; color: var(--text2); padding: 18px; cursor: pointer; }
 .impdrop.has { border-style: solid; border-color: var(--ink); background: #fff; color: var(--ink); font-weight: 600; }
-.imp-help { font-size: 14px; line-height: 1.5; margin-bottom: 0; }
+.imp-help { font-size: 14px; line-height: 1.5; margin: 0; }
 .imp-prev { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
 .imp-list { font-size: 13px; color: var(--text2); display: grid; gap: 3px; max-height: 150px; overflow-y: auto; }
 @media (max-width: 760px) {
