@@ -899,3 +899,5 @@ textarea.sf-in { resize: vertical; }
 .cx-add .link-btn { font-size: 12px; }
 .imp-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 8px; }
 .imp-card .imp-help { margin-top: -4px; }
+.imp-when { margin: -4px 0 0; font-size: 16px; color: var(--ink); }
+.imp-when .muted, .imp-when .link-btn { font-size: 14px; }
