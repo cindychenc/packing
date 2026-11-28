@@ -861,3 +861,22 @@ textarea.sf-in { resize: vertical; }
   .pmk-i, .pmk-h { position: relative; }
   .pmk-i::after, .pmk-h::after { content: ''; position: absolute; inset: -11px; }
 }
+
+/* ───────── Transfers in the day panel ───────── */
+.xf-b { gap: 8px; }
+.xf-b.cov { background: #FAFAFA; }
+.xf-ic { width: 30px; height: 30px; border: 1.5px solid #CCC; border-radius: 50%; display: grid; place-items: center; color: #555; flex: none; }
+.xf-ic.on { border-color: var(--ink); color: var(--ink); }
+.xf-nb { font-weight: 500; color: #888; }
+.xf-sub { font-size: 12px; }
+.xf-od { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 6px; }
+.xf-od > .muted { padding-bottom: 9px; }
+.xf-ch { gap: 4px; }
+.xf-opt { display: flex; align-items: center; gap: 10px; font: inherit; font-size: 13px; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.xf-add { display: flex; align-items: center; gap: 10px; font: inherit; font-size: 13px; font-weight: 600; background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink); }
+.xf-add.more { font-weight: 500; color: #555; padding: 2px 0; }
+.xf-add .dp-bed { font-size: 16px; }
+.bk-reg { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #888; padding: 8px 12px 2px; }
+.bk-sub { font-size: 11px; color: #999; }
+@media (hover: hover) { .xf-opt:hover { border-color: #999; } }
+@media (pointer: coarse) { .xf-opt { min-height: 44px; } .xf-add { min-height: 40px; } }

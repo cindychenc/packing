@@ -33,4 +33,12 @@ t('Booking.com slugs with entities and a language suffix', () => {
   assert.strictEqual(L.parse('https://www.booking.com/hotel/it/b-amp-b-milano-sant-39-ambrogio.en-gb.html?aid=1').name, "B&B Milano Sant'Ambrogio");
   assert.strictEqual(L.parse('https://www.booking.com/hotel/fr/hotel-amparo.fr.html').name, 'Hotel Amparo');
 });
+t('transfer sites by region, with Rome2Rio last', () => {
+  const cn = L.transferSites('train', 'China', "Xi'an", 'Zhangye');
+  assert.strictEqual(cn.region, 'China'); assert.deepStrictEqual(cn.sites.map(s => s.name), ['Trip.com Trains', 'China Railway 12306', 'Rome2Rio']);
+  assert.ok(cn.sites[2].href.endsWith("/map/Xi'an/Zhangye"));
+  const fl = L.transferSites('flight', 'Peru', 'Lima', 'Cusco', '2027-04-05');
+  assert.strictEqual(fl.region, 'this trip'); assert.ok(fl.sites[0].href.includes('Lima%20to%20Cusco%20on%202027-04-05') && fl.sites[0].sub === 'Search filled in');
+  assert.strictEqual(L.transferSites('bus', 'Georgia', 'Tbilisi', 'Sheki').sites[0].name, 'Busbud');   // no Caucasus bus site: the general list
+});
 console.log(n + ' passed');

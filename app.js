@@ -891,7 +891,7 @@
 
   async function tripView(id, tab) {
     if (!tripData || tripData.trip.id !== id) {
-      loading(); editingDates = false; settingStart = false; curPhase = 0; lastPhase = 0; addingPhase = false; selDay = null; selIdea = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; resetDraft(); if (pendingStop) { draft.text = pendingStop.name; draft.pick = pendingStop; pendingStop = null; }
+      loading(); editingDates = false; settingStart = false; curPhase = 0; lastPhase = 0; addingPhase = false; selDay = null; selIdea = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null; resetDraft(); if (pendingStop) { draft.text = pendingStop.name; draft.pick = pendingStop; pendingStop = null; }
       try { tripData = await loadTrip(id); }
       catch (e) { show(topbar(), h('main', null, h('div', { class: 'notice warn' }, 'Couldn\'t load this trip: ' + errText(e)))); return; }
       if (!tripData) {
@@ -1359,7 +1359,7 @@
   }
   function selectDay(id) {
     if (selDay === id) { closeDay(); return; }   // clicking the open day again closes it
-    selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false;
+    selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
     markSel(id);
     paintSel();
   }
@@ -1668,7 +1668,7 @@
     // ‹ › go through the phase's days at stops
     const order = []; LAYOUT.stopsOf(S.p).forEach(s => { if (s.place) for (let j = s.start; j < s.start + s.n; j++) order.push(S.p.days[j].id); });
     const at = order.indexOf(d.id);
-    const go = id => { if (!id) return; selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false;
+    const go = id => { if (!id) return; selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
       markSel(id); paintSel(); };
     const head = h('div', { class: 'dp-head' },
       h('div', { class: 'dp-t' }, h('button', { class: 'dp-crumb', onclick: closeDay }, '‹ ' + pmap.phaseTag + ' · whole phase'),
@@ -1683,7 +1683,7 @@
         'Remove this day'), h('span', { class: 'muted' }, S.s.n > 1 ? S.s.place + ' becomes ' + plural(S.s.n - 1, 'night') : 'This is the only night in ' + S.s.place + ', so the stop goes too')));
   }
   function markSel(id) { document.querySelectorAll('.pcard.live .f-row[data-day]').forEach(r => { r.classList.toggle('sel', r.dataset.day === id); if (r.hasAttribute('aria-expanded')) r.setAttribute('aria-expanded', String(r.dataset.day === id)); }); }
-  function closeDay() { selDay = null; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false;
+  function closeDay() { selDay = null; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
     markSel(null); paintSel(); }
 
   /* Plan: what's fixed by a booking (check out, arrive, check in) can't be moved; your own lines can be edited,
@@ -1692,9 +1692,7 @@
     const fixed = [], late = [];
     const prevStay = o > 0 ? stayOn(stays, o - 1) : null, nowStay = stayOn(stays, o);
     if (prevStay && prevStay.status === 'booked' && prevStay !== nowStay) fixed.push({ pre: 'by', time: hm5(prevStay.check_out_time) || '11:00', text: 'Check out · ' + prevStay.name });
-    const leg = legInto(S);
-    const xf = (tripData.transfers || []).find(x => x.day_id === row.id && !x.label);
-    if (leg) fixed.push({ pre: 'arrive', time: hm5(xf && xf.arrives), text: leg.label.replace(/ → .*/, '') + ' from ' + leg.from });
+    const tf = transferFixed(S); fixed.push(...tf.fixed); late.push(...tf.late);
     if (nowStay && nowStay.status === 'booked' && nowStay.off === o) late.push({ pre: 'from', time: hm5(nowStay.check_in_time) || '14:00', text: 'Check in · ' + nowStay.name });
     const lock = x => h('div', { class: 'dp-row fixed', title: 'Fixed by a booking · can’t be moved' }, h('span', { class: 'dp-lock' }, svg(LOCK)),
       h('span', { class: 'dp-ft' }, x.text), x.time ? h('span', { class: 'dp-tm' }, h('i', null, x.pre), ' ' + x.time) : null);
@@ -1939,24 +1937,156 @@
     await reloadBookings(); setSave('saved', 'All changes saved'); renderTrip('planner');
   }
 
-  /* Getting around: the route's leg into this stop on its first day, and any transfer you add (a mode, or a line of text). */
+  /* Getting around: a day's transfers. The route's leg into a stop starts as "not booked yet" on its first day; back-to-back
+     drives are one rental car, picked up where the first starts and dropped where the last ends (the drives in between say
+     "in your rental car"). Add a transfer → pick a type → Book ▾ (sites for the region, Mark as booked, Book on arrival).
+     A route leg only becomes a row once you change it (from_route); removing one keeps it as 'cancelled' so it stays gone. */
+  let xChoose = null, xBk = null, xForm = null;   // the day picking a type · the transfer whose Book menu is open · the one being booked
+  const XTYPES = [['bus', 'Bus'], ['car', 'Car rental'], ['train', 'Train'], ['flight', 'Flight'], ['boat', 'Boat'], ['other', 'Other']];
+  const XICON = { bus: 'bus', car: 'drive', train: 'train', flight: 'fly', boat: 'boat', other: 'any', drive: 'drive' };
+  const XBOOK = { bus: 'Book bus ticket', train: 'Book train ticket', flight: 'Book flight', boat: 'Book ferry ticket', car: 'Book rental car', other: 'Find a way there' };
+  const kindOf = k => { const v = String(k || '').toLowerCase(); return XTYPES.some(t => t[0] === v) ? v : /bus|coach|marshrutka/.test(v) ? 'bus' : /train|rail/.test(v) ? 'train'
+    : /fl(y|ight)|plane/.test(v) ? 'flight' : /ferry|boat/.test(v) ? 'boat' : /car|rental|4wd|drive/.test(v) ? 'car' : 'other'; };
+  const LEG_KIND = { fly: 'flight', train: 'train', bus: 'bus', boat: 'boat', drive: 'car', hike: 'other', any: 'other' };
+  // every stop of the trip in order, with how you get there
+  function tripStops() {
+    const L = currentLayout(), out = []; let st = 0;
+    L.phases.forEach((q, i) => { LAYOUT.stopsOf(q).forEach(s => { if (s.place) out.push({ i, s, q, first: q.days[s.start].id, idx: st + s.start, mode: legMode(q.days[s.start].plan) }); }); st += q.days.length; });
+    return out;
+  }
+  // the rental car a stop's drive belongs to: { pick, drop, pickDay, dropIdx, pickIdx, first } (null when its leg isn't a drive)
+  function rentalOf(stops, k) {
+    const isDrive = n => n > 0 && stops[n] && stops[n].mode === 'drive' && stops[n - 1].s.place !== stops[n].s.place;
+    if (!isDrive(k)) return null;
+    let a = k; while (isDrive(a - 1)) a--; let b = k; while (isDrive(b + 1)) b++;
+    return { pick: stops[a - 1].s.place, drop: stops[b].s.place, pickDay: stops[a].first, pickIdx: stops[a].idx, dropIdx: stops[b].idx, first: k === a };
+  }
+  // what Getting around shows for a day: route items (leg, rental, a drive inside a rental) and your own rows
+  function dayTransfers(S) {
+    const row = S.p.days[S.j], rows = (tripData.transfers || []).filter(x => x.day_id === row.id);
+    const route = rows.find(x => x.from_route), own = rows.filter(x => !x.from_route && x.status !== 'cancelled');
+    const items = [];
+    if (S.j === S.s.start) {
+      const stops = tripStops(), k = stops.findIndex(x => x.first === row.id), rent = k >= 0 ? rentalOf(stops, k) : null, prev = k > 0 ? stops[k - 1].s.place : null;
+      let auto = null;
+      if (prev && prev !== S.s.place) auto = rent && !rent.first ? { covered: true, kind: 'drive', from_place: prev, to_place: S.s.place }
+        : rent ? { kind: 'car', from_place: rent.pick, to_place: rent.drop, arrive_days: Math.max(0, rent.dropIdx - rent.pickIdx), status: 'to book', rental: true }
+        : { kind: LEG_KIND[stops[k].mode] || 'other', from_place: prev, to_place: S.s.place, status: 'to book' };
+      if (route) { if (route.status !== 'cancelled') items.push(Object.assign({}, auto || {}, route, { rental: !!(auto && auto.rental) })); }
+      else if (auto) items.push(Object.assign({ auto: true, day_id: row.id, from_route: true }, auto));
+    }
+    return items.concat(own);
+  }
+  // fixed rows a day's transfers put in its plan: arrive (the route's leg), pick up / drop off a rental car
+  function transferFixed(S) {
+    const row = S.p.days[S.j], idx = S.st + S.j, fixed = [], late = [], all = tripData.transfers || [];
+    const items = dayTransfers(S);
+    items.forEach(x => {
+      if (x.covered || x.status === 'cancelled') return;
+      if (kindOf(x.kind) === 'car') fixed.push({ pre: 'from', time: hm5(x.departs), text: 'Pick up rental car' + (x.from_place ? ' · ' + x.from_place : '') });
+      else if (x.from_route) fixed.push({ pre: 'arrive', time: x.status === 'booked' && !x.arrive_days ? hm5(x.arrives) : '', text: (XTYPES.find(t => t[0] === kindOf(x.kind)) || [0, 'Travel'])[1] + ' from ' + x.from_place });
+    });
+    // a rental picked up earlier and dropped today
+    const stops = tripStops();
+    stops.forEach((st0, k) => { const r = rentalOf(stops, k); if (!r || !r.first || r.dropIdx !== idx || r.dropIdx === r.pickIdx) return;
+      const rr = all.find(x => x.day_id === r.pickDay && x.from_route); if (rr && rr.status === 'cancelled') return;
+      late.push({ pre: 'by', time: rr && rr.status === 'booked' ? hm5(rr.arrives) : '', text: 'Drop off rental car · ' + (rr && rr.to_place || r.drop) }); });
+    all.filter(x => !x.from_route && x.status !== 'cancelled' && kindOf(x.kind) === 'car' && x.arrive_days > 0).forEach(x => {
+      const d = tripData.days.find(dd => dd.id === x.day_id); if (d && d.idx + x.arrive_days === idx) late.push({ pre: 'by', time: hm5(x.arrives), text: 'Drop off rental car' + (x.to_place ? ' · ' + x.to_place : '') }); });
+    if (items.some(x => x.covered)) fixed.push({ pre: '', time: '', text: 'Drive from ' + items.find(x => x.covered).from_place + ' in your rental car' });
+    return { fixed, late };
+  }
+
+  async function saveTransfer(x, patch, msg) {
+    setSave('saving', 'Saving…');
+    let res;
+    if (x.id) res = await sb.from('transfers').update(patch).eq('id', x.id).select().single();
+    else res = await sb.from('transfers').insert(Object.assign({ trip_id: tripData.trip.id, day_id: x.day_id, from_route: !!x.from_route, kind: x.kind, from_place: x.from_place || null,
+      to_place: x.to_place || null, arrive_days: x.arrive_days || 0, status: 'to book', date: dayDate((tripData.days.find(d => d.id === x.day_id) || {}).idx) }, patch)).select().single();
+    if (res.error) { setSave('error', 'Not saved'); toast('Couldn’t save the transfer: ' + errText(res.error), true); return null; }
+    await reloadBookings(); setSave('saved', 'All changes saved'); if (msg) toast(msg); return res.data;
+  }
+  async function removeTransfer(x) {
+    if (x.from_route) { await saveTransfer(x, { status: 'cancelled' }, 'Transfer removed'); paintSel(); return; }   // a route leg stays gone
+    const { error } = await sb.from('transfers').delete().eq('id', x.id);
+    if (error) { toast('Couldn’t remove it: ' + errText(error), true); return; }
+    await reloadBookings(); toast('Transfer removed'); paintSel();
+  }
+
   function xferSec(S, row) {
-    const leg = legInto(S), mine = (tripData.transfers || []).filter(x => x.day_id === row.id), next = nextStopOf(S);
-    const add = async patch => { setSave('saving', 'Saving…');
-      const { error } = await sb.from('transfers').insert(Object.assign({ trip_id: tripData.trip.id, status: 'to book', day_id: row.id, date: dayDate(S.st + S.j) }, patch));
-      if (error) { setSave('error', 'Not saved'); toast('Couldn’t add it: ' + errText(error), true); return; }
-      await reloadBookings(); setSave('saved', 'All changes saved'); paintSel(); };
-    const del = async id => { const { error } = await sb.from('transfers').delete().eq('id', id); if (error) { toast('Couldn’t remove it: ' + errText(error), true); return; } await reloadBookings(); paintSel(); };
-    const flip = async x => { const st = x.status === 'booked' ? 'to book' : 'booked'; const { error } = await sb.from('transfers').update({ status: st }).eq('id', x.id); if (error) { toast('Couldn’t change it: ' + errText(error), true); return; } x.status = st; paintSel(); };
-    const item = x => h('div', { class: 'dp-box xf' }, h('b', null, x.label || (x.kind + (x.from_place && x.to_place ? ' · ' + x.from_place + ' → ' + x.to_place : ''))),
-      h('button', { class: 'dp-st ' + (x.status === 'booked' ? 'ok' : 'tb'), title: 'Click to change', onclick: () => flip(x) }, '● ' + (x.status === 'booked' ? 'Booked' : 'To book')),
-      h('button', { class: 'dp-x', 'aria-label': 'Remove transfer', onclick: () => del(x.id) }, '×'));
-    const legBox = leg ? h('div', { class: 'dp-box xf' }, h('span', { class: 'f-ico', 'aria-hidden': 'true' }, svg(LEG_ICON[leg.mode] || LEG_ICON.any)), h('b', null, leg.label), h('span', { class: 'muted' }, 'from your route')) : null;
-    const free = h('input', { class: 'sf-in', placeholder: 'Or type it, e.g. Taxi to the airport 08:00', 'aria-label': 'Add a transfer' });
-    free.addEventListener('keydown', e => { if (e.key === 'Enter' && free.value.trim()) add({ kind: 'Other', label: free.value.trim().slice(0, 120) }); });
-    const empty = !leg && !mine.length ? h('div', { class: 'dp-box dp-empty' }, h('span', { class: 'muted' }, 'No transfer this day. Add one:'),
-      h('div', { class: 'xf-modes' }, ...MODES.map(([m, t]) => h('button', { class: 'xf-m', onclick: () => add({ kind: t, from_place: S.s.place, to_place: next }) }, svg(LEG_ICON[m] || LEG_ICON.any), ' ' + t))), free) : null;
-    return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Getting around'), legBox, ...mine.map(item), empty);
+    const items = dayTransfers(S), next = nextStopOf(S), country = (placeAt()[S.s.place] || {}).country || ((tripData.places || []).find(p => p.name === S.s.place) || {}).country || '';
+    const keyOf = (x, i) => x.id || 'auto:' + row.id + ':' + i;
+    const ico = (k, on) => h('span', { class: 'xf-ic' + (on ? ' on' : '') }, svg(LEG_ICON[XICON[k]] || LEG_ICON.any));
+    const label = x => x.covered ? 'Drive' : (XTYPES.find(t => t[0] === kindOf(x.kind)) || [0, 'Other'])[1];
+    const box = (x, i) => {
+      const key = keyOf(x, i), k = kindOf(x.kind);
+      if (x.covered) return h('div', { class: 'dp-box xf-b cov' }, h('span', { class: 'dp-bh' }, ico('drive'), h('span', { class: 'dp-bt' }, h('b', null, 'Drive · ' + x.from_place + ' → ' + x.to_place), h('span', { class: 'muted' }, 'In your rental car'))));
+      if (xForm && xForm.key === key) return xFormBox(S, x, k);
+      if (x.status === 'booked') {
+        const tm = v => hm5(v), plus = x.arrive_days ? ' (+' + x.arrive_days + ')' : '';
+        const sum = [x.departs && x.arrives ? tm(x.departs) + ' → ' + tm(x.arrives) + plus : tm(x.departs), [x.ref, x.company].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') || 'Booked';
+        return h('div', { class: 'dp-box xf-b' }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'muted' }, sum)),
+          h('button', { class: 'dp-edit', onclick: () => { xForm = xFormFor(x, key); xBk = null; paintSel(); } }, 'Edit')));
+      }
+      if (x.status === 'on arrival') return h('div', { class: 'dp-box dp-empty xf-b' }, h('span', { class: 'dp-bh' }, ico(k), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · book on arrival'), h('span', { class: 'muted' }, (x.from_place || '') + ' → ' + (x.to_place || ''))),
+        h('button', { class: 'dp-edit', onclick: async () => { await saveTransfer(x, { status: 'to book' }); paintSel(); } }, 'Change')));
+      // not booked yet
+      const place = (cls, v, ph, field) => { const el = h('input', { class: 'sf-in ' + cls, value: v || '', placeholder: ph, 'aria-label': ph });
+        el.addEventListener('change', async () => { await saveTransfer(x, { [field]: el.value.trim().slice(0, 120) || null }); paintSel(); }); return el; };
+      const open = xBk === key, sites = LISTING.transferSites(k, country, x.from_place, x.to_place, dayDate(S.st + S.j));
+      const rentLine = x.rental && x.arrive_days ? h('span', { class: 'muted xf-sub' }, 'Pick up ' + selDayName(S.st + S.j) + ' · drop off ' + selDayName(S.st + S.j + x.arrive_days)) : null;
+      return h('div', { class: 'dp-box xf-b' },
+        h('span', { class: 'dp-bh' }, ico(k), h('b', { class: 'dp-bn' }, label(x), h('span', { class: 'xf-nb' }, ' · not booked yet')), h('button', { class: 'sf-x', 'aria-label': 'Remove transfer', onclick: () => removeTransfer(x) }, '×')),
+        rentLine,
+        h('div', { class: 'xf-od' }, place('xf-from', x.from_place, k === 'car' ? 'Pick up at' : 'Origin', 'from_place'), h('span', { class: 'muted', 'aria-hidden': 'true' }, '→'), place('xf-to', x.to_place, k === 'car' ? 'Drop off at' : 'Destination', 'to_place')),
+        h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(open), onclick: () => { xBk = open ? null : key; paintSel(); } }, h('span', null, XBOOK[k] || 'Book'), h('span', { 'aria-hidden': 'true' }, '▾')),
+          open ? h('div', { class: 'bk-m', role: 'menu' }, h('span', { class: 'bk-reg' }, 'Suggested for ' + sites.region),
+            ...sites.sites.map(o => h('a', { class: 'bk-o', role: 'menuitem', href: o.href, target: '_blank', rel: 'noopener' }, h('span', { class: 'dp-bt' }, h('span', null, o.name), h('span', { class: 'bk-sub' }, o.sub)), h('span', { class: 'bk-x', 'aria-hidden': 'true' }, '↗'))),
+            h('div', { class: 'bk-f' }, h('button', { class: 'bk-mark', onclick: () => { xBk = null; xForm = xFormFor(x, key); paintSel(); } }, 'Mark as booked'),
+              h('button', { class: 'bk-arr', onclick: async () => { xBk = null; await saveTransfer(x, { status: 'on arrival' }); paintSel(); } }, 'Book on arrival'))) : null));
+    };
+    const last = items.filter(x => !x.covered).slice(-1)[0];
+    const choosing = xChoose === row.id;
+    const chooser = choosing ? h('div', { class: 'dp-box dp-empty xf-ch' }, h('span', { class: 'dp-bh' }, h('b', { class: 'dp-bn' }, 'Choose a transfer'), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { xChoose = null; paintSel(); } }, '×')),
+      ...XTYPES.map(([k, t]) => h('button', { class: 'xf-opt', onclick: async () => { xChoose = null;
+        await saveTransfer({ day_id: row.id, kind: k, from_place: last ? last.to_place : S.s.place, to_place: last ? null : next }, {}); paintSel(); } }, ico(k), t))) : null;
+    const add = choosing ? null : h('button', { class: 'xf-add' + (items.length ? ' more' : ''), onclick: () => { xChoose = row.id; paintSel(); } }, h('span', { class: 'dp-bed' }, '+'), items.length ? 'Add another transfer' : 'Add transfer');
+    return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Getting around'), ...items.map(box), chooser, add ? (items.length ? add : h('div', { class: 'dp-box dp-empty' }, add)) : null);
+  }
+
+  // Booking a transfer: company (airline + flight number for flights), from → to, when it leaves and arrives, notes.
+  function xFormFor(x, key) {
+    const pv = x.id ? (tripData.priv || []).find(p => p.booking_type === 'transfer' && p.booking_id === x.id) || {} : {};
+    return { key, x, company: x.company || '', ref: x.ref || '', from: x.from_place || '', to: x.to_place || '', dep: hm5(x.departs), arr: hm5(x.arrives), days: x.arrive_days || 0, notes: pv.notes || '' };
+  }
+  function xFormBox(S, x, k) {
+    const f = xForm, car = k === 'car', fl = k === 'flight', idx = S.st + S.j;
+    const inp = (cls, v, ph, label, type) => h('input', { class: 'sf-in ' + cls, value: v || '', placeholder: ph || '', 'aria-label': label, type: type || 'text' });
+    const field = (label, el) => h('label', { class: 'sf-l' }, h('span', null, label), el);
+    const keep = () => { const q = c => document.querySelector('.dpan .xf-form ' + c); if (!q('.xf-dep')) return;
+      [['company', '.xf-co'], ['ref', '.xf-ref'], ['from', '.xf-from2'], ['to', '.xf-to2'], ['dep', '.xf-dep'], ['arr', '.xf-arr'], ['notes', '.xf-notes']].forEach(([kk, c]) => { const el = q(c); if (el) f[kk] = el.value; });
+      const dd = q('.xf-days'); if (dd) f.days = +dd.value; };
+    // when it arrives: the same day or a few days later (a rental: the drop-off day), shown with dates when the trip has them
+    const dayOpts = []; for (let n = 0; n <= Math.max(3, f.days); n++) dayOpts.push([n, (n === 0 ? 'Same day' : n === 1 ? 'Next day' : n + ' days later') + ' · ' + selDayName(idx + n)]);
+    const daysSel = h('select', { class: 'sf-in xf-days', 'aria-label': car ? 'Drop-off day' : 'Arrival day' }, ...dayOpts.map(([n, t]) => h('option', { value: String(n), selected: n === f.days ? true : null }, t)));
+    const save = async () => { keep();
+      const patch = { status: 'booked', company: (f.company || '').trim().slice(0, 120) || null, ref: fl ? (f.ref || '').trim().slice(0, 40) || null : null, from_place: (f.from || '').trim().slice(0, 120) || null,
+        to_place: (f.to || '').trim().slice(0, 120) || null, departs: f.dep || null, arrives: f.arr || null, arrive_days: f.days || 0 };
+      const saved = await saveTransfer(x, patch, label0 + ' booked'); if (!saved) return;
+      const r = await sb.from('booking_private').upsert({ trip_id: tripData.trip.id, booking_type: 'transfer', booking_id: saved.id, notes: (f.notes || '').trim().slice(0, 2000) || null }, { onConflict: 'booking_type,booking_id' });
+      if (r.error) console.warn('private', r.error);
+      await reloadBookings(); xForm = null; renderTrip('planner'); };
+    const label0 = (XTYPES.find(t => t[0] === k) || [0, 'Transfer'])[1];
+    return h('div', { class: 'dp-box sf xf-form' },
+      h('span', { class: 'dp-bh' }, h('span', { class: 'xf-ic' }, svg(LEG_ICON[XICON[k]] || LEG_ICON.any)), h('b', { class: 'dp-bn' }, label0), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { xForm = null; paintSel(); } }, '×')),
+      fl ? h('div', { class: 'sf-two' }, field('Airline', inp('xf-co', f.company, 'e.g. Air China', 'Airline')), field('Flight number', inp('xf-ref', f.ref, 'e.g. CA1234', 'Flight number')))
+        : field(car ? 'Rental company' : 'Company', inp('xf-co', f.company, car ? 'e.g. Hertz' : 'e.g. FlixBus', car ? 'Rental company' : 'Company')),
+      h('div', { class: 'xf-od' }, field(car ? 'Pick up at' : 'From', inp('xf-from2', f.from, 'Origin', car ? 'Pick up at' : 'From')), h('span', { class: 'muted', 'aria-hidden': 'true' }, '→'),
+        field(car ? 'Drop off at' : 'To', inp('xf-to2', f.to, 'Destination', car ? 'Drop off at' : 'To'))),
+      h('div', { class: 'sf-two' }, field(car ? 'Pick up time' : 'Departs', inp('xf-dep', f.dep, '', car ? 'Pick up time' : 'Departs', 'time')), field(car ? 'Drop off time' : 'Arrives', inp('xf-arr', f.arr, '', car ? 'Drop off time' : 'Arrives', 'time'))),
+      field(car ? 'Drop-off day' : 'Arrives on', daysSel),
+      field('Notes', h('textarea', { class: 'sf-in xf-notes', rows: 2, placeholder: car ? 'Insurance, what to bring…' : 'Seat, platform, luggage…', 'aria-label': 'Notes' }, f.notes || '')),
+      h('div', { class: 'sf-acts' }, h('button', { class: 'sf-del', onclick: () => { xForm = null; removeTransfer(x); } }, 'Delete transfer'), h('button', { class: 'btn small primary', onclick: save }, 'Confirm')));
   }
 
   function notesSec(row) {

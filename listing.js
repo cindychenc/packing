@@ -45,6 +45,29 @@
     ];
   }
 
-  const api = { parse, searches, SITES: SITES.map(s => s[1]) };
+  /* Where to book a transfer, by region (from the stop's country) and type. Google Flights and Rome2Rio take the places in the link;
+     the rest need their own station codes, so they open on their home page. Rome2Rio ("every way to get there") is always last. */
+  const REGIONS = { cn: ['china'], ca: ['kyrgyzstan', 'kazakhstan', 'tajikistan', 'uzbekistan', 'turkmenistan'], cau: ['georgia', 'armenia', 'azerbaijan'] };
+  const REGION_NAME = { cn: 'China', ca: 'Central Asia', cau: 'the Caucasus', world: 'this trip' };
+  const regionOf = country => { const c = String(country || '').toLowerCase(); return Object.keys(REGIONS).find(k => REGIONS[k].includes(c)) || 'world'; };
+  const enc = encodeURIComponent;
+  const GF = (a, b, d) => 'https://www.google.com/travel/flights?q=' + enc('Flights from ' + a + ' to ' + b + (d ? ' on ' + d : ''));
+  const BY = {
+    cn: { train: [['Trip.com Trains', 'https://trains.trip.com/'], ['China Railway 12306', 'https://www.12306.cn/en/index.html']], flight: [['Trip.com Flights', 'https://www.trip.com/flights/'], ['Google Flights', GF]],
+      bus: [['Trip.com Bus', 'https://www.trip.com/bus/']], car: [['Trip.com Car Rental', 'https://www.trip.com/carhire/']] },
+    ca: { train: [['Uzbekistan Railways', 'https://eticket.railway.uz/en/home'], ['Tickets.kz', 'https://tickets.kz/en']], flight: [['Google Flights', GF], ['Skyscanner', 'https://www.skyscanner.com/']],
+      bus: [['Tickets.kz', 'https://tickets.kz/en']], car: [['Localrent', 'https://localrent.com/en/']] },
+    cau: { train: [['Georgian Railway', 'https://www.railway.ge/en/']], flight: [['Google Flights', GF], ['Skyscanner', 'https://www.skyscanner.com/']], car: [['Localrent', 'https://localrent.com/en/']] },
+    world: { train: [['Trainline', 'https://www.thetrainline.com/'], ['Omio', 'https://www.omio.com/']], flight: [['Google Flights', GF], ['Skyscanner', 'https://www.skyscanner.com/']],
+      bus: [['Busbud', 'https://www.busbud.com/'], ['FlixBus', 'https://global.flixbus.com/']], car: [['Rentalcars.com', 'https://www.rentalcars.com/'], ['Discover Cars', 'https://www.discovercars.com/']],
+      boat: [['Direct Ferries', 'https://www.directferries.com/']] } };
+  function transferSites(type, country, from, to, date) {
+    const r = regionOf(country), list = ((BY[r] || {})[type] || BY.world[type] || []).slice();
+    if (from && to) list.push(['Rome2Rio', (a, b) => 'https://www.rome2rio.com/map/' + enc(a) + '/' + enc(b), 'Every way to get there']);
+    return { region: REGION_NAME[r], sites: list.map(o => { const pre = typeof o[1] === 'function';
+      return { name: o[0], href: pre ? o[1](from || '', to || '', date || '') : o[1], sub: o[2] || (pre ? 'Search filled in' : 'Opens the site') }; }) };
+  }
+
+  const api = { parse, searches, transferSites, regionOf, SITES: SITES.map(s => s[1]) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LISTING = api;
 })(typeof self !== 'undefined' ? self : this);
