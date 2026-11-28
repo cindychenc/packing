@@ -622,7 +622,7 @@
           const lost = giver.plans && giver.plans.length >= giver.nights ? giver.plans.pop() : null; giver.nights--;
           const stop = { place: town.name, country: town.country || x.s.country, nights: 1, next: x.s.next, hours: half, leg_note: x.s.leg_note || null, leg_flag: null, leg_to: x.s.leg_to,
             plans: [], why: null, lat: town.lat, lng: town.lng,
-            split: { by: x.by, word: x.word, hours: x.s.hours, note: x.s.leg_note || null, giver, lost } };
+            split: { by: x.by, word: x.word, from: x.s.place, to: x.s.leg_to, hours: x.s.hours, note: x.s.leg_note || null, giver, lost } };
           at[town.name + '|' + (stop.country || '')] = town;
           x.s.hours = half; x.s.leg_to = town.name; x.s.leg_note = null; x.s.leg_flag = null;
           ph.stops.splice(k + 1, 0, stop);
@@ -669,7 +669,7 @@
         const stopList = x => h('div', { class: 'cx-pl' }, NT.phaseList(x.r.phases, (x.r.highlights || []).concat(st.draft.shared || [])).map(g => h('div', null,
             h('div', { class: 'cx-pgh' }, g.name || 'Phase', h('span', null, plural(g.days, 'day'))),
             g.stops.map(t => h('div', { class: 'cx-ps' }, h('span', { class: 'pd' }, plural(t.nights, 'day')), h('span', null, h('b', null, t.place), t.what ? h('i', null, t.what) : null,
-              t.split ? h('span', { class: 'cx-add' }, 'Added to break up the ' + Math.round(t.src.split.by) + ' h ' + (t.src.split.word === 'car' ? 'drive' : t.src.split.word + ' ride') + ' · ',
+              t.split ? h('span', { class: 'cx-add' }, 'Stop for the night between ' + t.src.split.from + ' and ' + t.src.split.to + ' · ',
                 h('button', { type: 'button', class: 'link-btn', onclick: e => { e.stopPropagation(); const k = st.routes.indexOf(x); unsplit(x.r, t.src); const nx = buildRoute(x.r); nx.tweak = x.tweak; dropMaps([x]); st.routes[k] = nx; draw(); } }, 'Undo')) : null))))));
         const tweakCell = (x, k) => {
           if (k !== st.cur) return null;

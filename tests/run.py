@@ -370,7 +370,7 @@ try:
         ok('The big treks' in c1 and 'Only the big treks has the W Trek.' in c1 and 'W Trek, 5 days' in c1 and 'Skips the lakes' in c1 and '21 nights' in c1 and '2 flights · 1 bus' in c1 and 'Into Santiago, out of El Chaltén' in c1 and '!' not in c1, f'first column ({c1[:300]!r})')
         c3 = col(2)
         ok('km overland' in c3 and '2 drives' not in c3, f'no flights: a leg too long to drive stays a drive and is flagged ({c3[:300]!r})')
-        ok('Cerro Castillo' in c3 and 'Added to break up the 9 h drive' in c3 and 'Undo' in c3 and 'about 9 h by car' not in c3, f'a 9 h drive gets a night halfway ({c3[-400:]!r})')
+        ok('Cerro Castillo' in c3 and 'Stop for the night between Puerto Natales and El Chaltén' in c3 and 'Undo' in c3 and 'about 9 h by car' not in c3, f'a 9 h drive gets a night halfway ({c3[-400:]!r})')
         page.click('.cx-c:nth-child(3n) .cx-add .link-btn' if False else '.cx-add .link-btn'); page.wait_for_timeout(200)
         c3 = col(2)
         ok('Cerro Castillo' not in c3 and 'about 9 h by car' in c3, f'Undo takes the night back and flags the long drive ({c3[-300:]!r})')

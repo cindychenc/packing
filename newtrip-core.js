@@ -208,7 +208,7 @@
           next += len;
         } else { lines[next].push(text); next = Math.min(next + 1, n); }
       });
-      if (s.split) lines[0].push('Night stop to split the long ' + (s.split.word === 'car' ? 'drive' : s.split.word + ' ride'));   // added to break up a long leg
+      if (s.split) lines[0].push('Stop for the night between ' + s.split.from + ' and ' + s.split.to);   // added to break up a long leg
       // Claude's other lines for this stop become ideas, unless they repeat a highlight or the travel line
       const whereAt = k => (Array.isArray(s.plan_where) && typeof s.plan_where[k] === 'string' && s.plan_where[k].trim()) || null;
       plansIn.forEach((t, k) => {
