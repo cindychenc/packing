@@ -1745,7 +1745,7 @@
 
   // A new stay starts from this day to the end of the stop; an existing one opens with what was saved.
   function stayFormFor(S, stays, x) {
-    if (x) { const pv = privFor(x.id); return { day: selDay, edit: x.id, kind: x.kind || 'site', site: x.booked_via || '', url: pv.listing_url || '', name: x.name || '', address: x.address || '',
+    if (x) { const pv = privFor(x.id); return { day: selDay, edit: x.id, filledFrom: pv.listing_url || '', kind: x.kind || 'site', site: x.booked_via || '', url: pv.listing_url || '', name: x.name || '', address: x.address || '',
       cin: hm5(x.check_in_time) || '14:00', cout: hm5(x.check_out_time) || '11:00', notes: pv.notes || '', contact: pv.contact || '', start: x.off, n: x.n, lat: x.lat, lng: x.lng, open: true, datesSet: true }; }
     const o = S.j - S.s.start;
     return { day: selDay, edit: null, kind: 'site', site: '', url: '', name: '', address: '', cin: '14:00', cout: '11:00', notes: '', contact: '', start: o, n: S.s.n - o, open: false, datesSet: false };
@@ -1833,9 +1833,11 @@
     keepForm();
     const f = stayForm, p = LISTING.parse(f.url);
     if (!p.ok) { f.msg = 'That doesn’t look like a link. Check it, or enter the details yourself.'; f.msgBad = true; paintSel(); return; }
-    f.url = p.url; f.msg = ''; f.msgBad = false;
+    // a different link is a different place: what came from the old one goes
+    if (p.url !== f.filledFrom) { f.name = ''; f.address = ''; f.lat = null; f.lng = null; f.cin = '14:00'; f.cout = '11:00'; }
+    f.url = p.url; f.filledFrom = p.url; f.msg = ''; f.msgBad = false;
     if (p.site) { f.kind = p.rental ? 'rental' : 'site'; f.site = p.site; }
-    if (p.name && !f.name) f.name = p.name;
+    if (p.name) f.name = p.name;
     if (p.checkin && tripData.trip.start_date) {
       const first = S.st + S.s.start, a = diffDays(dayDate(first), p.checkin), n = diffDays(p.checkin, p.checkout);
       if (a >= 0 && a < S.s.n) {

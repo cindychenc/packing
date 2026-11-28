@@ -505,6 +505,8 @@ try:
         ok('Binhe Grand Hotel' in page.inner_text(f'.f-row[data-day="{pn[1]}"] .f-stay'), 'the row shows where you sleep')
         page.click('.dp-edit'); page.wait_for_selector('.sf-name')
         ok(page.input_value('.sf-name') == 'Binhe Grand Hotel' and page.input_value('.sf-url').startswith('https://www.booking.com/'), 'Edit opens what was saved')
+        page.fill('.sf-url', 'https://www.hostelworld.com/hostels/p/9/natales-backpackers'); page.click('.sf-go'); page.wait_for_function("document.querySelector('.sf-name') && document.querySelector('.sf-name').value === 'Natales Backpackers'")
+        ok(page.input_value('.sf-addr') == '' and page.input_value('.sf-cin') == '14:00', 'a new link replaces what the old one filled in')
         page.click('.sf-del'); page.wait_for_function("!document.querySelector('.sf')")
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(not [x for x in db.get('stays', []) if x['name'] == 'Binhe Grand Hotel'] and page.is_visible('.bk-b'), 'Delete booking goes back to no stay')
