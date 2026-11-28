@@ -713,7 +713,7 @@ table.itin.grouped thead th { position: static; }
 .pmap.wp .pmap-tag { display: none; }
 .pmap-panel:empty { display: none; }
 .dpan { display: grid; gap: 16px; padding: 0 14px 28px; }
-.dp-head { position: sticky; top: 170px; z-index: 3; background: #fff; display: flex; gap: 8px; align-items: flex-start; margin: 0 -14px; padding: 12px 14px 10px; border-bottom: 1px solid #EEE; }
+.dp-head { background: #fff; display: flex; gap: 8px; align-items: flex-start; margin: 0 -14px; padding: 12px 14px 10px; border-bottom: 1px solid #EEE; }
 .dp-t { display: grid; min-width: 0; flex: 1; }
 .dp-t b { font-size: 16px; }
 .dp-sub { font-size: 12px; color: var(--text3); }
