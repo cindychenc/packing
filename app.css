@@ -75,7 +75,7 @@ a { color: inherit; }
 
 /* ---------- top bar ---------- */
 .topbar {
-  position: sticky; top: 0; z-index: 20;
+  position: relative; z-index: 20;
   display: flex; align-items: center; gap: 16px;
   height: 60px; padding: 0 28px;
   background: rgba(255,255,255,.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -223,7 +223,7 @@ details.archived summary::-webkit-details-marker { display: none; }
 
 .itin { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .itin th {
-  position: sticky; top: 60px; z-index: 5; background: #fff;
+  position: sticky; top: 0; z-index: 5; background: #fff;
   text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text3);
   padding: 10px 10px; border-bottom: 1.5px solid var(--line);
 }
