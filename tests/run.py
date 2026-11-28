@@ -527,7 +527,7 @@ try:
         # getting around and notes
         ok(page.is_visible('.dpan .xf-add:has-text("Add transfer")'), 'a day without a transfer offers to add one')
         page.click('.dpan .xf-add'); page.wait_for_selector('.xf-opt')
-        ok([e.inner_text().strip() for e in page.query_selector_all('.xf-opt')] == ['Bus', 'Car rental', 'Train', 'Flight', 'Boat', 'Other'], 'pick a type of transfer')
+        ok([e.inner_text().strip() for e in page.query_selector_all('.xf-opt')] == ['Bus', 'Car rental', 'Train', 'Flight', 'Ferry', 'Other'], 'pick a type of transfer')
         page.click('.xf-opt:has-text("Bus")'); page.wait_for_selector('.dpan .xf-b:has-text("not booked yet")')
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(x['kind'] == 'bus' and x['day_id'] == pn[1] and x['status'] == 'to book' for x in db.get('transfers', [])), 'a transfer is added to the day, not booked yet')

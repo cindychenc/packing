@@ -1942,7 +1942,7 @@
      "in your rental car"). Add a transfer → pick a type → Book ▾ (sites for the region, Mark as booked, Book on arrival).
      A route leg only becomes a row once you change it (from_route); removing one keeps it as 'cancelled' so it stays gone. */
   let xChoose = null, xBk = null, xForm = null;   // the day picking a type · the transfer whose Book menu is open · the one being booked
-  const XTYPES = [['bus', 'Bus'], ['car', 'Car rental'], ['train', 'Train'], ['flight', 'Flight'], ['boat', 'Boat'], ['other', 'Other']];
+  const XTYPES = [['bus', 'Bus'], ['car', 'Car rental'], ['train', 'Train'], ['flight', 'Flight'], ['boat', 'Ferry'], ['other', 'Other']];
   const XICON = { bus: 'bus', car: 'drive', train: 'train', flight: 'fly', boat: 'boat', other: 'any', drive: 'drive' };
   const XBOOK = { bus: 'Book bus ticket', train: 'Book train ticket', flight: 'Book flight', boat: 'Book ferry ticket', car: 'Book rental car', other: 'Find a way there' };
   const kindOf = k => { const v = String(k || '').toLowerCase(); return XTYPES.some(t => t[0] === v) ? v : /bus|coach|marshrutka/.test(v) ? 'bus' : /train|rail/.test(v) ? 'train'
