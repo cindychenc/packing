@@ -845,10 +845,10 @@
           return [h('div', { class: 'nt-ttl' }, 'Bring in a plan you already have'), h('div', { class: 'imp-q' }, 'Found ' + plural(nStops, 'stop') + (p.phases.length > 1 ? ' in ' + plural(p.phases.length, 'phase') : '')),
             h('p', { class: 'muted imp-help' }, plural(p.days, 'day') + (p.start ? ' from ' + fmtD(p.start) : '') + (src ? ' · from ' : ''), src ? h('b', null, src) : null, ' · ',
               h('button', { type: 'button', class: 'link-btn', onclick: () => { Object.assign(im, { plan: null, file: null, why: null, msg: null }); draw(); } }, 'use another file or link')),
-            h('p', { class: 'muted imp-help' }, 'Check it before importing. You can change anything after.'),
             h('div', { class: 'cx-pl imp-pl' }, p.phases.map(ph => h('div', null, h('div', { class: 'cx-pgh' }, ph.name || 'Phase'),
               ph.stops.map(t => { const what = (t.plans || []).find(x => x); return h('div', { class: 'cx-ps' }, h('span', { class: 'pd' }, plural(t.nights, 'day')), h('span', null, h('b', null, t.place), what ? h('i', null, what) : null)); })))),
-            (p.unplaced || []).length ? h('p', { class: 'imp-warn' }, 'Couldn\'t place ' + plural(p.unplaced.length, 'line') + ': ' + p.unplaced.map(x => '“' + x + '”').join(', ') + '. They\'re added to the notes on day 1.') : null];
+            (p.unplaced || []).length ? h('p', { class: 'imp-warn' }, 'Couldn\'t place ' + plural(p.unplaced.length, 'line') + ': ' + p.unplaced.map(x => '“' + x + '”').join(', ') + '. They\'re added to the notes on day 1.') : null,
+            h('p', { class: 'muted imp-help' }, 'Check it before importing. You can change anything after.')];
         }
         const busy = !!im.busy, why = im.why ? IMP_WHY[im.why] : null;
         const link = h('input', { class: 'input imp-link', type: 'text', inputmode: 'url', autocomplete: 'off', placeholder: 'A shared Google Sheet or Doc, or a web page', 'aria-label': 'Link to your plan', value: im.url || '', disabled: busy,
