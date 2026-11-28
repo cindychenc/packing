@@ -230,6 +230,9 @@ Long trips (only when the message says "long trip"):
   as onto a trek from its trailhead), how many hours that takes door to door ("hours", a rough number), and a short note when it
   matters ("one bus a day", "ferry Dec–Mar only", "border crossing", "overnight bus"). The very last stop of the route has none.
   Only use a bus, train or boat that really runs between those places; if you're not sure one does, say so in the note ("check locally").
+  The hours must fit the distance: buses and cars cover about 60 km an hour, so 2,000 km is well over a day, never 5 hours.
+  Unless they said no flights, fly any leg over about 1,500 km or 20 hours on the road (El Chaltén to Buenos Aires is a flight
+  from El Calafate, not a bus). With no flights, break a leg that long into stops along the way.
   Keep to how they said they'd get around.
 - For each stop, give one short line per night ("plans"), in order: what to do that day, under 8 words, noun or verb first
   ("Day hike to Laguna Torre", "Old town and the Registan", "Rest day, hot springs"). Put the route's highlights on the right days.

@@ -548,7 +548,11 @@
       /* Claude picks each leg's transport from what it knows, so the overland legs are checked against real roads (Mapbox
          Directions, the same account as the maps): no road means it needs a flight or a boat; very long or very far legs, and a
          border crossing on a one-night stop, are marked to check. What's found goes on the stop as leg_flag, which the
-         route table lists and the trip's travel line carries ("check locally"). Nothing here is certain, so nothing is changed. */
+         route table lists and the trip's travel line carries ("check locally"). One thing is changed: an overland leg too long
+         to be a real bus or drive (over 1,500 km, or more than a day on the road) becomes a flight, unless they said no flights.
+         Claude's hours are replaced by the road's when they're far too short for the distance. */
+      const TOO_FAR_KM = 1500, TOO_LONG_H = 24;
+      const toFlight = (s, km) => { s.next = 'fly'; s.hours = Math.round((km / 700 + 3) * 2) / 2; s.leg_note = 'check the nearest airport'; s.leg_flag = null; };
       const GROUND = { bus: 1.3, drive: 1, train: 1.1 };
       const roadCache = {};
       async function roadHours(a, b) {
@@ -577,14 +581,16 @@
             const flag = m => { if (!s.leg_flag) s.leg_flag = m; };
             if (ground && crossing && t.nights <= 1) flag('border crossing, then one night');
             if (!a || !b || a.lat == null || b.lat == null) return;
-            const far = PLACES.km(a, b);
-            if (ground && far > 1500) flag(Math.round(far / 100) * 100 + ' km overland');
+            const far = PLACES.km(a, b), canFly = !st.ans.noFly;
+            if (ground && far > TOO_FAR_KM) { if (canFly) { toFlight(s, far); return; } flag(Math.round(far / 100) * 100 + ' km overland'); }
+            if (ground && s.hours > 0 && far / s.hours > 90) s.hours = Math.round(far / 60 * 2) / 2;   // no bus covers 2,000 km in 5 h
             if (!ground) return;
             jobs.push(roadHours(a, b).then(hrs => {
               if (hrs === null) { s.leg_flag = 'no road found: may need a flight or boat'; return; }
               if (hrs === undefined) return;
               const by = hrs * GROUND[s.next];
-              if (!s.hours) s.hours = Math.round(by * 2) / 2;
+              if (by > TOO_LONG_H && canFly) { toFlight(s, far); return; }
+              if (!s.hours || s.hours < by * 0.6) s.hours = Math.round(by * 2) / 2;
               if (by > 12) flag('about ' + Math.round(by) + ' h by ' + (s.next === 'drive' ? 'car' : s.next));
             }));
           });

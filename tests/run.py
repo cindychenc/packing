@@ -366,6 +366,8 @@ try:
         col = lambda k: page.evaluate('k => Array.from(document.querySelectorAll(".cx-c")).filter((e, i) => i % 3 === k).map(e => e.innerText).join(" | ")', k)
         c1 = col(0)
         ok('The big treks' in c1 and 'Only the big treks has the W Trek.' in c1 and 'W Trek, 5 days' in c1 and 'Skips the lakes' in c1 and '21 nights' in c1 and '2 flights · 1 bus' in c1 and 'Into Santiago, out of El Chaltén' in c1 and '!' not in c1, f'first column ({c1[:300]!r})')
+        c3 = col(2)
+        ok('km overland' in c3 and '2 drives' not in c3, f'no flights: a leg too long to drive stays a drive and is flagged ({c3[:300]!r})')
         page.wait_for_selector('img.cx-img')
         ok(page.get_attribute('img.cx-img >> nth=0', 'src').startswith('https://api.mapbox.com/styles/v1/mapbox/light-v11/static/path-3') and len(page.query_selector_all('img.cx-img')) == 3, 'a map per route (a still image without Mapbox GL)')
         ok('Picked: The big treks' in page.inner_text('.nt-foot') and page.is_visible('.nt-foot button:has-text("Build my trip from this")'), 'footer: picked route and Build')
