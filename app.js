@@ -283,7 +283,7 @@
   function newTripModal() {
     const st = { step: 'where', dest: '', picks: [], mode: null, unit: null, months: 1, start: '', end: '', cal: null, seasons: [],
       ans: { loves: [], who: null, pace: null, fitness: null, transport: null, noFly: false, shape: 'any', from: '', to: '', must: '', avoid: '' }, more: false, fopen: null,
-      busy: false, routes: null, cur: 0, view: 'map', tw: null, twText: '', redraw: null, imp: { text: '', file: null, plan: null, msg: null } };
+      busy: false, routes: null, cur: 0, view: 'map', tw: null, twText: '', redraw: null, imp: { url: '', file: null, plan: null, msg: null, why: null, busy: null } };
     modal((box, close) => {
       box.classList.add('newtrip');
       const err = h('div', { class: 'notice warn hidden', role: 'alert' });
@@ -715,26 +715,67 @@
             h('button', { type: 'button', class: 'btn primary', onclick: () => createTrip({ route: x }) }, 'Build my trip from this →')] : null);
       }
 
-      /* ── import: pasted rows or a .csv / .xlsx file ── */
-      const fileIn = h('input', { type: 'file', accept: '.csv,.tsv,.txt,.xlsx,text/csv', style: { display: 'none' },
+      /* ── import: a public link, or a PDF / CSV file. Claude reads it (import-plan); a neat .csv or .xlsx is read here first. ── */
+      const fileIn = h('input', { type: 'file', accept: '.pdf,.csv,.tsv,.txt,.xlsx,application/pdf,text/csv', style: { display: 'none' },
         onchange: async () => { const f = fileIn.files[0]; fileIn.value = ''; if (f) await readFile(f); } });
+      // Why a plan couldn't be read, and what to do instead.
+      const IMP_WHY = {
+        private: ['Couldn\'t read that link', 'It looks private, so it needs a sign-in we don\'t have. You can:', ['Share it so anyone with the link can view it, then try again', 'Download it as a PDF or CSV and upload it here']],
+        not_found: ['Couldn\'t find that page', 'The link may be mistyped or the page taken down. You can:', ['Check the link and try again', 'Download the plan as a PDF or CSV and upload it here']],
+        blocked: ['Couldn\'t open that link', 'The site didn\'t let us in. You can:', ['Save the page as a PDF and upload it here', 'Try a different link to the same plan']],
+        bad_link: ['That doesn\'t look like a web link', 'Paste the full address, starting with https://. You can also:', ['Upload the plan as a PDF or CSV']],
+        too_big: ['That\'s too big to read', 'Files and pages up to about 4 MB work. You can:', ['Upload just the itinerary part as a PDF or CSV']],
+        not_a_plan: ['No trip plan found there', 'We couldn\'t see places and days in it. You can:', ['Try the link or file that has the day-by-day plan', 'Upload it as a CSV with a place and nights on each row']],
+        scanned: ['Couldn\'t read that PDF', 'It may be a scanned image with no text in it. You can:', ['Upload a PDF made from the original document', 'Use a link to the plan instead']],
+        file: ['Couldn\'t read that file', 'Only PDF and CSV files (and Excel .xlsx) work. You can:', ['Save it as a PDF or CSV and upload it again', 'Use a link to the plan instead']]
+      };
       async function readFile(f) {
-        const im = st.imp; im.msg = null; im.plan = null;
+        const im = st.imp; Object.assign(im, { plan: null, why: null, msg: null, file: f.name, url: '' });
         try {
+          if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+            if (f.size > 4e6) { im.why = 'too_big'; draw(); return; }
+            const bytes = new Uint8Array(await f.arrayBuffer()); let bin = '';
+            for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+            return await askAI({ pdf: btoa(bin), name: f.name }, 'Reading ' + f.name + '…');
+          }
           let rows;
           if (/\.xlsx$/i.test(f.name)) rows = await NT.readXlsx(await f.arrayBuffer(), inflate);
           else if (/\.(csv|tsv|txt)$/i.test(f.name) || /text/.test(f.type)) rows = NT.parseDelimited(await f.text());
-          else { im.msg = 'Only .csv and .xlsx files for now. PDFs, Word files and links are coming soon.'; draw(); return; }
-          im.file = f.name; im.text = '';
-          await planFrom(rows);
-        } catch (e) { im.file = null; im.msg = e.message || 'Couldn\'t read that file.'; draw(); }
+          else { im.why = 'file'; draw(); return; }
+          const p = NT.planFromRows(rows);
+          if (!p.error) return await planFrom(rows);
+          // Not a neat place-and-nights table: Claude reads it instead.
+          await askAI({ text: rows.map(r => r.join('\t')).join('\n').slice(0, 80000), name: f.name }, 'Reading ' + f.name + '…');
+        } catch (e) { im.why = 'file'; draw(); }
+      }
+      async function readLink() {
+        const im = st.imp, url = (im.url || '').trim(); if (!url || im.busy) return;
+        Object.assign(im, { plan: null, why: null, msg: null, file: null });
+        await askAI({ url: /^https?:\/\//i.test(url) ? url : 'https://' + url }, /docs\.google\.com\/spreadsheets/.test(url) ? 'Opening the shared sheet. This takes about 10 seconds.' : 'Opening the page. This takes about 10 seconds.');
+      }
+      async function askAI(body, note) {
+        const im = st.imp; im.busy = note; draw();
+        let data = null, error = null;
+        try { ({ data, error } = await Promise.race([sb.functions.invoke('import-plan', { body }), new Promise(r => setTimeout(() => r({ error: { message: 'timeout' } }), 90000))])); }
+        catch (e) { error = e; }
+        im.busy = null;
+        if (error || !data) { im.msg = await errorOf(error, 'Couldn\'t read the plan just now. Try again in a minute.'); draw(); return; }
+        if (!data.found) { im.why = IMP_WHY[data.why] ? data.why : 'not_a_plan'; draw(); return; }
+        const p = data.plan; p.ai = true;
+        // Pin the places on the map: Claude's coordinates are rough, so each is looked up (in its country) like a typed stop.
+        im.busy = 'Finding the places on the map…'; draw();
+        const all = []; p.phases.forEach(ph => ph.stops.forEach(s => all.push(s)));
+        const keyOf = s => s.place + (s.country ? ', ' + s.country : ''), uniq = Array.from(new Set(all.map(keyOf))).slice(0, 60);
+        const found = await Promise.all(uniq.map(n => PLACES.lookup(n).catch(() => null)));
+        const at = {}; uniq.forEach((n, i) => { if (found[i]) at[n] = found[i]; });
+        all.forEach(s => { const f = at[keyOf(s)]; if (f) Object.assign(s, { lat: f.lat, lng: f.lng, country: f.country || s.country, label: f.label }); });
+        im.busy = null; im.plan = p; draw();
       }
       async function inflate(bytes) {
         const ds = new DecompressionStream('deflate-raw');
         const out = new Response(new Blob([bytes]).stream().pipeThrough(ds));
         return new Uint8Array(await out.arrayBuffer());
       }
-      let impTimer = null;
       async function planFrom(rows) {
         const im = st.imp, p = NT.planFromRows(rows);
         if (p.error) { im.plan = null; im.msg = p.error; draw(); return; }
@@ -742,7 +783,7 @@
         if (!p.phases.some(ph => ph.name)) {
           const all = []; p.phases.forEach(ph => ph.stops.forEach(s => all.push(s)));
           const uniq = Array.from(new Set(all.map(s => s.place))).slice(0, 40);
-          im.msg = 'Finding ' + plural(uniq.length, 'place') + ' on the map…'; draw();
+          im.busy = 'Finding ' + plural(uniq.length, 'place') + ' on the map…'; draw();
           const found = await Promise.all(uniq.map(n => PLACES.lookup(n)));
           const at = {}; uniq.forEach((n, i) => { if (found[i]) at[n] = found[i]; });
           const phases = [];
@@ -753,37 +794,42 @@
           });
           p.phases = phases;
         }
-        im.plan = p; im.msg = null; draw();
+        im.busy = null; im.plan = p; im.msg = null; draw();
       }
       function importPart() {
         const im = st.imp, p = im.plan;
-        const ta = h('textarea', { class: 'input imp-ta', placeholder: 'Paste rows from a spreadsheet, for example:\nLisbon\t3\nPorto\t2', 'aria-label': 'Your plan', value: im.text,
-          oninput: e => { im.text = e.target.value; im.file = null; clearTimeout(impTimer);
-            impTimer = setTimeout(() => {
-              const t = im.text.trim();
-              if (!t) { im.plan = null; im.msg = null; draw(); return; }
-              if (/^https?:\/\//i.test(t)) { im.plan = null; im.msg = 'Links are coming soon. For a Google Sheet, use File → Download → .csv and upload it here.'; draw(); return; }
-              planFrom(NT.parseDelimited(t));
-            }, 500); } });
-        const drop = h('button', { type: 'button', class: 'impdrop' + (im.file ? ' has' : ''), onclick: () => fileIn.click(),
-          ondragover: e => { e.preventDefault(); }, ondrop: e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) readFile(f); } },
-          svg('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>'),
-          h('span', null, im.file ? im.file + ' · choose another' : 'Upload a spreadsheet · .csv or .xlsx'));
-        let preview = null;
-        if (p) {
+        if (p) {   // what was found, listed like a route's stops, to check before importing
           const nStops = p.phases.reduce((a, ph) => a + ph.stops.length, 0);
-          preview = h('div', { class: 'imp-prev' },
-            h('strong', null, 'Found ' + plural(nStops, 'stop') + ' · ' + plural(p.days, 'day') + (p.start ? ' from ' + fmtD(p.start) : '')),
-            h('div', { class: 'imp-list' }, p.phases.map(ph => h('div', null, h('b', null, (ph.name || 'Phase') + ': '),
-              ph.stops.map(s => s.place + ' (' + s.nights + ')').join(', ')))));
+          const src = im.file || (im.url || '').replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0];
+          return [h('div', { class: 'nt-ttl' }, 'Found ' + plural(nStops, 'stop') + (p.phases.length > 1 ? ' in ' + plural(p.phases.length, 'phase') : '')),
+            h('p', { class: 'muted imp-help' }, plural(p.days, 'day') + (p.start ? ' from ' + fmtD(p.start) : '') + (src ? ' · from ' : ''), src ? h('b', null, src) : null, ' · ',
+              h('button', { type: 'button', class: 'link-btn', onclick: () => { Object.assign(im, { plan: null, file: null, why: null, msg: null }); draw(); } }, 'use another file or link')),
+            h('p', { class: 'muted imp-help' }, 'Check it before importing. You can change anything after.'),
+            h('div', { class: 'cx-pl imp-pl' }, p.phases.map(ph => h('div', null, h('div', { class: 'cx-pgh' }, ph.name || 'Phase'),
+              ph.stops.map(t => { const what = (t.plans || []).find(x => x); return h('div', { class: 'cx-ps' }, h('span', { class: 'pd' }, plural(t.nights, 'day')), h('span', null, h('b', null, t.place), what ? h('i', null, what) : null)); })))),
+            (p.unplaced || []).length ? h('p', { class: 'imp-warn' }, 'Couldn\'t place ' + plural(p.unplaced.length, 'line') + ': ' + p.unplaced.map(x => '“' + x + '”').join(', ') + '. They\'re added to the notes on day 1.') : null];
         }
-        return [h('div', { class: 'nt-ttl' }, 'Bring in a plan you already have'), ta, drop, fileIn,
-          h('p', { class: 'muted imp-help' }, 'Paste rows copied from a spreadsheet, or upload a .csv or .xlsx file. One row per stop with its nights, or one row per day: both work. A “Phase” or “Region” column keeps your own phases. Links, PDFs and Word files are coming soon.'),
-          im.msg ? h('div', { class: 'notice' }, im.msg) : null, preview];
+        const busy = !!im.busy, why = im.why ? IMP_WHY[im.why] : null;
+        const link = h('input', { class: 'input imp-link', type: 'text', inputmode: 'url', autocomplete: 'off', placeholder: 'A shared Google Sheet or Doc, or a web page', 'aria-label': 'Link to your plan', value: im.url || '', disabled: busy,
+          oninput: e => { im.url = e.target.value; const b = body.querySelector('.imp-read'); if (b) b.disabled = !im.url.trim(); },
+          onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); readLink(); } } });
+        const read = h('button', { type: 'button', class: 'btn imp-read', disabled: busy || !(im.url || '').trim(), onclick: readLink }, busy && !im.file ? 'Reading…' : why && !im.file ? 'Try again' : 'Read link');
+        const drop = h('button', { type: 'button', class: 'impdrop' + (im.file ? ' has' : ''), disabled: busy, onclick: () => fileIn.click(),
+          ondragover: e => { e.preventDefault(); }, ondrop: e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) readFile(f); } },
+          svg('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>'),
+          h('span', null, im.file ? im.file + ' · choose another' : 'Upload a PDF or CSV'));
+        return [h('div', { class: 'nt-ttl' }, 'Bring in a plan you already have'),
+          h('label', { class: 'imp-q' }, 'Paste a public link'), h('div', { class: 'imp-row' }, link, read),
+          h('div', { class: 'imp-or' }, h('span', null, 'or')), drop, fileIn,
+          busy ? h('div', { class: 'imp-box imp-busy' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('div', null, h('strong', null, 'Reading your plan…'), h('div', { class: 'muted' }, im.busy))) : null,
+          why ? h('div', { class: 'imp-box', role: 'alert' }, h('strong', null, why[0]), h('div', { class: 'muted' }, why[1]),
+            h('ul', null, why[2].map(t => h('li', null, t)), h('li', null, h('button', { type: 'button', class: 'link-btn', onclick: () => createTrip({ empty: true }) }, 'Start with an empty trip'), ' and add the places yourself'))) : null,
+          im.msg ? h('div', { class: 'notice' }, im.msg) : null,
+          !busy && !why && !im.msg ? h('p', { class: 'muted imp-help' }, 'We read the plan for you: places, nights, dates and what you do each day. You can check it before anything is added.') : null];
       }
       function drawFoot4() {
         setFoot(h('button', { type: 'button', class: 'btn', onclick: () => go('where') }, '‹ Back'),
-          h('button', { type: 'button', class: 'btn primary', disabled: !st.imp.plan, onclick: () => createTrip({ plan: st.imp.plan }) }, 'Import plan →'));
+          h('button', { type: 'button', class: 'btn primary', disabled: !st.imp.plan || !!st.imp.busy, onclick: () => createTrip({ plan: st.imp.plan }) }, 'Import plan →'));
       }
 
       /* ── drawing ── */
@@ -804,9 +850,9 @@
           drawFoot1();
         } else if (st.step === 'sentence') { body.replaceChildren(...formPart().filter(Boolean)); drawFoot2(); }
         else if (st.step === 'routes') { body.replaceChildren(...routesPart().filter(Boolean)); drawFoot3(); }
-        else { const had = document.activeElement && document.activeElement.classList.contains('imp-ta'); const pos = had && document.activeElement.selectionStart;
+        else { const had = document.activeElement && document.activeElement.classList.contains('imp-link'); const pos = had && document.activeElement.selectionStart;
           body.replaceChildren(...importPart().filter(Boolean)); drawFoot4();
-          if (had) { const t = body.querySelector('.imp-ta'); t.focus(); t.setSelectionRange(pos, pos); } }
+          if (had) { const t = body.querySelector('.imp-link'); t.focus(); t.setSelectionRange(pos, pos); } }
       }
 
       /* ── save: the trip, then its phases and days in one apply_layout, and the places found ── */
@@ -820,8 +866,11 @@
           days = o.plan.days; start = o.plan.start || null;
           layout = LAYOUT.fromDraft(o.plan.phases, days).layout;
           fillDays(layout, NT.dayPlans(o.plan.phases, [], { travel: false }));
+          // lines the plan had that didn't fit a stop or night go in day 1's notes
+          const un = (o.plan.unplaced || []).filter(Boolean), d1 = layout.phases[0] && layout.phases[0].days[0];
+          if (un.length && d1) d1.notes = [d1.notes, 'From your plan, not placed: ' + un.join('; ')].filter(Boolean).join('\n');
           o.plan.phases.forEach(ph => ph.stops.forEach(s => stops.push(s)));
-          if (!name) name = st.imp.file ? st.imp.file.replace(/\.[^.]+$/, '') : (o.plan.phases[0].name || o.plan.phases[0].stops[0].place);
+          if (!name) name = o.plan.title ? o.plan.title : st.imp.file ? st.imp.file.replace(/\.[^.]+$/, '') : (o.plan.phases[0].name || o.plan.phases[0].stops[0].place);
         }
         const fields = { name: (name || 'New trip').slice(0, 80), start_date: start, length_days: days, owner_id: session.user.id,
           destination: destName() || null, destination_places: st.picks.map(p => ({ name: p.name, kind: p.kind, country: p.country, cc: p.cc, lat: p.lat, lng: p.lng })) };

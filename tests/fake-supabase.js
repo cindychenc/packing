@@ -139,6 +139,13 @@
             // parse-listing: Booking.com pages say who they are; everything else comes back empty (as when a site blocks it)
             if (name === 'parse-listing') return /booking\.com/.test(b.url || '') ? { data: { found: true, name: 'Binhe Grand Hotel', address: '88 Binhe Road, Puerto Natales', cin: '15:00', cout: '12:00', lat: -51.73, lng: -72.5 }, error: null }
               : { data: { found: false }, error: null };
+            // import-plan: a Notion link is private; any other link, a PDF or a file's text gives a small Patagonia plan
+            if (name === 'import-plan') {
+              if (b.url && /notion\.so/.test(b.url)) return { data: { found: false, why: 'private' }, error: null };
+              return { data: { found: true, plan: { title: null, start: null, days: 6, unplaced: ['maybe Ushuaia'], phases: [
+                { name: 'Torres del Paine', stops: [{ place: 'Santiago', country: 'Chile', nights: 1, plans: ['Arrive, a night to rest'] }, { place: 'Puerto Natales', country: 'Chile', nights: 2, plans: ['Gear for the trek', ''] }] },
+                { name: 'Southern Argentina', stops: [{ place: 'El Calafate', country: 'Argentina', nights: 3, plans: ['Perito Moreno glacier walk', '', ''] }] }] } }, error: null };
+            }
             // stop-ideas: a fixed list per kind
             if (name === 'stop-ideas') {
               if (b.kind === 'you') return { data: { ideas: [{ title: 'Puerto Natales market', note: 'Busiest on Saturday mornings', len: '1 h', because: (b.prefs || [])[0] || null },

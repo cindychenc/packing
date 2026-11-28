@@ -880,3 +880,18 @@ textarea.sf-in { resize: vertical; }
 .bk-sub { font-size: 11px; color: #999; }
 @media (hover: hover) { .xf-opt:hover { border-color: #999; } }
 @media (pointer: coarse) { .xf-opt { min-height: 44px; } .xf-add { min-height: 40px; } }
+
+/* Import a plan: a public link or a PDF / CSV */
+.imp-q { font-size: 14px; font-weight: 600; }
+.imp-row { display: flex; gap: 8px; }
+.imp-link { flex: 1; min-width: 0; }
+.imp-read { flex: none; }
+.imp-or { display: flex; align-items: center; gap: 10px; color: var(--text3); font-size: 13px; }
+.imp-or::before, .imp-or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.impdrop:disabled { opacity: .6; cursor: default; }
+.imp-box { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 4px; font-size: 14px; }
+.imp-box ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.imp-busy { grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+.imp-busy .spinner { width: 20px; height: 20px; }
+.imp-pl { border-top: 1px solid var(--line); padding-top: 10px; max-height: 46vh; overflow-y: auto; }
+.imp-warn { font-size: 13px; color: #8A5A00; margin: 0; }
