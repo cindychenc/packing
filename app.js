@@ -2293,8 +2293,8 @@
         el.addEventListener('change', async () => { await saveTransfer(x, { [field]: el.value.trim().slice(0, 120) || null }); paintSel(); }); return el; };
       const open = xBk === key, sites = LISTING.transferSites(k, country, x.from_place, x.to_place, dayDate(S.st + S.j));
       const rentLine = x.rental && x.arrive_days ? h('span', { class: 'muted xf-sub' }, 'Pick up ' + selDayName(S.st + S.j) + ' · drop off ' + selDayName(S.st + S.j + x.arrive_days)) : null;
-      return h('div', { class: 'dp-box xf-b' },
-        h('span', { class: 'dp-bh' }, ico(k), h('b', { class: 'dp-bn' }, label(x), h('span', { class: 'xf-nb' }, ' · not booked yet')), h('button', { class: 'sf-x', 'aria-label': 'Remove transfer', onclick: () => removeTransfer(x) }, '×')),
+      return h('div', { class: 'dp-box dp-empty xf-b' },   // not booked yet: dashed, like No stay booked
+        h('span', { class: 'dp-bh' }, h('span', { class: 'xf-ic none' }, svg(LEG_ICON[XICON[k]] || LEG_ICON.any)), h('b', { class: 'dp-bn' }, label(x), h('span', { class: 'xf-nb' }, ' · not booked yet')), h('button', { class: 'sf-x', 'aria-label': 'Remove transfer', onclick: () => removeTransfer(x) }, '×')),
         rentLine,
         h('div', { class: 'xf-od' }, place('xf-from', x.from_place, k === 'car' ? 'Pick up at' : 'Origin', 'from_place'), h('span', { class: 'muted', 'aria-hidden': 'true' }, '→'), place('xf-to', x.to_place, k === 'car' ? 'Drop off at' : 'Destination', 'to_place')),
         h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(open), onclick: () => { xBk = open ? null : key; paintSel(); } }, h('span', null, XBOOK[k] || 'Book'), h('span', { 'aria-hidden': 'true' }, '▾')),
@@ -2374,10 +2374,12 @@
     // What the day panel's Getting around holds wins: a route leg you removed goes, one you changed shows its new type, and your own transfers are listed too.
     const xrows = (tripData.transfers || []).filter(x => x.day_id === d.id), xroute = xrows.find(x => x.from_route);
     const xs = [];
-    if (leg) { if (!xroute) xs.push({ icon: legMode(d.plan), from: leg.from, to: leg.to });
-      else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to }); }
-    xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '' }));
-    const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => h('span', { class: 'f-xfer' }, svg(LEG_ICON[x.icon] || LEG_ICON.any), [x.from, x.to].filter(Boolean).join(' → ') || 'Transfer'))) : null;
+    if (leg) { if (!xroute) xs.push({ icon: legMode(d.plan), from: leg.from, to: leg.to, status: 'to book' });
+      else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: xroute.status }); }
+    xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status }));
+    const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', tag = bk ? '' : x.status === 'on arrival' ? 'On arrival' : 'To book';   // not booked: a dashed ring, like a stay
+      return h('span', { class: 'f-xfer' + (bk ? ' ok' : ' none') }, h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', null, [x.from, x.to].filter(Boolean).join(' → ') || 'Transfer'),
+        tag ? h('span', { class: 'f-xtb' }, '· ' + tag) : null); })) : null;
     const rowCls = 'f-row' + (xfer ? ' hasx' : '') + (live && selDay === d.id ? ' sel' : '');
     if (!live) return h('div', { class: rowCls }, box, h('span', { class: 'f-col' }, h('span', { class: 'f-plan' + (d.plan ? '' : ' muted') }, d.plan || 'No plan yet', mark), xfer));
     // the plan is edited in the day's panel; the row shows it and opens the day

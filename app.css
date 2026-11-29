@@ -517,6 +517,11 @@ input.pc-name::placeholder { color: #9A9A9A; font-weight: 400; font-style: itali
 .f-xfers { display: flex; flex-direction: column; gap: 4px; }
 .f-xfer { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text2); padding-left: 8px; }
 .f-xfer svg { flex: none; color: #3F5675; }
+.f-xic { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid #3F5675; border-radius: 50%; flex: none; }
+.f-xic svg { width: 13px; height: 13px; }
+.f-xfer.none .f-xic { border: 1px dashed #BBB; }
+.f-xfer.none .f-xic svg { color: #888; }
+.f-xtb { color: #999; white-space: nowrap; }
 .f-row.hasx { padding: 14px 0; }
 .f-stop.add { grid-template-columns: 44px minmax(0, 1fr) auto auto; padding-top: 16px; }
 .f-ico { width: 44px; display: flex; justify-content: center; }
@@ -871,6 +876,7 @@ textarea.sf-in { resize: vertical; }
 .xf-b.cov { background: #FAFAFA; }
 .xf-ic { width: 30px; height: 30px; border: 1.5px solid #CCC; border-radius: 50%; display: grid; place-items: center; color: #555; flex: none; }
 .xf-ic.on { border-color: var(--ink); color: var(--ink); }
+.xf-ic.none { border-style: dashed; border-color: #BBB; color: #888; }
 .xf-nb { font-weight: 500; color: #888; }
 .xf-sub { font-size: 12px; }
 .xf-od { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 6px; }
