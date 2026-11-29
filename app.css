@@ -514,6 +514,7 @@ input.pc-name::placeholder { color: #9A9A9A; font-weight: 400; font-style: itali
 .n-edit { display: inline-flex; align-items: center; gap: 6px; }
 .n-done { min-height: 28px; padding: 0 10px; }
 .f-col { display: grid; gap: 4px; min-width: 0; }
+.f-xfers { display: flex; flex-direction: column; gap: 4px; }
 .f-xfer { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text2); padding-left: 8px; }
 .f-xfer svg { flex: none; color: #3F5675; }
 .f-row.hasx { padding: 14px 0; }

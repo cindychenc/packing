@@ -2262,13 +2262,13 @@
     else res = await sb.from('transfers').insert(Object.assign({ trip_id: tripData.trip.id, day_id: x.day_id, from_route: !!x.from_route, kind: x.kind, from_place: x.from_place || null,
       to_place: x.to_place || null, arrive_days: x.arrive_days || 0, status: 'to book', date: dayDate((tripData.days.find(d => d.id === x.day_id) || {}).idx) }, patch)).select().single();
     if (res.error) { setSave('error', 'Not saved'); toast('Couldn’t save the transfer: ' + errText(res.error), true); return null; }
-    await reloadBookings(); setSave('saved', 'All changes saved'); if (msg) toast(msg); return res.data;
+    await reloadBookings(); setSave('saved', 'All changes saved'); if (msg) toast(msg); renderTrip('planner'); return res.data;
   }
   async function removeTransfer(x) {
     if (x.from_route) { await saveTransfer(x, { status: 'cancelled' }, 'Transfer removed'); paintSel(); return; }   // a route leg stays gone
     const { error } = await sb.from('transfers').delete().eq('id', x.id);
     if (error) { toast('Couldn’t remove it: ' + errText(error), true); return; }
-    await reloadBookings(); toast('Transfer removed'); paintSel();
+    await reloadBookings(); toast('Transfer removed'); renderTrip('planner');
   }
 
   function xferSec(S, row) {
@@ -2307,7 +2307,8 @@
     const choosing = xChoose === row.id;
     const chooser = choosing ? h('div', { class: 'dp-box dp-empty xf-ch' }, h('span', { class: 'dp-bh' }, h('b', { class: 'dp-bn' }, 'Choose a transfer'), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { xChoose = null; paintSel(); } }, '×')),
       ...XTYPES.map(([k, t]) => h('button', { class: 'xf-opt', onclick: async () => { xChoose = null;
-        await saveTransfer({ day_id: row.id, kind: k, from_place: last ? last.to_place : S.s.place, to_place: last ? null : next }, {}); paintSel(); } }, ico(k), t))) : null;
+        const into = !last && legInto(S);   // the route leg removed on a stop's first day: a new one is most likely that leg, into this stop
+        await saveTransfer({ day_id: row.id, kind: k, from_place: last ? last.to_place : into ? into.from : S.s.place, to_place: last ? null : into ? S.s.place : next }, {}); paintSel(); } }, ico(k), t))) : null;
     const add = choosing ? null : h('button', { class: 'xf-add' + (items.length ? ' more' : ''), onclick: () => { xChoose = row.id; paintSel(); } }, h('span', { class: 'dp-bed' }, '+'), items.length ? 'Add another transfer' : 'Add transfer');
     return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Getting around'), ...items.map(box), chooser, add ? (items.length ? add : h('div', { class: 'dp-box dp-empty' }, add)) : null);
   }
@@ -2370,7 +2371,13 @@
     const auto = !!(row && row.plan_auto && d.plan);
     const mark = auto ? h('span', { class: 'f-auto', title: 'Filled in from your route · edit it to make it yours', 'aria-label': 'Filled in from your route', role: 'img' }, svg(AUTO_ICON)) : null;
     // the transfer shows on the day it happens: the first day at a new stop. Its mode is read from that day's plan, if it says.
-    const xfer = leg ? h('span', { class: 'f-xfer' }, svg(LEG_ICON[legMode(d.plan)]), leg.from + ' → ' + leg.to) : null;
+    // What the day panel's Getting around holds wins: a route leg you removed goes, one you changed shows its new type, and your own transfers are listed too.
+    const xrows = (tripData.transfers || []).filter(x => x.day_id === d.id), xroute = xrows.find(x => x.from_route);
+    const xs = [];
+    if (leg) { if (!xroute) xs.push({ icon: legMode(d.plan), from: leg.from, to: leg.to });
+      else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to }); }
+    xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '' }));
+    const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => h('span', { class: 'f-xfer' }, svg(LEG_ICON[x.icon] || LEG_ICON.any), [x.from, x.to].filter(Boolean).join(' → ') || 'Transfer'))) : null;
     const rowCls = 'f-row' + (xfer ? ' hasx' : '') + (live && selDay === d.id ? ' sel' : '');
     if (!live) return h('div', { class: rowCls }, box, h('span', { class: 'f-col' }, h('span', { class: 'f-plan' + (d.plan ? '' : ' muted') }, d.plan || 'No plan yet', mark), xfer));
     // the plan is edited in the day's panel; the row shows it and opens the day

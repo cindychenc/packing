@@ -563,6 +563,11 @@ try:
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(x['day_id'] == pn[0] and x['from_route'] and x['status'] == 'cancelled' for x in db.get('transfers', [])) and not page.query_selector('.dpan .dp-row.fixed:has-text("from Pucón")'),
            'removing it keeps it gone, and its arrive row with it')
+        ok(not page.query_selector(f'.f-row[data-day="{pn[0]}"] .f-xfer'), 'the day list drops the removed leg')
+        page.click('.dpan .xf-add'); page.click('.xf-opt:has-text("Bus")'); page.wait_for_selector(f'.f-row[data-day="{pn[0]}"] .f-xfer')
+        ok('Pucón' in page.input_value('.dpan .xf-b .xf-from') and 'Puerto Natales' in page.input_value('.dpan .xf-b .xf-to') and 'Pucón → Puerto Natales' in page.inner_text(f'.f-row[data-day="{pn[0]}"] .f-xfer'),
+           'a new transfer after removing the leg goes into this stop, and the day list shows it')
+        page.click('.dpan .xf-b .sf-x'); page.wait_for_selector('.dpan .xf-add:has-text("Add transfer")')
         page.click('.dp-crumb'); page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dp-notes')
         page.fill('.dp-notes', 'Bring cash for the bus'); page.wait_for_timeout(900)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
