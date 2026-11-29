@@ -580,8 +580,8 @@ try:
            f'Edit stop location: only the search, the stop name filled in ({tx[:160]!r})')
         page.fill('.dpan .loc-q', 'natales'); page.wait_for_selector('.dpan .loc-r')
         page.click('.dpan .loc-drop'); page.wait_for_selector('.pmap.drop')
-        ok('Pick it on the map' in page.inner_text('.dpan'), 'Not in the list? Pick it on the map')
-        page.click('.dpan button:has-text("Back to search")'); page.wait_for_selector('.dpan .loc-q')
+        ok('Pin on the map' in page.inner_text('.dpan .dp-head') and page.is_visible('.dpan .dp-head button:has-text("Pin here")'), 'Not in the list? Pin on the map, with Pin here in the header')
+        page.click('.dpan .loc-back'); page.wait_for_selector('.dpan .loc-q')
         page.fill('.dpan .loc-q', 'natales'); page.wait_for_selector('.dpan .loc-r'); page.click('.dpan .loc-r >> nth=0'); page.wait_for_timeout(500)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         pl = [x for x in db['places'] if x['trip_id'] == tid and x['name'] == 'Puerto Natales'][0]

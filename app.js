@@ -1822,10 +1822,12 @@
       if (!was) setTimeout(() => { if (pmap.gl) { pmap.gl.resize(); if (pl && pl.lat != null) pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 8) }); } }, 0); }   // a taller map while editing
     if (L0.drop) {
       setTimeout(() => { if (pmap.gl && pl && pl.lat != null && !L0.centred) { L0.centred = true; pmap.gl.resize(); pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 10) }); } }, 0);
-      return h('section', { class: 'dpan', 'aria-label': 'Edit stop location' }, head,
-        h('div', { class: 'dp-box loc-box' }, h('b', null, 'Pick it on the map'), h('span', null, 'Move the map so the cross sits on the spot.'),
-          h('span', { class: 'loc-acts' }, h('button', { class: 'btn primary', onclick: () => { const c = pmap.gl && pmap.gl.getCenter(); if (c) moveStop(S.s.place, { lat: c.lat, lng: c.lng }, 'Dropped pin'); } }, 'Pin it here'),
-            h('button', { class: 'btn', onclick: () => { L0.drop = false; L0.centred = false; paintSel(); } }, 'Back to search'))));
+      const dropHead = h('div', { class: 'dp-head' },
+        h('button', { class: 'dp-ib loc-back', 'aria-label': 'Back to search', onclick: () => { L0.drop = false; L0.centred = false; paintSel(); } }, '‹'),
+        h('div', { class: 'dp-t' }, h('b', null, 'Pin on the map')),
+        h('button', { class: 'btn primary loc-done', onclick: () => { const c = pmap.gl && pmap.gl.getCenter(); if (c) moveStop(S.s.place, { lat: c.lat, lng: c.lng }, 'Dropped pin'); } }, 'Pin here'));
+      return h('section', { class: 'dpan', 'aria-label': 'Pin on the map' }, dropHead,
+        h('div', { class: 'dp-box loc-box' }, h('span', null, 'Move the map so the cross sits on the spot.')));
     }
     const q = h('input', { class: 'loc-q', value: L0.q, 'aria-label': 'Search for the place', placeholder: 'A town, lake, trailhead or coordinates' });
     let t = null; q.addEventListener('input', () => { L0.q = q.value; clearTimeout(t); t = setTimeout(() => runLoc(pl), 350); });
