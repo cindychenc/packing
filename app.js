@@ -2205,7 +2205,8 @@
       if (!left.length) { out.gone.push(Object.assign({ sub: 'Booked for ' + md(bkDate(x, type)) }, o)); return; }
       if (type === 'stay' && left.length < ids.length) out.part.push(Object.assign({ sub: plural(nightsOf(x), 'night') + ' booked · ' + plural(ids.length - left.length, 'night') + ' of them removed', to: left[0] }, o));
       const was = a[x.day_id], now = b[left[0]];   // a stay that lost its first nights starts on its first night left
-      if (start && now !== was)
+      // only what ends up on a day that isn't its date (a change that puts it back on its date isn't a problem)
+      if (start && now !== was && LAYOUT.dateAt(start, now) !== bkDate(x, type))
         out.moved.push(Object.assign({ sub: 'Booked for ' + md(bkDate(x, type)) + ' · your plan will have it on ' + md(LAYOUT.dateAt(start, b[left[0]])) }, o));
     });
     out.any = !!(out.gone.length || out.part.length || out.moved.length);
@@ -2912,7 +2913,9 @@
   let settingStart = false;
   /* New start date: plans and anything not booked yet move to the new dates; booked items keep theirs (ask first). */
   function changeStart(v) {
-    const t = tripData.trip, old = t.start_date, on = bookedAll().filter(o => o.x.day_id);
+    const t = tripData.trip, old = t.start_date, idx0 = id => (tripData.days.find(d => d.id === id) || {}).idx;
+    // the booked items that won't be on their date with the new start (one the change puts back on its date isn't listed)
+    const on = bookedAll().filter(o => o.x.day_id && idx0(o.x.day_id) != null && LAYOUT.dateAt(v, idx0(o.x.day_id)) !== bkDate(o.x, o.type));
     const go = () => patchTrip({ start_date: v }, 'Trip now starts ' + longDate(v) + (on.length ? ' · ' + bkCount(on.length) + ' keep their dates and need updating' : ''), { start_date: old });
     if (!old || !on.length) return go();
     const idxOf = id => (tripData.days.find(d => d.id === id) || {}).idx;

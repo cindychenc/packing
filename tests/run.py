@@ -666,11 +666,13 @@ try:
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))"); eidx = [d['idx'] for d in db['days'] if d['id'] == eid][0]
         page.evaluate("""([tid, day, idx]) => { const db = JSON.parse(localStorage.getItem('fake:db')); const at = k => new Date(Date.UTC(2027, 0, 10 + k)).toISOString().slice(0, 10);
           db.transfers.push({ id: 'xf-bus', trip_id: tid, day_id: day, from_route: false, kind: 'bus', from_place: 'Pucón', to_place: 'El Chaltén', status: 'booked', date: at(idx), arrive_days: 0 });
+          db.transfers.push({ id: 'xf-late', trip_id: tid, day_id: day, from_route: false, kind: 'train', from_place: 'El Chaltén', to_place: 'Fitz Roy', status: 'booked', date: at(idx + 1), arrive_days: 0 });   // booked a day later than its day
           localStorage.setItem('fake:db', JSON.stringify(db)); }""", [tid, eid, eidx])
         page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Central Chile")'); page.wait_for_selector('.pcard.live .n-btn')
         page.click('.pcard.live .n-btn >> nth=-1'); page.click('.n-edit .mini >> nth=1'); page.wait_for_selector('.modal.ask')
         mt = page.inner_text('.modal.ask')
         ok('Add a night to' in mt and 'Bus · Pucón → El Chaltén' in mt and 'Keep as is' in mt, f'adding a night that moves a booked item asks first ({mt[:140]!r})')
+        ok('Fitz Roy' not in mt, 'a booking the change puts back on its date is not listed')
         n0 = len(page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")['days']); page.click('.modal.ask button:has-text("Keep as is")'); page.wait_for_timeout(300)
         ok(len(page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")['days']) == n0, 'Keep as is changes nothing')
         page.click('.n-done'); page.click('.trip-head .link-btn:has-text("Edit dates")'); page.fill('.dates-editor input.date-chip', '2027-01-12'); page.dispatch_event('.dates-editor input.date-chip', 'change')
