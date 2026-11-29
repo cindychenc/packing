@@ -2280,7 +2280,7 @@
     if (!isBooked(x) || !tripData.trip.start_date) return '';
     const out = [], word = { bus: 'bus', train: 'train', flight: 'flight', boat: 'ferry' }[kindOf(x.kind)] || 'transfer', inPlan = nm => tripStops().some(t => t.s.place === nm);
     const gone = nm => inPlan(nm) ? '' : ', which isn’t in your plan anymore';
-    if (x.rental) {
+    if (x.rental || (x.covered && kindOf(x.kind) === 'car')) {   // a rental booked here, or one booked on a drive that's now inside a longer rental
       const stops = tripStops(), k = stops.findIndex(t => t.first === S.p.days[S.j].id), r = k >= 0 ? rentalOf(stops, k) : null;
       if (r) {
         const pick = dayDate(r.pickIdx), drop = dayDate(r.dropIdx), got = x.date ? LAYOUT.dateAt(x.date, x.arrive_days || 0) : null;
@@ -2441,7 +2441,8 @@
     const label = x => x.covered ? 'Drive' : (XTYPES.find(t => t[0] === kindOf(x.kind)) || [0, 'Other'])[1];
     const box = (x, i) => {
       const key = keyOf(x, i), k = kindOf(x.kind);
-      if (x.covered) return h('div', { class: 'dp-box xf-b cov' }, h('span', { class: 'dp-bh' }, ico('drive'), h('span', { class: 'dp-bt' }, h('b', null, 'Drive · ' + x.from_place + ' → ' + x.to_place), h('span', { class: 'muted' }, 'In your rental car'))));
+      if (x.covered) { const issue = isBooked(x) ? xferIssue(S, x) : '';   // a drive inside a rental can still carry a booking of its own that no longer lines up
+        return h('div', { class: 'dp-box xf-b cov' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico('drive'), h('span', { class: 'dp-bt' }, h('b', null, 'Drive · ' + x.from_place + ' → ' + x.to_place), h('span', { class: 'muted' }, 'In your rental car'))), warnNote(issue)); }
       if (xForm && xForm.key === key) return xFormBox(S, x, k);
       if (x.status === 'booked') {
         const tm = v => hm5(v), plus = x.arrive_days ? ' (+' + x.arrive_days + ')' : '';
