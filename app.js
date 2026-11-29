@@ -1485,7 +1485,7 @@
   }
   function selectDay(id) {
     if (selDay === id) { closeDay(); return; }   // clicking the open day again closes it
-    locEdit = null; if (pmap.box) pmap.box.classList.remove('drop'); selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
+    locEdit = null; if (pmap.box) pmap.box.classList.remove('drop', 'tall'); selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
     markSel(id);
     paintSel();
   }
@@ -1813,12 +1813,13 @@
     renderTrip('planner');
   }
   function locPanel(S, pl) {
-    const L0 = locEdit, cancel = () => { locEdit = null; pmap.box && pmap.box.classList.remove('drop'); paintSel(); };
+    const L0 = locEdit, cancel = () => { locEdit = null; if (pmap.box) pmap.box.classList.remove('drop', 'tall'); pmap.key = null; paintSel(); };
     const head = h('div', { class: 'dp-head' }, h('div', { class: 'dp-t' }, h('button', { class: 'dp-crumb', onclick: closeDay }, '‹ ' + pmap.phaseTag + ' · whole phase'),
       h('b', null, 'Edit stop location'), h('span', { class: 'dp-sub' }, S.s.place + ' · ' + pmap.phaseTag),
       pl && pl.approx ? h('span', { class: 'dp-apx' }, 'Location is approximate: the map didn’t find this exact name, so the pin may be off.') : null),
       h('button', { class: 'btn primary loc-done', onclick: cancel }, 'Done'));
-    if (pmap.box) pmap.box.classList.toggle('drop', !!L0.drop);
+    if (pmap.box) { const was = pmap.box.classList.contains('tall'); pmap.box.classList.add('tall'); pmap.box.classList.toggle('drop', !!L0.drop);
+      if (!was) setTimeout(() => { if (pmap.gl) { pmap.gl.resize(); if (pl && pl.lat != null) pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 8) }); } }, 0); }   // a taller map while editing
     if (L0.drop) {
       setTimeout(() => { if (pmap.gl && pl && pl.lat != null && !L0.centred) { L0.centred = true; pmap.gl.resize(); pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 10) }); } }, 0);
       return h('section', { class: 'dpan', 'aria-label': 'Edit stop location' }, head,
@@ -1872,7 +1873,7 @@
         'Remove this day'), h('span', { class: 'muted' }, S.s.n > 1 ? S.s.place + ' becomes ' + plural(S.s.n - 1, 'night') : 'This is the only night in ' + S.s.place + ', so the stop goes too')));
   }
   function markSel(id) { document.querySelectorAll('.pcard.live .f-row[data-day]').forEach(r => { r.classList.toggle('sel', r.dataset.day === id); if (r.hasAttribute('aria-expanded')) r.setAttribute('aria-expanded', String(r.dataset.day === id)); }); }
-  function closeDay() { locEdit = null; if (pmap.box) pmap.box.classList.remove('drop'); selDay = null; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
+  function closeDay() { locEdit = null; if (pmap.box) pmap.box.classList.remove('drop', 'tall'); selDay = null; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
     markSel(null); paintSel(); }
 
   /* Plan: what's fixed by a booking (check out, arrive, check in) can't be moved; your own lines can be edited,
