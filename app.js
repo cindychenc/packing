@@ -1828,7 +1828,10 @@
     }
     const q = h('input', { class: 'loc-q', value: L0.q, 'aria-label': 'Search for the place', placeholder: 'A town, lake, trailhead or coordinates' });
     let t = null; q.addEventListener('input', () => { L0.q = q.value; clearTimeout(t); t = setTimeout(() => runLoc(pl), 350); });
-    const near = x => pl && pl.lat != null && Math.abs(x.lat - pl.lat) < 0.002 && Math.abs(x.lng - pl.lng) < 0.002;
+    // "Current location" on the one result the pin is on (the closest, if a few sit on the same spot)
+    const dist = x => pl && pl.lat != null ? Math.abs(x.lat - pl.lat) + Math.abs(x.lng - pl.lng) : Infinity;
+    const curI = (L0.list || []).reduce((b, x, i, a) => dist(x) < 0.004 && (b < 0 || dist(x) < dist(a[b])) ? i : b, -1);
+    const near = x => (L0.list || []).indexOf(x) === curI;
     const ic = d => h('span', { class: 'loc-ic' }, svg(LI(d)));
     const PIN_D = 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', MAP_D = 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14';
     const items = (L0.list || []).map(x => h('button', { class: 'loc-r', onclick: () => moveStop(S.s.place, x, [x.name, x.label].filter(Boolean).join(', ')) }, ic(PIN_D),
