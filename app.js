@@ -544,7 +544,7 @@
             const lp = L.phases[pi] || L.phases[L.phases.length - 1];
             const hl = (r.highlights || []).concat(st.draft.shared || []).filter(x => x && !x.skip && String(x.place || '').toLowerCase() === s.place.toLowerCase()).map(x => x.text);
             stops.push({ place: s.place, n: s.nights, why: s.why, next: s.next || null, colour: lp ? lp.colour : '#3F5675', phase: lp ? lp.id : null, acts: actsOf((s.plans || []).concat(hl)),
-              lat: f.lat, lng: f.lng, country: f.country || s.country, label: f.label });
+              lat: f.lat, lng: f.lng, country: f.country || s.country, label: f.label, approx: !!f.approx });
           }));
           return { r, layout: L, stops, left: fit.left, tweak: null, ideas: cp.ideas };
         }
@@ -810,7 +810,7 @@
         const keyOf = s => s.place + (s.country ? ', ' + s.country : ''), uniq = Array.from(new Set(all.map(keyOf))).slice(0, 60);
         const found = await Promise.all(uniq.map(n => PLACES.lookup(n).catch(() => null)));
         const at = {}; uniq.forEach((n, i) => { if (found[i]) at[n] = found[i]; });
-        all.forEach(s => { const f = at[keyOf(s)]; if (f) Object.assign(s, { lat: f.lat, lng: f.lng, country: f.country || s.country, label: f.label }); });
+        all.forEach(s => { const f = at[keyOf(s)]; if (f && !f.approx) Object.assign(s, { lat: f.lat, lng: f.lng, country: f.country || s.country, label: f.label }); else s.approx = s.lat != null; });
         im.busy = null; im.plan = p; draw();
       }
       async function inflate(bytes) {
@@ -942,8 +942,10 @@
           await savePrefs();
           const seen = {};
           const places = stops.filter(s => s.lat != null && !seen[s.place] && (seen[s.place] = 1))
-            .map(s => ({ trip_id: data.id, name: s.place, lat: s.lat, lng: s.lng, country: s.country || null, found_as: s.label || null }));
-          if (places.length) sb.from('places').upsert(places, { onConflict: 'trip_id,name' }).then(x => { if (x && x.error) console.warn('places not saved', x.error.message); });
+            .map(s => ({ trip_id: data.id, name: s.place, lat: s.lat, lng: s.lng, country: s.country || null, found_as: s.label || null, approx: !!s.approx }));
+          // approx (migration 010) marks a pin the map wasn't sure of; before it, the places are saved without it
+          if (places.length) sb.from('places').upsert(places, { onConflict: 'trip_id,name' }).then(x => x && x.error && /approx/.test(x.error.message || '') ? sb.from('places').upsert(places.map(q => { const c = Object.assign({}, q); delete c.approx; return c; }), { onConflict: 'trip_id,name' }) : x)
+            .then(x => { if (x && x.error) console.warn('places not saved', x.error.message); });
           if (o.plan && o.plan.ai) await importBookings(data.id, layout, o.plan);
           // Prefilled days are marked (the planner shows an icon until someone edits them), and Claude's other lines are kept as ideas.
           // Both need migration 005; before it they're skipped with a warning and the trip still works.
@@ -994,7 +996,7 @@
       sb.from('trips').select('*').eq('id', id).maybeSingle(),
       sb.from('days').select('*').eq('trip_id', id).order('idx', { ascending: true }),
       sb.from('phases').select('*').eq('trip_id', id).order('sort', { ascending: true }),
-      sb.from('places').select('name,lat,lng,country').eq('trip_id', id),
+      sb.from('places').select('*').eq('trip_id', id),
       sb.from('stop_ideas').select('*').eq('trip_id', id).order('sort', { ascending: true }),
       sb.from('stays').select('*').eq('trip_id', id),
       sb.from('transfers').select('*').eq('trip_id', id),
@@ -1483,7 +1485,7 @@
   }
   function selectDay(id) {
     if (selDay === id) { closeDay(); return; }   // clicking the open day again closes it
-    selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
+    locEdit = null; if (pmap.box) pmap.box.classList.remove('drop'); selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
     markSel(id);
     paintSel();
   }
@@ -1786,19 +1788,74 @@
   const nextStopOf = S => { const L = S.L, all = []; L.phases.forEach((q, i) => LAYOUT.stopsOf(q).forEach(s => { if (s.place) all.push({ i, s }); }));
     const k = all.findIndex(x => x.i === curPhase && x.s.start === S.s.start); return k >= 0 && all[k + 1] ? all[k + 1].s.place : null; };
 
+  /* Edit stop location: search for the place again (near it, in its country) or pick it on the map. The stop keeps its
+     name; only its pin moves, so its days, map line and ideas follow. */
+  let locEdit = null;   // { place, q, list, busy, drop }
+  const PEN = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+  function openLoc(S, pl) { locEdit = { place: S.s.place, q: S.s.place, list: null, busy: false, drop: false }; paintSel(); runLoc(pl); }
+  async function runLoc(pl) {
+    const L0 = locEdit; if (!L0) return; L0.busy = true;
+    const near = pl && pl.lat != null ? pl : null, cc = PLACES.ccFor(pl && pl.country);
+    const list = await PLACES.search(L0.q, near, cc);
+    if (locEdit !== L0) return;
+    L0.list = list; L0.busy = false; paintSel();
+  }
+  async function moveStop(place, pt, label) {
+    const row = { trip_id: tripData.trip.id, name: place, lat: +pt.lat, lng: +pt.lng, found_as: label || null, approx: false };
+    if (pt.country) row.country = pt.country;
+    setSave('saving', 'Saving…');
+    let r = await sb.from('places').upsert(row, { onConflict: 'trip_id,name' });
+    if (r.error && /approx/.test(r.error.message || '')) { delete row.approx; r = await sb.from('places').upsert(row, { onConflict: 'trip_id,name' }); }
+    if (r.error) { setSave('error', 'Not saved'); toast('Couldn’t move the stop: ' + errText(r.error), true); return; }
+    const list = tripData.places || (tripData.places = []), cur = list.find(x => x.name === place);
+    if (cur) Object.assign(cur, { lat: row.lat, lng: row.lng, found_as: row.found_as, approx: false }); else list.push(Object.assign({}, row));
+    locEdit = null; pmap.key = null; setSave('saved', 'All changes saved'); toast(place + ' moved on the map');
+    renderTrip('planner');
+  }
+  function locPanel(S, pl) {
+    const L0 = locEdit, cancel = () => { locEdit = null; pmap.box && pmap.box.classList.remove('drop'); paintSel(); };
+    const head = h('div', { class: 'dp-head' }, h('div', { class: 'dp-t' }, h('button', { class: 'dp-crumb', onclick: closeDay }, '‹ ' + pmap.phaseTag + ' · whole phase'),
+      h('b', null, 'Edit stop location'), h('span', { class: 'dp-sub' }, S.s.place + ' · ' + pmap.phaseTag),
+      pl && pl.approx ? h('span', { class: 'dp-apx' }, 'Location is approximate: the map didn’t find this exact name, so the pin may be off.') : null));
+    if (pmap.box) pmap.box.classList.toggle('drop', !!L0.drop);
+    if (L0.drop) {
+      setTimeout(() => { if (pmap.gl && pl && pl.lat != null && !L0.centred) { L0.centred = true; pmap.gl.resize(); pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 10) }); } }, 0);
+      return h('section', { class: 'dpan', 'aria-label': 'Edit stop location' }, head,
+        h('div', { class: 'dp-box loc-box' }, h('b', null, 'Pick it on the map'), h('span', null, 'Move the map so the cross sits on the spot.'),
+          h('span', { class: 'loc-acts' }, h('button', { class: 'btn primary', onclick: () => { const c = pmap.gl && pmap.gl.getCenter(); if (c) moveStop(S.s.place, { lat: c.lat, lng: c.lng }, 'Dropped pin'); } }, 'Pin it here'),
+            h('button', { class: 'btn', onclick: () => { L0.drop = false; L0.centred = false; paintSel(); } }, 'Back to search'))));
+    }
+    const q = h('input', { class: 'sf-in loc-q', value: L0.q, 'aria-label': 'Search for the place', placeholder: 'A town, lake, trailhead or 41.85, 75.12' });
+    let t = null; q.addEventListener('input', () => { L0.q = q.value; clearTimeout(t); t = setTimeout(() => runLoc(pl), 350); });
+    const near = x => pl && pl.lat != null && Math.abs(x.lat - pl.lat) < 0.002 && Math.abs(x.lng - pl.lng) < 0.002;
+    const items = (L0.list || []).map(x => h('button', { class: 'loc-r', onclick: () => moveStop(S.s.place, x, [x.name, x.label].filter(Boolean).join(', ')) },
+      h('span', { class: 'loc-t' }, h('span', null, x.name), h('span', { class: 'muted' }, x.label)), near(x) ? h('span', { class: 'muted loc-now' }, 'On the map now') : null));
+    const box = h('div', { class: 'dp-box loc-box' }, q,
+      L0.busy && !L0.list ? h('span', { class: 'muted' }, 'Searching…') : (L0.list && !L0.list.length ? h('span', { class: 'muted' }, 'Nothing found. Try a nearby town, or pick it on the map.') : null), ...items,
+      h('button', { class: 'link-btn loc-drop', onclick: () => { L0.drop = true; paintSel(); } }, 'Not in the list? Pick it on the map'),
+      h('span', { class: 'muted loc-hint' }, 'Its days, map line and ideas move with it.'),
+      h('span', { class: 'loc-acts' }, h('button', { class: 'btn', onclick: cancel }, 'Cancel')));
+    setTimeout(() => { if (document.activeElement !== q && !L0.focused) { L0.focused = true; q.focus(); q.select(); } }, 30);
+    return h('section', { class: 'dpan', 'aria-label': 'Edit stop location' }, head, box);
+  }
+
   function dayPanel(S) {
     const d = S.p.days[S.j], row = tripData.days.find(x => x.id === d.id) || d, idx = S.st + S.j, o = S.j - S.s.start, dn = selDayName(idx);
     const stays = stopStays(S), here = stayOn(stays, o);
     // ‹ › go through the phase's days at stops
     const order = []; LAYOUT.stopsOf(S.p).forEach(s => { if (s.place) for (let j = s.start; j < s.start + s.n; j++) order.push(S.p.days[j].id); });
     const at = order.indexOf(d.id);
-    const go = id => { if (!id) return; selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
+    const go = id => { if (!id) return; locEdit = null; selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
       markSel(id); paintSel(); };
+    const pl = (tripData.places || []).find(x => x.name === S.s.place), approx = !!(pl && pl.approx);
+    if (locEdit && locEdit.place === S.s.place) return locPanel(S, pl);
     const head = h('div', { class: 'dp-head' },
       h('div', { class: 'dp-t' }, h('button', { class: 'dp-crumb', onclick: closeDay }, '‹ ' + pmap.phaseTag + ' · whole phase'),
         h('b', null, (tripData.trip.start_date ? dn : 'Day ' + (idx + 1)) + ' · ' + S.s.place),
         h('span', { class: 'dp-sub' }, plural(S.s.n, 'night') + ' in ' + S.s.place)),
       h('span', { class: 'dp-nav' },
+        h('button', { class: 'dp-ib dp-pin' + (approx ? ' warn' : ''), 'aria-label': approx ? 'Pin is approximate: check where this stop is' : 'Change where this stop is',
+          title: approx ? 'Pin is approximate: check where this stop is' : 'Change where this stop is', onclick: () => openLoc(S, pl) }, svg(PEN)),
         h('button', { class: 'dp-ib', 'aria-label': 'Previous day', disabled: at <= 0, onclick: () => go(order[at - 1]) }, '‹'),
         h('button', { class: 'dp-ib', 'aria-label': 'Next day', disabled: at < 0 || at >= order.length - 1, onclick: () => go(order[at + 1]) }, '›')));
     return h('section', { class: 'dpan', 'aria-label': 'Day details: ' + dn + ' in ' + S.s.place },
@@ -1807,7 +1864,7 @@
         'Remove this day'), h('span', { class: 'muted' }, S.s.n > 1 ? S.s.place + ' becomes ' + plural(S.s.n - 1, 'night') : 'This is the only night in ' + S.s.place + ', so the stop goes too')));
   }
   function markSel(id) { document.querySelectorAll('.pcard.live .f-row[data-day]').forEach(r => { r.classList.toggle('sel', r.dataset.day === id); if (r.hasAttribute('aria-expanded')) r.setAttribute('aria-expanded', String(r.dataset.day === id)); }); }
-  function closeDay() { selDay = null; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
+  function closeDay() { locEdit = null; if (pmap.box) pmap.box.classList.remove('drop'); selDay = null; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
     markSel(null); paintSel(); }
 
   /* Plan: what's fixed by a booking (check out, arrive, check in) can't be moved; your own lines can be edited,

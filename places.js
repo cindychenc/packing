@@ -106,6 +106,25 @@
     } catch (e) { return rough; }
   }
 
+  /* "Edit stop location": places and named spots (towns, lakes, parks, passes, camps) for a search, near the stop and in
+     its country; up to 5, each { name, label, lat, lng, country }. "41.85, 75.12" gives that exact spot. */
+  async function search(q, near, cc) {
+    q = String(q || '').trim(); if (q.length < 2) return [];
+    const m = q.match(/^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/);
+    if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180) return [{ name: 'Pinned spot', label: (+m[1]).toFixed(4) + ', ' + (+m[2]).toFixed(4), lat: +m[1], lng: +m[2], country: null }];
+    const fake = root.SUITCASE_PLACES_FAKE;
+    if (fake) { const k = q.toLowerCase(); return fake.filter(p => p.name.toLowerCase().includes(k)).slice(0, 5).map(p => ({ name: p.name, label: p.label || p.country || '', lat: p.lat, lng: p.lng, country: p.country })); }
+    const token = (root.SUITCASE_CONFIG || {}).mapboxToken;
+    if (!token) return [];
+    try {
+      const res = await fetch('https://api.mapbox.com/search/searchbox/v1/forward?q=' + encodeURIComponent(q) + (cc ? '&country=' + String(cc).toLowerCase() : '') +
+        (near && near.lat != null ? '&proximity=' + (+near.lng) + ',' + (+near.lat) : '') + '&limit=5&language=en&access_token=' + encodeURIComponent(token));
+      if (!res.ok) return [];
+      return ((await res.json()).features || []).map(f => { const c = f.geometry && f.geometry.coordinates, pr = f.properties || {};
+        return c ? { name: pr.name, label: pr.place_formatted || pr.full_address || '', lat: c[1], lng: c[0], country: (pr.context && pr.context.country && pr.context.country.name) || null } : null; }).filter(Boolean);
+    } catch (e) { return []; }
+  }
+
   /* The town at (or nearest to) a point on a road, for a night halfway along a long drive: { name, lat, lng, country, label }, or null. */
   async function townNear(pt) {
     const fake = root.SUITCASE_TOWN_FAKE;
@@ -170,7 +189,7 @@
       '@2x?padding=40&access_token=' + encodeURIComponent(token);
   }
 
-  const api = { suggest, lookup, findNear, townNear, ccFor, km, staticMap, curved, polyline, phaseNameFor, continentOf, fromFeature };
+  const api = { suggest, lookup, findNear, townNear, search, ccFor, km, staticMap, curved, polyline, phaseNameFor, continentOf, fromFeature };
   root.SuitcasePlaces = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

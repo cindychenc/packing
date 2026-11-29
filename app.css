@@ -903,3 +903,20 @@ textarea.sf-in { resize: vertical; }
 .imp-when .muted, .imp-when .link-btn { font-size: 14px; }
 .imp-another { justify-self: start; font-size: 14px; margin-bottom: -6px; }
 .imx { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text2); } .imx svg { width: 13px; height: 13px; flex: none; }
+
+/* Edit stop location */
+.dp-pin { display: inline-flex; align-items: center; justify-content: center; position: relative; }
+.dp-pin.warn { background: #FFF4DC; border-color: #E0B040; color: #8A5A00; }
+.dp-pin.warn::after { content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 999px; background: #D98A00; border: 2px solid #fff; }
+.dp-apx { font-size: 12px; color: #8A5A00; margin-top: 2px; }
+.loc-box { display: grid; gap: 8px; }
+.loc-r { font: inherit; display: flex; align-items: center; gap: 8px; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+.loc-t { display: grid; min-width: 0; } .loc-t .muted { font-size: 12px; }
+.loc-now { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.loc-drop { justify-self: start; font-size: 13px; }
+.loc-hint { font-size: 12px; }
+.loc-acts { display: flex; gap: 8px; }
+.pmap.wp.drop .pmap-in { height: 340px; }
+.pmap.wp.drop .pmap-in::after { content: ''; position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border: 2.5px solid #222; border-radius: 999px; z-index: 5; pointer-events: none;
+  background: radial-gradient(circle, #222 0 3px, transparent 3.5px); }
+@media (hover: hover) { .loc-r:hover { border-color: #999; } }

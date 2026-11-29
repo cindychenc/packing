@@ -568,6 +568,26 @@ try:
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok([d for d in db['days'] if d['id'] == pn[1]][0]['notes'] == 'Bring cash for the bus', 'notes for the day are saved')
         page.screenshot(path=str(SHOTS / '13e-day-panel.png'))
+        # edit stop location: a flagged pin, search, pick
+        tid = page.evaluate('location.hash').split('/')[-1]
+        page.evaluate("""tid => { const db = JSON.parse(localStorage.getItem('fake:db')); (db.places || []).forEach(p => { if (p.trip_id === tid && p.name === 'Puerto Natales') p.approx = true; }); localStorage.setItem('fake:db', JSON.stringify(db)); }""", tid)
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{pn[1]}"]')
+        page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .dp-pin')
+        ok('warn' in page.get_attribute('.dpan .dp-pin', 'class') and 'approximate' in page.get_attribute('.dpan .dp-pin', 'title'), 'an approximate pin highlights the edit button')
+        page.click('.dpan .dp-pin'); page.wait_for_selector('.dpan .loc-q')
+        tx = page.inner_text('.dpan')
+        ok('Edit stop location' in tx and 'Location is approximate' in tx and page.input_value('.dpan .loc-q') == 'Puerto Natales' and not page.query_selector('.dpan .dp-nav') and 'Getting around' not in tx,
+           f'Edit stop location: only the search, the stop name filled in ({tx[:160]!r})')
+        page.fill('.dpan .loc-q', 'natales'); page.wait_for_selector('.dpan .loc-r')
+        page.click('.dpan .loc-drop'); page.wait_for_selector('.pmap.drop')
+        ok('Pick it on the map' in page.inner_text('.dpan'), 'Not in the list? Pick it on the map')
+        page.click('.dpan button:has-text("Back to search")'); page.wait_for_selector('.dpan .loc-q')
+        page.fill('.dpan .loc-q', 'natales'); page.wait_for_selector('.dpan .loc-r'); page.click('.dpan .loc-r >> nth=0'); page.wait_for_timeout(500)
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        pl = [x for x in db['places'] if x['trip_id'] == tid and x['name'] == 'Puerto Natales'][0]
+        ok(pl['approx'] is False and abs(pl['lat'] - -51.73) < 0.01 and not page.query_selector('.dpan .loc-q'), f'picking a result moves the pin and clears approximate ({pl})')
+        if not page.query_selector('.dpan'): page.click('.tl-ph:has-text("Patagonia")'); page.click(f'.f-row[data-day="{pn[1]}"]')
+        page.wait_for_selector('.dpan .dp-pin'); ok('warn' not in page.get_attribute('.dpan .dp-pin', 'class'), 'the edit button is back to normal')
         page.click('.dp-crumb')
         page.click('a.crumb'); page.wait_for_selector('.trip-card')
 
