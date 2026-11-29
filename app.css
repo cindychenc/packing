@@ -928,3 +928,4 @@ textarea.sf-in { resize: vertical; }
 @media (hover: hover) { .loc-r:hover { background: #F6F6F6; } }
 .loc-done { margin-left: auto; flex: none; align-self: flex-start; min-height: 34px; padding: 0 14px; }
 .loc-back { flex: none; font-size: 16px; }
+.loc-apx { font-size: 13px; color: #8A5A00; background: #FFF4DC; border-radius: 8px; padding: 8px 10px; }
