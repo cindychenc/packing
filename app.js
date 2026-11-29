@@ -946,7 +946,7 @@
           // approx (migration 010) marks a pin the map wasn't sure of; before it, the places are saved without it
           if (places.length) sb.from('places').upsert(places, { onConflict: 'trip_id,name' }).then(x => x && x.error && /approx/.test(x.error.message || '') ? sb.from('places').upsert(places.map(q => { const c = Object.assign({}, q); delete c.approx; return c; }), { onConflict: 'trip_id,name' }) : x)
             .then(x => { if (x && x.error) console.warn('places not saved', x.error.message); });
-          if (o.plan && o.plan.ai) await importBookings(data.id, layout, o.plan);
+          if (o.plan && o.plan.ai) await importBookings(data.id, layout, o.plan, start);
           // Prefilled days are marked (the planner shows an icon until someone edits them), and Claude's other lines are kept as ideas.
           // Both need migration 005; before it they're skipped with a warning and the trip still works.
           const autoIds = layout.phases.flatMap(p => p.days).filter(d => d.auto).map(d => d.id);
@@ -965,17 +965,20 @@
 
       /* An imported plan's stays and transfers, on each stop's first day: booked ones as booked, the rest to book.
          An unbooked stay keeps no name (a stay's name means it's booked): its name goes in that day's notes instead. */
-      async function importBookings(tripId, layout, plan) {
+      /* Booked items need dates: with the plan's start date they come in booked, with their dates; without one, stays go
+         into the day's notes and transfers come in not booked yet. */
+      async function importBookings(tripId, layout, plan, start) {
         const days = layout.phases.flatMap(q => q.days), stays = [], xfers = [], notes = [];
+        const dateOf = i => start ? LAYOUT.dateAt(start, i) : null;
         const KIND = { flight: 'flight', bus: 'bus', train: 'train', car: 'car', boat: 'boat', other: 'other' };
         let at = 0;
         plan.phases.forEach(ph => ph.stops.forEach(t => {
-          const d = days[at]; at += t.nights; if (!d) return;
-          if (t.stay && t.stay.booked) stays.push({ trip_id: tripId, status: 'booked', kind: /airbnb|vrbo/i.test(t.stay.site || '') ? 'rental' : t.stay.site ? (/direct/i.test(t.stay.site) ? 'direct' : 'site') : 'other',
-            name: t.stay.name.slice(0, 200), booked_via: (t.stay.site || 'Other').slice(0, 60), place: t.place, day_id: d.id, nights: t.nights, lat: null, lng: null });
+          const d = days[at], first = at; at += t.nights; if (!d) return;
+          if (t.stay && t.stay.booked && start) stays.push({ trip_id: tripId, status: 'booked', kind: /airbnb|vrbo/i.test(t.stay.site || '') ? 'rental' : t.stay.site ? (/direct/i.test(t.stay.site) ? 'direct' : 'site') : 'other',
+            name: t.stay.name.slice(0, 200), booked_via: (t.stay.site || 'Other').slice(0, 60), place: t.place, day_id: d.id, nights: t.nights, check_in_date: dateOf(first), check_out_date: dateOf(first + t.nights), lat: null, lng: null });
           else if (t.stay) notes.push({ id: d.id, text: 'Stay from your plan, not booked yet: ' + t.stay.name });
           if (t.arrive && t.prev) xfers.push({ trip_id: tripId, day_id: d.id, from_route: true, kind: KIND[t.arrive.mode] || 'other', from_place: t.prev, to_place: t.place,
-            company: t.arrive.company, ref: t.arrive.number, departs: t.arrive.departs, status: t.arrive.booked ? 'booked' : 'to book', arrive_days: 0 });
+            company: t.arrive.company, ref: t.arrive.number, departs: t.arrive.departs, status: t.arrive.booked && start ? 'booked' : 'to book', date: dateOf(first), arrive_days: 0 });
         }));
         const warn = (what, r) => { if (r && r.error) console.warn(what + ' not imported', r.error.message); };
         if (stays.length) warn('stays', await sb.from('stays').insert(stays));
@@ -1263,6 +1266,7 @@
     layoutQueue = layoutQueue.then(async () => {
       if (!tripData || tripData.trip.id !== tripId) return;
       setSave('saving', 'Saving…');
+      if (opts.before) { try { await opts.before(); } catch (e) { console.warn('bookings not moved', e); } }
       const { data, error } = await sb.rpc('apply_layout', { p_trip: tripId, p_expect: tripData.trip.updated_at, p_phases: rows.phases, p_days: rows.days });
       if (error) {
         setSave('error', 'Not saved');
@@ -1276,9 +1280,24 @@
         return;
       }
       tripData.trip.updated_at = data;
+      // the bookings: put back as they were (Undo), then the ones not on a day go back onto the day with their date
+      if (opts.restore) await restoreBookings(opts.restore);
+      if (opts.bookings || opts.restore || (tripData.stays || []).length || (tripData.transfers || []).length) {
+        const before = new Set(LAYOUT.toRows(prev).days.map(d => d.id)), added = new Set(rows.days.map(d => d.id).filter(id => !before.has(id)));
+        await reloadBookings(); if (added.size && await attachUnplaced(added)) await reloadBookings();
+        if (tripData && tripData.trip.id === tripId) renderTrip(currentTab());
+      }
       setSave('saved', 'All changes saved');
     });
-    if (!opts.quiet && msg) toast(msg, false, opts.noUndo ? null : () => commitLayout(prev, 'Undone', { noUndo: true }));
+    if (!opts.quiet && msg) toast(msg, false, opts.noUndo ? null : () => commitLayout(prev, 'Undone', { noUndo: true, restore: opts.undoRestore }));
+  }
+  async function restoreBookings(snap) {
+    const clean = r => { const c = Object.assign({}, r); delete c.__patch; return c; };
+    const jobs = [];
+    if (snap.stays.length) jobs.push(sb.from('stays').upsert(snap.stays.map(clean)));
+    if (snap.transfers.length) jobs.push(sb.from('transfers').upsert(snap.transfers.map(clean)));
+    if (snap.priv.length) jobs.push(sb.from('booking_private').upsert(snap.priv.map(clean), { onConflict: 'booking_type,booking_id' }));
+    (await Promise.all(jobs)).forEach(r => { if (r && r.error) console.warn('bookings not put back', r.error.message); });
   }
   function tryLayout(res) {
     if (res.error) { toast(res.error, true); return null; }
@@ -1320,8 +1339,8 @@
     const tl = h('div', { class: 'tl', role: 'tablist', 'aria-label': 'Phases' },
       L.phases.map((p, i) => {
         const st = LAYOUT.startIdx(L, i), on = i === curPhase && !blankOn;
-        return h('button', { class: 'tl-ph' + (on ? ' on' : ''), role: 'tab', style: { flex: p.days.length, borderTopColor: p.colour || '#888' },
-          title: LAYOUT.nameOf(L, i) + ' · ' + span(st, st + p.days.length - 1), 'aria-selected': String(on), onclick: () => pick(i) },
+        return h('button', { class: 'tl-ph' + (on ? ' on' : ''), role: 'tab', style: { flex: Math.max(p.days.length, 2), borderTopColor: p.colour || '#888' },   // an empty phase keeps a tab
+          title: LAYOUT.nameOf(L, i) + ' · ' + (p.days.length ? span(st, st + p.days.length - 1) : 'no days yet'), 'aria-selected': String(on), onclick: () => pick(i) },
           h('b', null, LAYOUT.nameOf(L, i)), h('span', null, plural(p.days.length, 'day')));
       }),
       L.free.length ? h('button', { class: 'tl-free' + (blankOn ? ' on' : ''), role: 'tab', 'aria-selected': String(blankOn), style: { flex: L.free.length },
@@ -1336,7 +1355,7 @@
     const stage = h('div', { class: 'stage' }, h('div', { class: 'focus' + dir }, main));
 
     return h('section', { class: 'planner' },
-      h('div', { class: 'planner-meta' }, saveState),
+      h('div', { class: 'planner-meta' }, unplacedLine(), saveState),
       h('div', { class: 'pl-grid' },
         h('div', { class: 'pl-main' }, tl, stage),
         phaseMap(blankOn ? null : L.phases[curPhase], blankOn ? [] : LAYOUT.stopsOf(L.phases[curPhase]).filter(s => s.place))));
@@ -1354,7 +1373,7 @@
     } else name = h('strong', { class: 'pc-name' }, LAYOUT.nameOf(L, i));
     const head = h('div', { class: 'pc-head' },
       h('i', { class: 'pc-sw', style: { background: p.colour || '#888' } }), name,
-      h('span', { class: 'pc-meta' }, span3(fmt, st, p.days.length) + (nStops ? ' · ' + plural(nStops, 'stop') : '')),
+      h('span', { class: 'pc-meta' }, (p.days.length ? span3(fmt, st, p.days.length) : 'No days yet') + (nStops ? ' · ' + plural(nStops, 'stop') : '')),
       live ? phaseMenu(L, i, p) : null);
     const flow = h('div', { class: 'flow' });
     // the stop before this phase, so its first stop can show how you get there
@@ -1367,7 +1386,7 @@
         prev = s.place;
         const key = p.id + ':' + s.start, editing = live && nightsOpen === key;
         const n2 = !live ? h('span', { class: 'muted' }, plural(s.n, 'night'))
-          : editing ? h('span', { class: 'n-edit' }, nights(s.n, v => tryLayout(LAYOUT.setStopNights(currentLayout(), i, s.start, v)), s.place),
+          : editing ? h('span', { class: 'n-edit' }, nights(s.n, v => stopNights(i, s, v), s.place, 0),
               h('button', { class: 'btn small primary n-done', onclick: () => { nightsOpen = null; renderTrip('planner'); } }, 'Done'))
           : h('button', { class: 'n-btn', title: 'Change nights', 'aria-label': 'Change nights in ' + s.place + ' (' + plural(s.n, 'night') + ')',
               onclick: () => { nightsOpen = key; renderTrip('planner'); } }, plural(s.n, 'night'));
@@ -1385,7 +1404,9 @@
         flow.append(flowDay(L, i, j, st + j, fmt, live, !s.place, j === s.start ? leg : null, { place: s.place, sugg, first: j === s.start, stays: sStays, off: j - s.start }));
       }
     });
-    if (live) flow.append(stopRow({ placeholder: 'Add next stop', ghostFrom: st + p.days.length, fmt, lastPhase: i === L.phases.length - 1,
+    if (!p.days.length) flow.append(h('div', { class: 'ph-empty' }, h('b', null, 'No days in ' + LAYOUT.nameOf(L, i) + ' yet'),
+      h('span', { class: 'muted' }, live ? 'Add where it starts. Each stop’s nights become the phase’s days.' : 'No stops yet')));
+    if (live) flow.append(stopRow({ placeholder: p.days.length ? 'Add next stop' : 'Where does ' + LAYOUT.nameOf(L, i) + ' start?', ghostFrom: st + p.days.length, fmt, lastPhase: i === L.phases.length - 1,
       onAdd: (place, pk, nn) => addStopTo(i, place, pk, nn) }));
     return h('section', { class: 'pcard' + (live ? ' live' : ''), 'data-phase': p.id, inert: live ? null : true }, head, h('div', { class: 'pc-body' }, flow));
   }
@@ -1937,7 +1958,7 @@
         h('button', { class: 'dp-ib', 'aria-label': 'Next day', disabled: at < 0 || at >= order.length - 1, onclick: () => go(order[at + 1]) }, '›')));
     return h('section', { class: 'dpan', 'aria-label': 'Day details: ' + dn + ' in ' + S.s.place },
       head, planSec(S, row, stays, o), ideasOpen || selIdea ? pmap.card : null, staySec(S, stays, here, o), xferSec(S, row), notesSec(row),
-      h('div', { class: 'dp-foot' }, h('button', { class: 'dp-rm', onclick: () => { const res = LAYOUT.removeDay(currentLayout(), curPhase, S.j); if (!res.error) closeDay(); tryLayout(res); } },
+      h('div', { class: 'dp-foot' }, h('button', { class: 'dp-rm', onclick: () => removeDayFlow(curPhase, S.j) },
         'Remove this day'), h('span', { class: 'muted' }, S.s.n > 1 ? S.s.place + ' becomes ' + plural(S.s.n - 1, 'night') : 'This is the only night in ' + S.s.place + ', so the stop goes too')));
   }
   function markSel(id) { document.querySelectorAll('.pcard.live .f-row[data-day]').forEach(r => { r.classList.toggle('sel', r.dataset.day === id); if (r.hasAttribute('aria-expanded')) r.setAttribute('aria-expanded', String(r.dataset.day === id)); }); }
@@ -1993,14 +2014,15 @@
     if (here && here.status === 'on arrival') return h('div', { class: 'dp-sec' }, sh, box('dp-empty arr', h('span', { class: 'dp-bh' }, bed(false),
       h('span', { class: 'dp-bt' }, h('b', null, 'Book on arrival'), h('span', { class: 'muted' }, 'You’ll find a place when you get to ' + S.s.place)),
       h('button', { class: 'dp-edit', onclick: () => delStay(here.id, 'Back to no stay') }, 'Change'))));
-    if (here && here.status === 'booked') return h('div', { class: 'dp-sec' }, sh, box('', h('span', { class: 'dp-bh' }, bed(true), h('b', { class: 'dp-bn' }, here.name || 'Booked'),
-      h('button', { class: 'dp-edit', onclick: () => { stayForm = stayFormFor(S, stays, here); bkMenu = false; paintSel(); } }, 'Edit'))));
+    if (here && here.status === 'booked') { const issue = stayIssue(S.st + S.s.start + here.off, S.s.place, here);
+      return h('div', { class: 'dp-sec' }, sh, box(issue ? 'warn' : '', h('span', { class: 'dp-bh' }, bed(true), h('b', { class: 'dp-bn' }, here.name || 'Booked'),
+        h('button', { class: 'dp-edit', onclick: () => { stayForm = stayFormFor(S, stays, here); bkMenu = false; paintSel(); } }, issue ? 'Update' : 'Edit')), warnNote(issue))); }
     // nothing booked for this night
     const first = S.st + S.s.start, ci = dayDate(first + o), co = dayDate(first + S.s.n);
     const menu = bkMenu ? h('div', { class: 'bk-m', role: 'menu' },
       ...LISTING.searches(S.s.place, ci, co).map(x => h('a', { class: 'bk-o', role: 'menuitem', href: x.href, target: '_blank', rel: 'noopener', title: 'Search ' + x.name + ' for ' + S.s.place }, h('span', null, x.name), h('span', { class: 'bk-x', 'aria-hidden': 'true' }, '↗'))),
       h('div', { class: 'bk-f' },
-        h('button', { class: 'bk-mark', onclick: () => { bkMenu = false; stayForm = stayFormFor(S, stays, null); paintSel(); } }, 'Mark as booked'),
+        tripData.trip.start_date ? h('button', { class: 'bk-mark', onclick: () => { bkMenu = false; stayForm = stayFormFor(S, stays, null); paintSel(); } }, 'Mark as booked') : needDates(),
         h('button', { class: 'bk-arr', onclick: () => { bkMenu = false; onArrival(S, stays); } }, 'Book on arrival'))) : null;
     return h('div', { class: 'dp-sec' }, sh, box('dp-empty', h('span', { class: 'dp-bh' }, bed(false), h('b', null, 'No stay booked')),
       h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(bkMenu), onclick: () => { bkMenu = !bkMenu; paintSel(); } }, h('span', null, 'Book a stay'), h('span', { 'aria-hidden': 'true' }, '▾')), menu)));
@@ -2156,6 +2178,132 @@
     const [st, tr, pv] = await Promise.all([sb.from('stays').select('*').eq('trip_id', id), sb.from('transfers').select('*').eq('trip_id', id), sb.from('booking_private').select('*').eq('trip_id', id)]);
     tripData.stays = st.error ? [] : st.data || []; tripData.transfers = tr.error ? [] : tr.data || []; tripData.priv = pv.error ? [] : pv.data || [];
   }
+  /* ───────── Booked items and the plan (migration 011) ─────────
+     A booked item keeps its real dates (a stay's check-in and check-out, a transfer's date) and sits on a day (day_id).
+     When the plan moves under it, its day no longer has its date and it says so ("no longer lines up"); the warning goes
+     once they line up again (move the plan, or Update the booking). When its day is removed it stays, not on a day, and
+     comes back onto the day with its date when one returns. Only a trip with dates can have booked items. */
+  const isBooked = x => !!x && x.status === 'booked';
+  const nightsOf = x => x.nights || (x.check_in_date && x.check_out_date ? diffDays(x.check_in_date, x.check_out_date) : 1);
+  const bkName = (x, type) => type === 'stay' ? (x.name || 'Stay') : (XTYPES.find(t => t[0] === kindOf(x.kind)) || [0, 'Transfer'])[1] + (x.from_place || x.to_place ? ' · ' + [x.from_place, x.to_place].filter(Boolean).join(' → ') : '');
+  const bkDate = (x, type) => type === 'stay' ? x.check_in_date : x.date;
+  const bkIcon = (x, type) => type === 'stay' ? BED : (LEG_ICON[XICON[kindOf(x.kind)]] || LEG_ICON.any);
+  // every booked item that has dates, as { x, type }
+  const bookedAll = () => (tripData.stays || []).filter(x => isBooked(x) && x.check_in_date).map(x => ({ x, type: 'stay' }))
+    .concat((tripData.transfers || []).filter(x => isBooked(x) && x.date).map(x => ({ x, type: 'transfer' })));
+  /* What a layout change does to the booked items: gone (all their days removed: they go off the plan, not on a day),
+     part (a stay that loses some of its nights stays with the stop), moved (still on a day, but that day's date changes). */
+  function bookingDiff(L0, L1) {
+    const at = L => { const m = {}; LAYOUT.toRows(L).days.forEach(d => { m[d.id] = d.idx; }); return m; };
+    const a = at(L0), b = at(L1), start = tripData.trip.start_date, out = { gone: [], part: [], moved: [], any: false };
+    const order = LAYOUT.toRows(L0).days.map(d => d.id), endOf = {};   // a stay's nights stop at the end of its stop
+    let k0 = 0; L0.phases.forEach(q => { LAYOUT.stopsOf(q).forEach(t => { for (let j = t.start; j < t.start + t.n; j++) endOf[q.days[j].id] = k0 + t.start + t.n; }); k0 += q.days.length; });
+    bookedAll().forEach(o => {
+      const { x, type } = o; if (!x.day_id || !(x.day_id in a)) return;
+      const ids = type === 'stay' ? order.slice(a[x.day_id], Math.min(a[x.day_id] + nightsOf(x), endOf[x.day_id] || Infinity)) : [x.day_id];
+      const left = ids.filter(id => id in b);
+      if (!left.length) { out.gone.push(Object.assign({ sub: 'Booked for ' + md(bkDate(x, type)) }, o)); return; }
+      if (type === 'stay' && left.length < ids.length) out.part.push(Object.assign({ sub: plural(nightsOf(x), 'night') + ' booked · ' + plural(ids.length - left.length, 'night') + ' of them removed', to: left[0] }, o));
+      const was = a[x.day_id], now = b[left[0]];   // a stay that lost its first nights starts on its first night left
+      if (start && now !== was)
+        out.moved.push(Object.assign({ sub: 'Booked for ' + md(bkDate(x, type)) + ' · your plan will have it on ' + md(LAYOUT.dateAt(start, b[left[0]])) }, o));
+    });
+    out.any = !!(out.gone.length || out.part.length || out.moved.length);
+    return out;
+  }
+  const bkItems = list => list.map(o => ({ icon: bkIcon(o.x, o.type), title: bkName(o.x, o.type), sub: o.sub }));
+  const bkCount = n => n + (n === 1 ? ' booking' : ' bookings');
+
+  /* A question before a change: what it does, what's booked, and the choices. o = { title, text, sections: [{ head, items, note }],
+     link: { label, fn }, keep, alt: { label, fn }, go, onGo } */
+  function askBox(o) {
+    modal((box, close) => {
+      box.classList.add('ask');
+      const sec = x => !x.items.length ? null : h('div', { class: 'ask-bk' }, h('span', { class: 'ask-sh' }, x.head),
+        ...x.items.map(b => h('div', { class: 'ask-row' }, h('span', { class: 'ask-ic' }, svg(b.icon)), h('span', { class: 'ask-tx' }, h('b', null, b.title), h('span', { class: 'muted' }, b.sub)))),
+        x.note ? h('p', { class: 'ask-n' }, x.note) : null);
+      const act = (label, cls, fn) => h('button', { class: 'btn ' + cls, onclick: () => { close(); fn(); } }, label);
+      box.append(...[h('h2', null, o.title), o.text ? h('p', { class: 'lead' }, o.text) : null, ...(o.sections || []).map(sec),
+        o.link ? h('button', { class: 'ask-link', onclick: () => { close(); o.link.fn(); } }, o.link.label) : null,
+        h('div', { class: 'actions' + (o.alt ? ' stack' : '') }, h('button', { class: 'btn', onclick: close }, o.keep), o.alt ? act(o.alt.label, '', o.alt.fn) : null, act(o.go, 'danger', o.onGo))].filter(Boolean));
+    });
+  }
+
+  /* Commit a layout change with its booked items looked after: a stay that loses its first nights moves onto its first
+     night left; Undo puts the bookings back as they were too. msg gets what happened to the bookings. */
+  function commitChange(res, diff, extra) {
+    extra = extra || {};
+    const snap = { stays: (tripData.stays || []).map(x => Object.assign({}, x)), transfers: (tripData.transfers || []).map(x => Object.assign({}, x)), priv: (tripData.priv || []).map(x => Object.assign({}, x)) };
+    const moves = diff.part.filter(o => o.to !== o.x.day_id);
+    let msg = res.msg || '';
+    const off = diff.gone.length, late = diff.moved.length + diff.part.length;
+    if (off || late) msg += (msg ? ' · ' : '') + [off ? bkCount(off) + ' now not on a day' : '', late ? bkCount(late) + ' no longer ' + (late === 1 ? 'lines' : 'line') + ' up' : ''].filter(Boolean).join(', ');
+    commitLayout(res.layout, extra.msg || msg, { undoRestore: snap, before: moves.length ? async () => { await Promise.all(moves.map(o => sb.from('stays').update({ day_id: o.to }).eq('id', o.x.id))); } : null, bookings: true });
+  }
+
+  /* Booked items not on a day go back onto a day that has their date: a day that's new (added back), or any day when the
+     trip gets its dates (only = the new days' ids, or null for all). A day that just moved onto their date doesn't take them. */
+  async function attachUnplaced(only) {
+    const t = tripData.trip; if (!t.start_date) return false;
+    const byDate = {}; (tripData.days || []).forEach(d => { if (!only || only.has(d.id)) byDate[LAYOUT.dateAt(t.start_date, d.idx)] = d.id; });
+    const jobs = [];
+    (tripData.stays || []).forEach(x => { if (!x.day_id && isBooked(x) && byDate[x.check_in_date]) jobs.push(sb.from('stays').update({ day_id: byDate[x.check_in_date] }).eq('id', x.id)); });
+    (tripData.transfers || []).forEach(x => { if (!x.day_id && isBooked(x) && byDate[x.date]) jobs.push(sb.from('transfers').update({ day_id: byDate[x.date] }).eq('id', x.id)); });
+    if (!jobs.length) return false;
+    (await Promise.all(jobs)).forEach(r => { if (r && r.error) console.warn('booking not put back on its day', r.error.message); });
+    return true;
+  }
+  // booked items not on a day
+  const unplaced = () => (tripData.stays || []).filter(x => !x.day_id && isBooked(x)).map(x => ({ x, type: 'stay' }))
+    .concat((tripData.transfers || []).filter(x => !x.day_id && isBooked(x)).map(x => ({ x, type: 'transfer' })));
+  let offOpen = false;
+  function unplacedLine() {
+    const list = unplaced(); if (!list.length) return null;
+    const pop = offOpen ? h('div', { class: 'off-pop', role: 'dialog', 'aria-label': 'Bookings not on a day' },
+      h('p', { class: 'muted' }, 'Their days were removed. Each one shows on its day again when a day with its date comes back.'),
+      ...list.map(o => h('div', { class: 'ask-row' }, h('span', { class: 'ask-ic' }, svg(bkIcon(o.x, o.type))),
+        h('span', { class: 'ask-tx' }, h('b', null, bkName(o.x, o.type)), h('span', { class: 'muted' }, o.type === 'stay' ? md(o.x.check_in_date) + ' – ' + md(o.x.check_out_date) : md(o.x.date)))))) : null;
+    return h('span', { class: 'off-wrap' }, h('button', { class: 'off-btn', 'aria-expanded': String(offOpen), onclick: () => { offOpen = !offOpen; renderTrip('planner'); } }, bkCount(list.length) + ' not on a day'), pop);
+  }
+
+  /* Does a booked item line up with the plan? '' when it does, else what's off, in a sentence. */
+  function stayIssue(firstIdx, place, x) {
+    if (!isBooked(x) || !tripData.trip.start_date || !x.check_in_date) return '';
+    const pin = dayDate(firstIdx), want = nightsOf(x);
+    if (x.check_in_date !== pin) return 'Check-in is ' + md(x.check_in_date) + ', your plan arrives ' + md(pin) + '. Change the booking, or move your plan.';
+    if (want > x.n) return 'Booked ' + md(x.check_in_date) + ' – ' + md(x.check_out_date) + ' (' + plural(want, 'night') + '). Your plan has ' + plural(x.n, 'night') + ' here, ' + md(pin) + ' – ' + md(dayDate(firstIdx + x.n)) + '. Change the booking, or add the nights back.';
+    if (x.place && place && x.place !== place) return 'Booked in ' + x.place + ', but your plan is in ' + place + ' that night.';
+    return '';
+  }
+  function xferIssue(S, x) {
+    if (!isBooked(x) || !tripData.trip.start_date) return '';
+    const out = [], word = { bus: 'bus', train: 'train', flight: 'flight', boat: 'ferry' }[kindOf(x.kind)] || 'transfer', inPlan = nm => tripStops().some(t => t.s.place === nm);
+    const gone = nm => inPlan(nm) ? '' : ', which isn’t in your plan anymore';
+    if (x.rental) {
+      const stops = tripStops(), k = stops.findIndex(t => t.first === S.p.days[S.j].id), r = k >= 0 ? rentalOf(stops, k) : null;
+      if (r) {
+        const pick = dayDate(r.pickIdx), drop = dayDate(r.dropIdx), got = x.date ? LAYOUT.dateAt(x.date, x.arrive_days || 0) : null;
+        if (x.date && x.date !== pick) out.push('Pick-up is booked for ' + md(x.date) + ', your plan has it on ' + md(pick) + '.');
+        else if (got && got !== drop) out.push('Drop-off is booked for ' + md(got) + ', your plan has it on ' + md(drop) + '.');
+        if (x.from_place && x.from_place !== r.pick) out.push('Pick-up is booked in ' + x.from_place + gone(x.from_place) + '. Your plan picks up in ' + r.pick + '.');
+        else if (x.to_place && x.to_place !== r.drop) out.push('Drop-off is booked in ' + x.to_place + gone(x.to_place) + '. Your plan drops off in ' + r.drop + '.');
+      }
+      return out.length ? out.join(' ') + ' Change the rental, or move your plan.' : '';
+    }
+    const want = dayDate(S.st + S.j);
+    if (x.date && x.date !== want) out.push('Booked for ' + md(x.date) + ', your plan has it on ' + md(want) + '.');
+    const leg = x.from_route ? legInto(S) : null;
+    if (leg && x.from_place && x.from_place !== leg.from) out.push('This ' + word + ' leaves from ' + x.from_place + gone(x.from_place) + '. Your plan comes from ' + leg.from + '.');
+    else if (leg && x.to_place && x.to_place !== leg.to) out.push('This ' + word + ' goes to ' + x.to_place + gone(x.to_place) + '. Your plan goes to ' + leg.to + '.');
+    return out.length ? out.join(' ') + ' Change the booking, or move your plan.' : '';
+  }
+  // only a trip with dates can have booked items
+  const needDates = () => h('span', { class: 'bk-nod' }, 'Add trip dates to mark it booked. ',
+    h('button', { class: 'link-btn', onclick: () => { xBk = null; bkMenu = false; editingDates = true; settingStart = true; renderTrip(currentTab()); window.scrollTo(0, 0); } }, 'Add dates'));
+  const IDEA_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>';
+  const warnNote = t => t ? h('p', { class: 'bk-warn', role: 'note' }, h('span', { class: 'bk-wi', 'aria-hidden': 'true' }, '!'), t) : null;
+  const warnIcon = t => t ? h('span', { class: 'bk-wi sm', role: 'img', title: t, 'aria-label': 'No longer lines up with your plan' }, '!') : null;
+
   async function saveStayForm(S, stays) {
     keepForm();
     const f = stayForm, name = (f.name || '').trim().slice(0, 200);
@@ -2271,6 +2419,20 @@
     await reloadBookings(); toast('Transfer removed'); renderTrip('planner');
   }
 
+  /* After a stop is removed, the next stop's first day still says how you got there from it ("Bus from Zhangye").
+     Suggest a way from the stop that's now before it; Add puts it in the plan. */
+  function legSuggest(S, row) {
+    const leg = legInto(S); if (!leg) return null;
+    const parts = String(row.plan || '').split(' · '), m = /^(.*?)\bfrom (.+?)(?: \(|$)/i.exec(parts[0] || '');
+    if (!m || m[2].trim() === leg.from) return null;
+    const at = placeAt(), a = at[leg.from], b = at[S.s.place], km = a && b ? PLACES.km(a, b) : null;
+    const noFly = !!((tripData.trip.prefs || {}).noFly), ground = km != null ? km * 1.3 / 70 : null;
+    const fly = km != null && !noFly && (km > 1500 || ground > 20), hrs = km == null ? null : fly ? Math.round((km / 700 + 3) * 2) / 2 : Math.round(ground * 2) / 2;
+    const text = (fly ? 'Fly' : hrs > 12 ? 'Overnight bus' : 'Bus') + ' from ' + leg.from + (hrs ? ' (~' + hrs + ' h)' : '');
+    return h('div', { class: 'dp-box dp-empty xf-sug' }, h('span', { class: 'dp-bh' }, h('span', { class: 'xf-ic' }, svg(IDEA_ICON)),
+      h('span', { class: 'dp-bt' }, h('span', null, 'Suggested: ', h('b', null, text)), h('span', { class: 'muted' }, 'Your plan still says ' + m[2].trim() + ', which isn’t the stop before ' + S.s.place + ' anymore' + (km ? ' (' + leg.from + ' is about ' + (Math.round(km / 10) * 10).toLocaleString('en') + ' km away)' : '') + '.')),
+      h('button', { class: 'dp-edit', onclick: () => { parts[0] = text; setDayPlan(row.id, parts.join(' · ')); } }, 'Add')));
+  }
   function xferSec(S, row) {
     const items = dayTransfers(S), next = nextStopOf(S), country = (placeAt()[S.s.place] || {}).country || ((tripData.places || []).find(p => p.name === S.s.place) || {}).country || '';
     const keyOf = (x, i) => x.id || 'auto:' + row.id + ':' + i;
@@ -2283,8 +2445,9 @@
       if (x.status === 'booked') {
         const tm = v => hm5(v), plus = x.arrive_days ? ' (+' + x.arrive_days + ')' : '';
         const sum = [x.departs && x.arrives ? tm(x.departs) + ' → ' + tm(x.arrives) + plus : tm(x.departs), [x.ref, x.company].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') || 'Booked';
-        return h('div', { class: 'dp-box xf-b' }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'muted' }, sum)),
-          h('button', { class: 'dp-edit', onclick: () => { xForm = xFormFor(x, key); xBk = null; paintSel(); } }, 'Edit')));
+        const issue = xferIssue(S, x);   // no longer lines up with the plan: say so, and Edit becomes Update
+        return h('div', { class: 'dp-box xf-b' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'muted' }, sum)),
+          h('button', { class: 'dp-edit', onclick: () => { xForm = xFormFor(x, key); xBk = null; paintSel(); } }, issue ? 'Update' : 'Edit')), warnNote(issue));
       }
       if (x.status === 'on arrival') return h('div', { class: 'dp-box dp-empty arr xf-b' }, h('span', { class: 'dp-bh' }, ico(k), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · book on arrival'), h('span', { class: 'muted' }, (x.from_place || '') + ' → ' + (x.to_place || ''))),
         h('button', { class: 'dp-edit', onclick: async () => { await saveTransfer(x, { status: 'to book' }); paintSel(); } }, 'Change')));
@@ -2300,7 +2463,7 @@
         h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(open), onclick: () => { xBk = open ? null : key; paintSel(); } }, h('span', null, XBOOK[k] || 'Book'), h('span', { 'aria-hidden': 'true' }, '▾')),
           open ? h('div', { class: 'bk-m', role: 'menu' }, h('span', { class: 'bk-reg' }, 'Suggested for ' + sites.region),
             ...sites.sites.map(o => h('a', { class: 'bk-o', role: 'menuitem', href: o.href, target: '_blank', rel: 'noopener' }, h('span', { class: 'dp-bt' }, h('span', null, o.name), h('span', { class: 'bk-sub' }, o.sub)), h('span', { class: 'bk-x', 'aria-hidden': 'true' }, '↗'))),
-            h('div', { class: 'bk-f' }, h('button', { class: 'bk-mark', onclick: () => { xBk = null; xForm = xFormFor(x, key); paintSel(); } }, 'Mark as booked'),
+            h('div', { class: 'bk-f' }, tripData.trip.start_date ? h('button', { class: 'bk-mark', onclick: () => { xBk = null; xForm = xFormFor(x, key); paintSel(); } }, 'Mark as booked') : needDates(),
               h('button', { class: 'bk-arr', onclick: async () => { xBk = null; await saveTransfer(x, { status: 'on arrival' }); paintSel(); } }, 'Book on arrival'))) : null));
     };
     const last = items.filter(x => !x.covered).slice(-1)[0];
@@ -2310,7 +2473,7 @@
         const into = !last && legInto(S);   // the route leg removed on a stop's first day: a new one is most likely that leg, into this stop
         await saveTransfer({ day_id: row.id, kind: k, from_place: last ? last.to_place : into ? into.from : S.s.place, to_place: last ? null : into ? S.s.place : next }, {}); paintSel(); } }, ico(k), t))) : null;
     const add = choosing ? null : h('button', { class: 'xf-add' + (items.length ? ' more' : ''), onclick: () => { xChoose = row.id; paintSel(); } }, h('span', { class: 'dp-bed' }, '+'), items.length ? 'Add another transfer' : 'Add transfer');
-    return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Getting around'), ...items.map(box), chooser, add ? (items.length ? add : h('div', { class: 'dp-box dp-empty' }, add)) : null);
+    return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Getting around'), S.j === S.s.start ? legSuggest(S, row) : null, ...items.map(box), chooser, add ? (items.length ? add : h('div', { class: 'dp-box dp-empty' }, add)) : null);
   }
 
   // Booking a transfer: company (airline + flight number for flights), from → to, when it leaves and arrives, notes.
@@ -2330,7 +2493,7 @@
     const daysSel = h('select', { class: 'sf-in xf-days', 'aria-label': car ? 'Drop-off day' : 'Arrival day' }, ...dayOpts.map(([n, t]) => h('option', { value: String(n), selected: n === f.days ? true : null }, t)));
     const save = async () => { keep();
       const patch = { status: 'booked', company: (f.company || '').trim().slice(0, 120) || null, ref: fl ? (f.ref || '').trim().slice(0, 40) || null : null, from_place: (f.from || '').trim().slice(0, 120) || null,
-        to_place: (f.to || '').trim().slice(0, 120) || null, departs: f.dep || null, arrives: f.arr || null, arrive_days: f.days || 0 };
+        to_place: (f.to || '').trim().slice(0, 120) || null, departs: f.dep || null, arrives: f.arr || null, arrive_days: f.days || 0, date: dayDate(S.st + S.j) };
       const saved = await saveTransfer(x, patch, label0 + ' booked'); if (!saved) return;
       const r = await sb.from('booking_private').upsert({ trip_id: tripData.trip.id, booking_type: 'transfer', booking_id: saved.id, notes: (f.notes || '').trim().slice(0, 2000) || null }, { onConflict: 'booking_type,booking_id' });
       if (r.error) console.warn('private', r.error);
@@ -2359,7 +2522,7 @@
     o = o || {};
     const d = L.phases[i].days[j], row = tripData.days.find(x => x.id === d.id), date = fmt.dateAt(idx);
     const box = h('span', { class: 'f-day' }, date ? [h('span', null, wd(date).toUpperCase()), h('strong', null, pd(date).getUTCDate())] : [h('span', null, 'DAY'), h('strong', null, idx + 1)]);
-    const rm = live ? h('button', { class: 'dx', 'aria-label': 'Remove ' + fmt.shortDay(idx), title: 'Remove this day', onclick: () => tryLayout(LAYOUT.removeDay(currentLayout(), i, j)) }, '×') : null;
+    const rm = live ? h('button', { class: 'dx', 'aria-label': 'Remove ' + fmt.shortDay(idx), title: 'Remove this day', onclick: () => removeDayFlow(i, j) }, '×') : null;
     if (free) {
       if (!live) return h('div', { class: 'f-row free' }, box, h('span', { class: 'muted' }, 'Free day'));
       const loc = h('input', { class: 'f-in', placeholder: 'Free day · where are you?', 'aria-label': 'Where are you on ' + fmt.shortDay(idx) });
@@ -2374,12 +2537,15 @@
     // What the day panel's Getting around holds wins: a route leg you removed goes, one you changed shows its new type, and your own transfers are listed too.
     const xrows = (tripData.transfers || []).filter(x => x.day_id === d.id), xroute = xrows.find(x => x.from_route);
     const xs = [];
+    // a booked transfer that no longer lines up with the plan gets the warning icon (the panel says what's off)
+    const S0 = live && xrows.some(isBooked) ? (() => { const p0 = L.phases[i], s0 = LAYOUT.stopsOf(p0).find(t => j >= t.start && j < t.start + t.n); return s0 && s0.place ? { L, p: p0, s: s0, j, st: LAYOUT.startIdx(L, i) } : null; })() : null;
+    const issueOf = r => { if (!S0 || !isBooked(r)) return ''; return xferIssue(S0, dayTransfers(S0).find(t => t.id === r.id) || r); };
     if (leg) { if (!xroute) xs.push({ icon: legMode(d.plan), from: leg.from, to: leg.to, status: 'to book' });
-      else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: xroute.status }); }
-    xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status }));
+      else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: xroute.status, issue: issueOf(xroute) }); }
+    xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status, issue: issueOf(x) }));
     const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', tag = bk ? '' : x.status === 'on arrival' ? 'Book on arrival' : 'To book';   // not booked: a dashed ring, like a stay
       return h('span', { class: 'f-xfer' + (bk ? ' ok' : ' none') + (x.status === 'on arrival' ? ' arr' : '') }, h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', null, [x.from, x.to].filter(Boolean).join(' → ') || 'Transfer'),
-        tag ? h('span', { class: 'f-xtb' }, '· ' + tag) : null); })) : null;
+        tag ? h('span', { class: 'f-xtb' }, '· ' + tag) : null, warnIcon(x.issue)); })) : null;
     const rowCls = 'f-row' + (xfer ? ' hasx' : '') + (live && selDay === d.id ? ' sel' : '');
     if (!live) return h('div', { class: rowCls }, box, h('span', { class: 'f-col' }, h('span', { class: 'f-plan' + (d.plan ? '' : ' muted') }, d.plan || 'No plan yet', mark), xfer));
     // the plan is edited in the day's panel; the row shows it and opens the day
@@ -2394,8 +2560,9 @@
       const x = stayOn(o.stays || [], o.off), prev = o.off > 0 ? stayOn(o.stays || [], o.off - 1) : null;
       const bedI = h('span', { class: 'f-bed', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + HL_ICONS.stay + '"/></svg>' });
       const lab = x ? (x.off === o.off ? (x.status === 'booked' ? x.name || 'Booked' : 'On arrival') : null) : (o.off === 0 || prev ? 'To book' : null);
+      const issue = x && lab && isBooked(x) ? stayIssue(idx - o.off + x.off, o.place, x) : '';
       stay = h('span', { class: 'f-stay' + (lab || !x ? '' : ' cont') + (x && x.status === 'booked' ? ' ok' : '') },
-        lab ? h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none') + (lab === 'On arrival' ? ' arr' : ''), title: x && x.status === 'booked' ? 'Stay · ' + lab : lab === 'On arrival' ? 'Book on arrival' : 'No stay booked' }, bedI, lab) : null);
+        lab ? h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none') + (lab === 'On arrival' ? ' arr' : ''), title: issue || (x && x.status === 'booked' ? 'Stay · ' + lab : lab === 'On arrival' ? 'Book on arrival' : 'No stay booked') }, bedI, warnIcon(issue), lab) : null);
     }
     const el = h('div', { class: rowCls + (sugg ? ' hass' : '') + (stay ? ' hasstay' : ''), 'data-day': d.id }, ...[box, col, stay].filter(Boolean));   // removing a day is in its panel
     // clicking a day opens it (its details beside, the map zoomed to its stop); clicking it again closes it
@@ -2406,9 +2573,10 @@
   }
 
   // – N nights +
-  function nights(n, onSet, label) {
+  function nights(n, onSet, label, min) {
+    min = min == null ? 1 : min;   // a stop's nights can go to 0 (it asks first, then the stop goes)
     return h('span', { class: 'nights' },
-      h('button', { class: 'mini', 'aria-label': 'One night less' + (label ? ' in ' + label : ''), disabled: n <= 1, onclick: () => onSet(n - 1) }, '–'),
+      h('button', { class: 'mini', 'aria-label': 'One night less' + (label ? ' in ' + label : ''), disabled: n <= min, onclick: () => onSet(n - 1) }, '–'),
       h('b', null, plural(n, 'night')),
       h('button', { class: 'mini', 'aria-label': 'One night more' + (label ? ' in ' + label : ''), onclick: () => onSet(n + 1) }, '+'));
   }
@@ -2494,11 +2662,11 @@
 
   function phaseMenu(L, i, p) {
     const menu = h('div', { class: 'menu pmenu' + (openMenu === p.id ? '' : ' hidden') },
-      h('button', { disabled: i === 0, onclick: () => { openMenu = null; if (tryLayout(LAYOUT.movePhase(currentLayout(), i, i - 1))) curPhase = i - 1, renderTrip('planner'); } }, 'Move earlier'),
-      h('button', { disabled: i === L.phases.length - 1, onclick: () => { openMenu = null; if (tryLayout(LAYOUT.movePhase(currentLayout(), i, i + 1))) curPhase = i + 1, renderTrip('planner'); } }, 'Move later'),
+      h('button', { disabled: i === 0, onclick: () => { openMenu = null; movePhaseFlow(i, i - 1); } }, 'Move earlier'),
+      h('button', { disabled: i === L.phases.length - 1, onclick: () => { openMenu = null; movePhaseFlow(i, i + 1); } }, 'Move later'),
       h('button', { onclick: () => { openMenu = null; colourPhotoModal(p.id); } }, 'Colour & photo…'),
-      h('hr'),
-      h('button', { class: 'danger', onclick: () => { openMenu = null; tryLayout(LAYOUT.removePhase(currentLayout(), i)); } }, 'Delete phase'));
+      L.phases.length > 1 ? h('hr') : null,   // a trip's only phase can't be deleted
+      L.phases.length > 1 ? h('button', { class: 'danger', onclick: () => { openMenu = null; deletePhaseFlow(i); } }, 'Delete phase') : null);
     const more = h('button', { class: 'icon-btn small', 'aria-label': 'More for ' + LAYOUT.nameOf(L, i), onclick: e => {
       e.stopPropagation(); const open = menu.classList.contains('hidden');
       document.querySelectorAll('.pmenu').forEach(m => m.classList.add('hidden')); menu.classList.toggle('hidden', !open); openMenu = open ? p.id : null; } }, svg(ICON.more));
@@ -2537,10 +2705,92 @@
   const focusAdd = () => setTimeout(() => { const el = document.querySelector('.pcard.live .stop-in'); if (el) el.focus(); }, 30);
 
   function addStopTo(i, place, pk, nn) {
-    const res = LAYOUT.addStop(currentLayout(), i, place, nn);
+    const L = currentLayout(), res = LAYOUT.addStop(L, i, place, nn);
     if (res.error) { toast(res.error, true); return; }
-    autoName(res.layout, i, pk); rememberPlace(pk);
-    commitLayout(res.layout, res.msg); focusAdd();
+    autoName(res.layout, i, pk);
+    const diff = bookingDiff(L, res.layout), go = () => { rememberPlace(pk); commitChange(res, diff); focusAdd(); };
+    if (!diff.moved.length) return go();
+    askBox({ title: 'Add ' + place + ' for ' + plural(nn, 'night') + '?', text: 'Everything after moves later. Your plans and anything not booked yet move with it; booked items keep their dates.',
+      sections: [{ head: 'Bookings that won’t line up', items: bkItems(diff.moved), note: 'Each one shows a note on its day until you change the booking.' }], keep: 'Keep as is', go: 'Add stop', onGo: go });
+  }
+
+  /* ───── Removing and adding: stops, days and phases ─────
+     A stop goes only when its nights go to 0 (or its only day is removed): always asked, except the phase's only stop with
+     nothing booked, which leaves the phase empty. Fewer nights just happen. More nights, or a new stop, ask first when booked
+     items would no longer line up. A day with a plan, notes or bookings asks first (or clear it and keep the day). */
+  function legAfterRemoval(L, i, s) {
+    const stops = []; L.phases.forEach((q, pi) => LAYOUT.stopsOf(q).forEach(t => { if (t.place) stops.push({ pi, t }); }));
+    const k = stops.findIndex(o => o.pi === i && o.t.start === s.start), a = stops[k - 1], b = stops[k + 1];
+    if (!a || !b || a.t.place === b.t.place) return '';
+    const at = placeAt(), pa = at[a.t.place], pb = at[b.t.place], km = pa && pb ? PLACES.km(pa, pb) : null;
+    return 'You’ll go from ' + a.t.place + ' straight to ' + b.t.place + (km ? ', about ' + (Math.round(km / 10) * 10).toLocaleString('en') + ' km' : '') + '. A way to get there is suggested on ' + b.t.place + '’s first day.';
+  }
+  function askStop(L, i, s, res, diff) {
+    const p = L.phases[i], only = p.days.length === s.n, later = diff.moved.filter(o => !diff.part.includes(o));
+    const leg = legAfterRemoval(L, i, s);
+    askBox({ title: 'Remove ' + s.place + '?',
+      text: 'With 0 nights, ' + s.place + ' comes off the trip. Its ' + plural(s.n, 'day') + ', plans and notes go, and everything after moves ' + plural(s.n, 'day') + ' earlier.' + (only ? ' ' + LAYOUT.nameOf(L, i) + ' will have no days left.' : '') + (leg ? ' ' + leg : ''),
+      sections: [{ head: 'Booked', items: bkItems(diff.gone.concat(diff.part)), note: 'Bookings only on these days go off the plan, not on a day. They show on a day again when one with their date comes back.' },
+        { head: 'Later bookings that won’t line up', items: bkItems(later), note: 'Bookings keep their dates. Each one shows a note on its day until you change it.' }],
+      keep: 'Keep stop', go: 'Remove stop', onGo: () => { closeDayIn(s, p); commitChange(res, diff); } });
+  }
+  const closeDayIn = (s, p) => { for (let j = s.start; j < s.start + s.n; j++) if (p.days[j] && p.days[j].id === selDay) { closeDay(); return; } };
+  function stopNights(i, s, v) {
+    const L = currentLayout(), res = LAYOUT.setStopNights(L, i, s.start, v);
+    if (res.error) { toast(res.error, true); return; }
+    const diff = bookingDiff(L, res.layout), p = L.phases[i], only = p.days.length === s.n;
+    if (v === 0) {
+      nightsOpen = null;
+      if (only && !diff.any) { closeDayIn(s, p); return commitChange(res, diff, { msg: 'Removed ' + s.place + ' · ' + LAYOUT.nameOf(L, i) + ' has no days left' }); }
+      return askStop(L, i, s, res, diff);
+    }
+    if (v > s.n && diff.moved.length) {
+      const d = v - s.n;
+      return askBox({ title: (d === 1 ? 'Add a night to ' : 'Add ' + plural(d, 'night') + ' to ') + s.place + '?', text: 'Everything after moves ' + plural(d, 'day') + ' later. Your plans and anything not booked yet move with it; booked items keep their dates.',
+        sections: [{ head: 'Bookings that won’t line up', items: bkItems(diff.moved), note: 'Each one shows a note on its day until you change the booking.' }], keep: 'Keep as is', go: d === 1 ? 'Add night' : 'Add nights', onGo: () => commitChange(res, diff) });
+    }
+    if (v < s.n) closeDayIn({ start: s.start + v, n: s.n - v }, p);
+    commitChange(res, diff);
+  }
+  function removeDayFlow(i, j) {
+    const L = currentLayout(), p = L.phases[i], d = p.days[j], st = LAYOUT.stopsOf(p).find(x => j >= x.start && j < x.start + x.n);
+    if (st && st.place && st.n === 1) { const r0 = LAYOUT.setStopNights(L, i, st.start, 0); if (r0.error) return toast(r0.error, true); return askStop(L, i, st, r0, bookingDiff(L, r0.layout)); }
+    const res = LAYOUT.removeDay(L, i, j); if (res.error) return toast(res.error, true);
+    const diff = bookingDiff(L, res.layout), idx = LAYOUT.startIdx(L, i) + j, word = tripData.trip.start_date ? md(dayDate(idx)) : 'Day ' + (idx + 1);
+    const here = diff.gone.concat(diff.part), later = diff.moved.filter(o => !diff.part.includes(o));
+    const go = () => { if (selDay === d.id) closeDay(); commitChange(res, diff); };
+    if (!(d.plan || '').trim() && !(d.notes || '').trim() && !diff.any) return go();
+    askBox({ title: 'Remove ' + word + '?', text: 'Its plan and notes go. ' + (st && st.place ? st.place + ' becomes ' + plural(st.n - 1, 'night') + ', and everything after moves a day earlier.' : 'Everything after moves a day earlier.'),
+      sections: [{ head: 'Booked', items: bkItems(here), note: [diff.gone.length ? 'Bookings only on this day go off the plan, not on a day. They show on a day again when one with their date comes back.' : '', diff.part.length ? 'A stay booked for more nights stays with the stop, and its days show that it no longer fits.' : ''].filter(Boolean).join(' ') },
+        { head: 'Later bookings that won’t line up', items: bkItems(later), note: 'Bookings keep their dates. Each one shows a note on its day until you change it.' }],
+      link: { label: 'Or clear its plan and notes, and keep the day' + (here.length ? ' (bookings stay)' : ''), fn: () => clearDay(d.id, word) },
+      keep: 'Keep day', go: 'Remove day', onGo: go });
+  }
+  async function clearDay(id, word) {
+    const row = tripData.days.find(x => x.id === id); if (!row) return;
+    const old = { plan: row.plan || null, notes: row.notes || null };
+    row.plan = null; row.notes = null; renderTrip('planner');
+    if (!await saveDayField(id, { plan: null, notes: null })) return;
+    toast('Cleared ' + word + ' · the day stays', false, async () => { Object.assign(row, old); renderTrip('planner'); await saveDayField(id, old); });
+  }
+  function deletePhaseFlow(i) {
+    const L = currentLayout(), p = L.phases[i], name = LAYOUT.nameOf(L, i);
+    const res = LAYOUT.removePhase(L, i, 'plan'), diff = bookingDiff(L, res.layout);
+    const inside = diff.gone.concat(diff.part), has = LAYOUT.phaseHasContent(L, i) || inside.length > 0;
+    const done = r => { lastPhase = curPhase; curPhase = Math.max(0, r.into != null ? r.into : Math.min(i, r.layout.phases.length - 1)); selDay = null; };
+    if (!has && !diff.any) { done(res); return commitChange(res, diff); }
+    const into = i > 0 ? i - 1 : i + 1, nStops = LAYOUT.stopsOf(p).filter(x => x.place).length;
+    askBox({ title: 'Delete ' + name + '?',
+      text: (has ? 'It has ' + plural(nStops, 'stop') + ' over ' + plural(p.days.length, 'day') + ', with plans' + (inside.length ? ' and bookings' : '') + '. ' : '') + (p.days.length ? 'If you delete it, its ' + plural(p.days.length, 'day') + ' go to the end of the trip as days to plan, and the phases after it move earlier.' : ''),
+      sections: [{ head: 'Booked', items: bkItems(inside), note: 'If you delete it, these go off the plan, not on a day.' },
+        { head: 'Later bookings that won’t line up', items: bkItems(diff.moved.filter(o => !inside.includes(o))), note: 'Bookings keep their dates. Each one shows a note on its day until you change it.' }],
+      keep: 'Keep phase', alt: has && L.phases[into] ? { label: 'Move plans and bookings into ' + LAYOUT.nameOf(L, into), fn: () => { const r2 = LAYOUT.removePhase(L, i, 'merge'); if (r2.error) return toast(r2.error, true); done(r2); commitChange(r2, bookingDiff(L, r2.layout)); } } : null,
+      go: 'Delete phase, keep the days to plan', onGo: () => { done(res); commitChange(res, diff); } });
+  }
+  function movePhaseFlow(i, to) {
+    const L = currentLayout(), res = LAYOUT.movePhase(L, i, to);
+    if (res.error) return toast(res.error, true);
+    curPhase = to; commitChange(res, bookingDiff(L, res.layout));
   }
   function firstStopAdd(place, pk, nn) {
     const res = LAYOUT.firstStop(currentLayout(), place, nn);
@@ -2613,6 +2863,7 @@
     if (error) { toast(/DAYS_WITH_CONTENT/.test(error.message) ? 'Some days at the end have plans. Reload and try again.' : errText(error), true); return false; }
     const fresh = await loadTrip(t.id).catch(() => null);
     if (fresh) tripData = fresh; else Object.assign(t, data);
+    if (patch.start_date && await attachUnplaced(null).catch(() => false)) await reloadBookings();   // dates (again): booked items go back onto the day with their date
     renderTrip(currentTab());
     if (msg) toast(msg, false, undoPatch ? () => patchTrip(undoPatch, 'Undone') : null);
     return true;
@@ -2637,9 +2888,9 @@
     let startPart;
     if (t.start_date) {
       const inp = h('input', { class: 'input date-chip', type: 'date', value: t.start_date, 'aria-label': 'Start date',
-        onchange: e => { if (e.target.value && e.target.value !== t.start_date) patchTrip({ start_date: e.target.value }, 'Trip now starts ' + longDate(e.target.value), { start_date: t.start_date }); } });
+        onchange: e => { if (e.target.value && e.target.value !== t.start_date) changeStart(e.target.value); } });
       startPart = h('span', { class: 'de-group' }, h('span', { class: 'de-label' }, 'Starts'), inp,
-        h('button', { class: 'link-btn', onclick: () => patchTrip({ start_date: null }, 'Start date removed · ' + plural(t.length_days, 'day') + ', no dates yet', { start_date: t.start_date }) }, 'Remove start date'));
+        h('button', { class: 'link-btn', onclick: () => removeStart() }, 'Remove start date'));
     } else if (settingStart) {
       const inp = h('input', { class: 'input date-chip', type: 'date', 'aria-label': 'Day 1 date',
         onchange: e => { if (e.target.value) { settingStart = false; patchTrip({ start_date: e.target.value }, 'Day 1 is ' + longDate(e.target.value), { start_date: null }); } } });
@@ -2657,6 +2908,34 @@
     return h('div', { class: 'dates-editor' }, startPart, h('span', { class: 'de-group' }, h('span', { class: 'de-label' }, 'Length'), len), h('div', { class: 'spacer' }), done);
   }
   let settingStart = false;
+  /* New start date: plans and anything not booked yet move to the new dates; booked items keep theirs (ask first). */
+  function changeStart(v) {
+    const t = tripData.trip, old = t.start_date, on = bookedAll().filter(o => o.x.day_id);
+    const go = () => patchTrip({ start_date: v }, 'Trip now starts ' + longDate(v) + (on.length ? ' · ' + bkCount(on.length) + ' keep their dates and need updating' : ''), { start_date: old });
+    if (!old || !on.length) return go();
+    const idxOf = id => (tripData.days.find(d => d.id === id) || {}).idx;
+    askBox({ title: 'Start the trip on ' + md(v) + '?', text: 'Your plans and anything not booked yet move to the new dates (' + md(v) + ' – ' + md(LAYOUT.dateAt(v, t.length_days - 1)) + '). Booked items keep their dates, so they’ll need updating.',
+      sections: [{ head: 'Booked items to update', items: on.map(o => ({ icon: bkIcon(o.x, o.type), title: bkName(o.x, o.type), sub: 'Booked for ' + md(bkDate(o.x, o.type)) + ' · your plan will have it on ' + md(LAYOUT.dateAt(v, idxOf(o.x.day_id))) })),
+        note: 'Each one shows a note on its day until you change the booking.' }],
+      keep: 'Keep dates', go: 'Change dates', onGo: go });
+    renderTrip(currentTab());   // the date field goes back to the old date until they choose
+  }
+  /* No dates: plans and anything not booked yet stay as they are, by day number; booked items keep their dates and come off
+     their days (ask first). Dates again: they go back onto the day with their date. */
+  function removeStart() {
+    const t = tripData.trip, on = bookedAll().filter(o => o.x.day_id);
+    const go = async () => {
+      const ids = k => on.filter(o => o.type === k).map(o => o.x.id), jobs = [];
+      if (ids('stay').length) jobs.push(sb.from('stays').update({ day_id: null }).in('id', ids('stay')));
+      if (ids('transfer').length) jobs.push(sb.from('transfers').update({ day_id: null }).in('id', ids('transfer')));
+      const bad = (await Promise.all(jobs)).find(r => r && r.error); if (bad) return toast(errText(bad.error), true);
+      await patchTrip({ start_date: null }, 'Start date removed · ' + plural(t.length_days, 'day') + ', no dates yet' + (on.length ? ' · ' + bkCount(on.length) + ' now not on a day' : ''), { start_date: t.start_date });
+    };
+    if (!on.length) return go();
+    askBox({ title: 'Remove the trip’s dates?', text: 'Your plans and anything not booked yet stay as they are, by day number. Booked items keep their dates and come off their days.',
+      sections: [{ head: 'Off their days', items: on.map(o => ({ icon: bkIcon(o.x, o.type), title: bkName(o.x, o.type), sub: 'Booked for ' + md(bkDate(o.x, o.type)) })), note: 'Add dates again and they show on their days.' }],
+      keep: 'Keep dates', go: 'Remove dates', onGo: go });
+  }
 
   async function toggleArchive() {
     const t = tripData.trip;

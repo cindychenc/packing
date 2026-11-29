@@ -79,22 +79,38 @@ t('a phase keeps at least 1 day', () => {
 t('remove a day from a middle phase', () => {
   const x = trip(); const gone = x.phases[1].days[2].id;
   const r = L.removeDay(x, 1, 2);
-  assert.deepStrictEqual(lens(r.layout), [4, 4, 3]); assert.strictEqual(L.total(r.layout), 21);
+  assert.deepStrictEqual(lens(r.layout), [4, 4, 3]); assert.strictEqual(L.total(r.layout), 20);   // the trip gets shorter
   assert.ok(!r.layout.phases[1].days.some(d => d.id === gone));
-  assert.strictEqual(r.msg, 'Removed a day from Kyoto · Hiroshima moved 1 day earlier');
+  assert.strictEqual(r.msg, 'Removed a day from Kyoto · trip is 1 day shorter · everything after moved 1 day earlier');
 });
 t('remove a day from the last phase', () => {
-  assert.strictEqual(L.removeDay(trip(), 2, 0).msg, 'Removed a day from Hiroshima · 1 more day to plan');
+  const x = trip(); const r = L.removeDay(x, 2, 2);
+  assert.strictEqual(r.msg, 'Removed a day from Hiroshima · trip is 1 day shorter'); assert.strictEqual(L.total(r.layout), L.total(x) - 1);
+});
+t('removing every day of a phase keeps it, empty', () => {
+  let x = trip(); for (let k = 0; k < 4; k++) x = L.removeDay(x, 0, 0).layout;
+  assert.deepStrictEqual(lens(x), [0, 5, 3]);
+  const rows = L.toRows(x), back = L.fromRows(rows.phases, rows.days);
+  assert.deepStrictEqual(back.phases.map(p => [p.name, p.days.length]), [['Tokyo', 0], ['Kyoto', 5], ['Hiroshima', 3]]);
 });
 t('remove phase in the middle deletes its days, later phases move earlier', () => {
   const r = L.removePhase(trip(), 1);
   assert.deepStrictEqual(lens(r.layout), [4, 3]); assert.strictEqual(r.layout.free.length, 14);
-  assert.strictEqual(r.msg, 'Removed Kyoto · 5 days back to plan · Hiroshima moved earlier');
+  assert.strictEqual(r.msg, 'Deleted Kyoto · its 5 days are to plan · Hiroshima moved earlier');
 });
-t('remove the last phase keeps its days (and plans) as free days', () => {
+t('delete a phase: its days become empty days to plan at the end', () => {
   const x = trip(); x.phases[2].days[0].location = 'Hiroshima';
   const r = L.removePhase(x, 2);
-  assert.strictEqual(r.layout.free[0].location, 'Hiroshima'); assert.strictEqual(r.layout.free.length, 12);
+  assert.strictEqual(r.layout.free.length, 12); assert.ok(r.layout.free.every(d => !d.location));
+  assert.ok(L.phaseHasContent(x, 2)); assert.ok(!L.phaseHasContent(x, 1));
+});
+t('delete a phase, moving its plans into the phase before (or the next, for the first)', () => {
+  const x = trip(); x.phases[1].days[0].location = 'Kyoto';
+  const r = L.removePhase(x, 1, 'merge');
+  assert.deepStrictEqual(lens(r.layout), [9, 3]); assert.strictEqual(r.layout.phases[0].days[4].location, 'Kyoto');
+  assert.strictEqual(r.msg, 'Deleted Kyoto · its plans and bookings moved into Tokyo');
+  const f = L.removePhase(x, 0, 'merge');
+  assert.deepStrictEqual(lens(f.layout), [9, 3]); assert.strictEqual(f.layout.phases[0].name, 'Kyoto');
 });
 t('move a phase: days and plans move with it', () => {
   const x = trip(); x.phases[2].days[0].location = 'Hiroshima';
@@ -130,7 +146,8 @@ t('fromRows tidies older data into blocks', () => {
   const P = [{ id: 'A', sort: 0 }, { id: 'B', sort: 1 }, { id: 'C', sort: 2 }];
   const D = [['A'], [null], ['B'], ['A'], ['B'], [null]].map((r, i) => ({ id: 'd' + i, idx: i, phase_id: r[0] }));
   const x = L.fromRows(P, D);
-  assert.deepStrictEqual(x.phases.map(p => p.id), ['A', 'B']);   // C has no days
+  assert.deepStrictEqual(x.phases.map(p => p.id), ['A', 'B', 'C']);   // C has no days: kept, empty
+  assert.strictEqual(x.phases[2].days.length, 0);
   assert.deepStrictEqual(x.phases[0].days.map(d => d.id), ['d0', 'd3']);
   assert.deepStrictEqual(x.free.map(d => d.id), ['d1', 'd5']);
 });
@@ -179,13 +196,20 @@ t('longer stop inserts days right after it', () => {
   assert.strictEqual(L.total(r.layout), 10);
   assert.strictEqual(r.msg, 'Lima +2 nights · everything after moved 2 days later');
 });
-t('shorter stop removes its last days and keeps the trip length', () => {
+t('shorter stop removes its last days and the trip gets shorter; 0 nights removes it', () => {
   let x = L.firstStop({ phases: [], free: days(10) }, 'Lima', 3).layout;
   x = L.addStop(x, 0, 'Cusco', 2).layout;
   const r = L.setStopNights(x, 0, 0, 1);
   assert.deepStrictEqual(locs(r.layout.phases[0]), ['Lima', 'Cusco', 'Cusco']);
-  assert.strictEqual(L.total(r.layout), 10);
-  assert.strictEqual(L.setStopNights(x, 0, 0, 0).error.indexOf('at least 1 night') > 0, true);
+  assert.strictEqual(L.total(r.layout), 8);
+  const z = L.setStopNights(x, 0, 0, 0);
+  assert.deepStrictEqual(locs(z.layout.phases[0]), ['Cusco', 'Cusco']); assert.strictEqual(z.msg, 'Removed Lima · trip is 3 days shorter · everything after moved 3 days earlier');
+});
+t('adding nights uses up days to plan first', () => {
+  let x = L.firstStop({ phases: [], free: days(10) }, 'Lima', 3).layout;
+  x = L.insertPhaseAt(x, 1, 2).layout; x.phases[1].days.forEach(d => { d.location = 'Cusco'; });
+  const before = L.total(x), r = L.setStopNights(x, 0, 0, 4);
+  assert.strictEqual(L.total(r.layout), before); assert.strictEqual(r.layout.free.length, x.free.length - 1);
 });
 t('stops round-trip through toRows/fromRows', () => {
   let x = L.firstStop({ phases: [], free: days(6) }, 'Lima', 2).layout;

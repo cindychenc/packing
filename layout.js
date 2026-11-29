@@ -5,7 +5,8 @@
  *     free:   [day, …] }                       // days not in a phase yet, always at the end
  *   day = { id, location, plan, notes }
  *
- * Phases are contiguous and in order; free days come after the last phase.
+ * Phases are contiguous and in order; free days come after the last phase. A phase can have no days (all its stops were
+ * removed): it stays, empty, until a stop is added. Free days are "days to plan", always at the end.
  * Every change returns { layout, msg } (msg is the toast text) or { error } and never mutates its input.
  * Ported from the "Design · New trip prototype" wireframes (Proto-NewTrip.dc.html).
  * Loaded by index.html (window.SuitcaseLayout) and by tests/layout.test.js (Node).
@@ -103,27 +104,37 @@
 
   const addDayToPhase = (L, i) => resizePhase(L, i, 1);
 
-  /* Remove day j of phase i. The trip keeps its length: an empty day is added to the days left to plan. */
+  /* Remove day j of phase i. The trip gets a day shorter and everything after moves a day earlier.
+     The phase can end up with no days: it stays, empty. */
   function removeDay(L, i, j) {
     const c = clone(L); const p = c.phases[i];
-    if (p.days.length <= 1) return { error: 'A phase needs at least 1 day · use ••• to delete the phase' };
-    const last = i === c.phases.length - 1; const name = nameOf(c, i); const later = listNames(c, i + 1);
+    if (!p.days[j]) return { error: 'No day there' };
+    if (total(c) <= 1) return { error: 'A trip needs at least 1 day' };
+    const after = j < p.days.length - 1 || i < c.phases.length - 1;
     p.days.splice(j, 1);
-    if (last) c.free.unshift(blankDay()); else c.free.push(blankDay());
-    let msg = 'Removed a day from ' + name;
-    msg += later ? ' · ' + later + ' moved 1 day earlier' : ' · 1 more day to plan';
+    let msg = 'Removed a day from ' + nameOf(c, i) + ' · trip is 1 day shorter';
+    if (after) msg += ' · everything after moved 1 day earlier';
     return { layout: c, msg };
   }
 
-  /* Delete phase i. The last phase's days go back to plan as they are; a middle phase's days are deleted
-     (later phases move earlier) and the same number of empty days is added at the end. */
-  function removePhase(L, i) {
-    const c = clone(L); const last = i === c.phases.length - 1; const name = nameOf(c, i); const later = listNames(c, i + 1);
-    const p = c.phases.splice(i, 1)[0];
-    if (last) c.free = p.days.concat(c.free);
-    else c.free = c.free.concat(p.days.map(() => blankDay()));
-    let msg = 'Removed ' + name + ' · ' + dd(p.days.length) + ' back to plan';
-    if (later) msg += ' · ' + later + ' moved earlier';
+  /* Does phase i have anything in it (a place, a plan or notes on any day)? */
+  const phaseHasContent = (L, i) => L.phases[i].days.some(hasContent);
+
+  /* Delete phase i. how = 'plan' (default): the phase goes and its days stay in the trip as empty days to plan, at the end
+     (later phases move earlier). how = 'merge': its days, with their plans, join the phase before it (the next one, if it's
+     the first). A phase with no days just goes. */
+  function removePhase(L, i, how) {
+    const c = clone(L); const name = nameOf(c, i); const later = listNames(c, i + 1);
+    if (how === 'merge') {
+      if (c.phases.length < 2) return { error: 'There is no other phase to move them into' };
+      const p = c.phases.splice(i, 1)[0], t = i > 0 ? i - 1 : 0, into = nameOf(c, t);
+      c.phases[t].days = i > 0 ? c.phases[t].days.concat(p.days) : p.days.concat(c.phases[t].days);
+      return { layout: c, msg: 'Deleted ' + name + ' · its plans and bookings moved into ' + into, into: t };
+    }
+    const p = c.phases.splice(i, 1)[0], n = p.days.length;
+    for (let k = 0; k < n; k++) c.free.push(blankDay());
+    let msg = 'Deleted ' + name + (n ? ' · its ' + dd(n) + ' are to plan' : '');
+    if (n && later) msg += ' · ' + later + ' moved earlier';
     return { layout: c, msg };
   }
 
@@ -216,11 +227,12 @@
 
   /* Change the stop that starts at day j of phase i to nights days.
      Longer: new days go right after the stop (later stops and phases move later).
-     Shorter: its last days are removed and the trip keeps its length (empty days go to the days to plan). */
+     Shorter: its last days are removed and the trip gets shorter (everything after moves earlier). 0 removes the stop. */
   function setStopNights(L, i, j, nights) {
     const st = stopsOf(L.phases[i]).find(x => x.start === j);
     if (!st || !st.place) return { error: 'No stop there' };
-    if (!(nights >= 1)) return { error: 'A stop needs at least 1 night · remove its days to delete it' };
+    if (!(nights >= 0)) return { error: 'No stop there' };
+    if (!nights && total(L) <= st.n) return { error: 'A trip needs at least 1 day' };
     const d = nights - st.n; if (!d) return { layout: clone(L), msg: '' };
     const c = clone(L); const later = listNames(c, i + 1); const name = st.place;
     if (d > 0) {
@@ -232,10 +244,10 @@
       if (grew) msg += ' · trip is now ' + dd(total(c));
       return { layout: c, msg };
     }
-    const last = i === c.phases.length - 1; const cut = -d;
+    const cut = -d;   // the stop's last nights go and the trip gets shorter; at 0 the stop goes
     c.phases[i].days.splice(st.start + nights, cut);
-    for (let k = 0; k < cut; k++) { if (last) c.free.unshift(blankDay()); else c.free.push(blankDay()); }
-    let msg = name + ' −' + nn(cut);
+    let msg = nights ? name + ' −' + nn(cut) : 'Removed ' + name;
+    msg += ' · trip is ' + dd(cut) + ' shorter';
     if (c.phases[i].days.length > st.start + nights || later) msg += ' · everything after moved ' + dd(cut) + ' earlier';
     return { layout: c, msg };
   }
@@ -270,16 +282,17 @@
   function fromRows(phaseRows, dayRows) {
     const days = dayRows.slice().sort((a, b) => a.idx - b.idx);
     const firstIdx = {}; days.forEach(d => { if (d.phase_id && !(d.phase_id in firstIdx)) firstIdx[d.phase_id] = d.idx; });
-    const phases = phaseRows.filter(p => p.id in firstIdx)
-      .sort((a, b) => firstIdx[a.id] - firstIdx[b.id] || (a.sort || 0) - (b.sort || 0))
-      .map(p => ({ id: p.id, name: p.name || null, colour: p.colour || null, photo_url: p.photo_url || null, photo_credit: p.photo_credit || null,
-        days: days.filter(d => d.phase_id === p.id).map(pick) }));
+    const mk = p => ({ id: p.id, name: p.name || null, colour: p.colour || null, photo_url: p.photo_url || null, photo_credit: p.photo_credit || null,
+      days: days.filter(d => d.phase_id === p.id).map(pick) });
+    const phases = phaseRows.filter(p => p.id in firstIdx).sort((a, b) => firstIdx[a.id] - firstIdx[b.id] || (a.sort || 0) - (b.sort || 0)).map(mk);
+    // phases with no days go back where their sort puts them
+    phaseRows.filter(p => !(p.id in firstIdx)).sort((a, b) => (a.sort || 0) - (b.sort || 0)).forEach(p => phases.splice(Math.min(Math.max(0, p.sort || 0), phases.length), 0, mk(p)));
     const known = new Set(phases.map(p => p.id));
     return { phases, free: days.filter(d => !d.phase_id || !known.has(d.phase_id)).map(pick) };
   }
   const pick = d => ({ id: d.id, location: d.location || null, plan: d.plan || null, notes: d.notes || null });
 
-  /* From a layout to what apply_layout() takes. Phases with no days are left out (they get deleted). */
+  /* From a layout to what apply_layout() takes. Phases with no days are kept (migration 011). */
   function toRows(L) {
     const phases = [], days = []; let idx = 0;
     L.phases.forEach((p, s) => {
@@ -301,7 +314,7 @@
   }
 
   const api = { MAX_DAYS, PALETTE, setIdMaker, blankDay, hasContent, total, suggestion, nameOf, nextColour,
-    insertPhaseAt, resizePhase, fromDraft, stopsOf, addStop, firstStop, setStopNights, addDayToPhase, removeDay, removePhase, movePhase, setTripLength,
+    insertPhaseAt, resizePhase, fromDraft, stopsOf, addStop, firstStop, setStopNights, addDayToPhase, removeDay, removePhase, movePhase, setTripLength, phaseHasContent,
     fromRows, toRows, startIdx, dateAt, clone };
   root.SuitcaseLayout = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

@@ -950,3 +950,30 @@ textarea.sf-in { resize: vertical; }
 .dp-box.dp-empty.arr { border-style: solid; }
 .dp-box.arr .dp-bed, .dp-box.arr .xf-ic { border-style: solid; }
 .f-xfer.arr .f-xic, .f-stay-b.arr .f-bed { border-style: solid; }
+
+/* Removing and adding: the question first (migration 011) */
+.modal.ask { max-width: 460px; }
+.modal.ask .lead { margin-bottom: 14px; }
+.ask-bk { border: 1px solid #EADCC6; background: #FDF8F0; border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; margin-bottom: 12px; }
+.ask-sh { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8A6A3A; }
+.ask-row { display: flex; gap: 10px; align-items: center; }
+.ask-ic { width: 28px; height: 28px; border: 1.5px solid var(--ink); border-radius: 50%; display: grid; place-items: center; flex: none; }
+.ask-tx { display: grid; gap: 1px; font-size: 13px; min-width: 0; }
+.ask-n { margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: #6B5A3E; }
+.ask-link { justify-self: start; display: block; font: inherit; font-size: 13px; color: #444; background: none; border: 0; padding: 2px 0; margin: 0 0 8px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.modal .actions.stack { flex-direction: column; align-items: stretch; }
+/* a booked item that no longer lines up with the plan */
+.bk-warn { margin: 8px 0 0; display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 1.45; color: #7A4B12; background: #FDF3E4; border: 1px solid #EBD3AE; border-radius: 8px; padding: 8px 10px; }
+.bk-wi { flex: none; width: 16px; height: 16px; border-radius: 50%; background: #B8741A; color: #fff; font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; line-height: 1; margin-top: 1px; }
+.bk-wi.sm { width: 15px; height: 15px; font-size: 10px; margin: 0 2px; }
+.dp-box.warn { border-color: #EBD3AE; }
+.bk-nod { display: block; font-size: 12px; color: var(--text2); padding: 6px 2px; line-height: 1.45; }
+/* booked items not on a day */
+.off-wrap { position: relative; margin-right: auto; }
+.off-btn { font: inherit; font-size: 12px; color: #7A4B12; background: #FDF3E4; border: 1px solid #EBD3AE; border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+.off-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 320px; background: #fff; border: 1px solid #E5E5E5; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 12px; display: grid; gap: 10px; }
+.off-pop p { margin: 0; font-size: 12px; line-height: 1.45; }
+/* a phase with no days */
+.ph-empty { display: grid; gap: 4px; padding: 14px 0 6px; font-size: 14px; }
+.ph-empty b { font-size: 16px; }
+.xf-sug .dp-bt b { font-weight: 600; }

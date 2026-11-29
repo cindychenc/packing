@@ -29,7 +29,7 @@
     return null;
   }
 
-  // Same checks and effects as apply_layout() in supabase/migrations/002_planner.sql.
+  // Same checks and effects as apply_layout() in supabase/migrations/011_keep_bookings.sql.
   function applyLayout({ p_trip, p_expect, p_phases, p_days }) {
     const trip = db.trips.find(t => t.id === p_trip);
     if (!trip) return { data: null, error: { message: 'TRIP_NOT_FOUND' } };
@@ -44,13 +44,17 @@
     const seq = []; order.forEach(d => { if (seq[seq.length - 1] !== d.phase_id) seq.push(d.phase_id); });
     const named = seq.filter(Boolean);
     if (new Set(named).size !== named.length) return bad('every phase needs days that are next to each other');
-    if (named.length !== p_phases.length) return bad('every phase needs days');
-    const bySort = p_phases.slice().sort((a, b) => a.sort - b.sort).map(p => p.id);
+    const withDays = new Set(named);   // a phase may have no days (011)
+    const bySort = p_phases.slice().sort((a, b) => a.sort - b.sort).map(p => p.id).filter(id => withDays.has(id));
     if (bySort.join() !== named.join()) return bad('phases are not in sort order');
     if (seq.indexOf(null) >= 0 && seq.indexOf(null) !== seq.length - 1) return bad('days without a phase must come after the phases');
     const oldPh = db.phases.filter(p => p.trip_id === p_trip);
     db.phases = db.phases.filter(p => p.trip_id !== p_trip).concat(p_phases.map(p => Object.assign({ created_at: now(), auto_name: true },
       oldPh.find(o => o.id === p.id) || {}, p, { trip_id: p_trip, name: (p.name || '').trim() || null, updated_at: now() })));
+    // days that go: booked items with dates stay (not on a day), the rest goes with them
+    const keep = new Set(p_days.map(d => d.id)), gone = new Set(db.days.filter(d => d.trip_id === p_trip && !keep.has(d.id)).map(d => d.id));
+    db.transfers = (db.transfers || []).filter(x => !(gone.has(x.day_id) && !(x.status === 'booked' && x.date))).map(x => gone.has(x.day_id) ? Object.assign({}, x, { day_id: null }) : x);
+    db.stays = (db.stays || []).filter(x => !(gone.has(x.day_id) && !(x.status === 'booked' && x.check_in_date && x.check_out_date))).map(x => gone.has(x.day_id) ? Object.assign({}, x, { day_id: null }) : x);
     db.days = db.days.filter(d => d.trip_id !== p_trip).concat(p_days.map(d => ({ id: d.id, trip_id: p_trip, idx: d.idx, phase_id: d.phase_id || null,
       location: d.location || null, plan: d.plan || null, notes: d.notes || null })));
     trip.length_days = n; trip.end_date = endOf(trip);
@@ -142,7 +146,7 @@
             // import-plan: a Notion link is private; any other link, a PDF or a file's text gives a small Patagonia plan
             if (name === 'import-plan') {
               if (b.url && /notion\.so/.test(b.url)) return { data: { found: false, why: 'private' }, error: null };
-              return { data: { found: true, plan: { title: null, start: null, days: 6, unplaced: ['maybe Ushuaia'], phases: [
+              return { data: { found: true, plan: { title: null, start: b.url ? '2027-02-03' : null, days: 6, unplaced: ['maybe Ushuaia'], phases: [
                 { name: 'Torres del Paine', stops: [{ place: 'Santiago', country: 'Chile', nights: 1, plans: ['Arrive, a night to rest'] }, { place: 'Puerto Natales', country: 'Chile', nights: 2, plans: ['Gear for the trek', ''], arrive: { mode: 'flight', company: 'LATAM', number: 'LA 97', departs: '07:40', booked: true }, stay: { name: 'Hostel Natales', site: 'Booking.com', booked: true } }] },
                 { name: 'Southern Argentina', stops: [{ place: 'El Calafate', country: 'Argentina', nights: 3, plans: ['Perito Moreno glacier walk', '', ''], arrive: { mode: 'bus', company: null, number: null, departs: null, booked: false }, stay: { name: 'Hostal del Glaciar', site: null, booked: false } }] }] } }, error: null };
             }

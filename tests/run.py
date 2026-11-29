@@ -286,7 +286,7 @@ try:
         ok(not page.query_selector('.pcard.live .f-row[data-day] .dx'), 'no × on day rows')
         page.click('.pcard.live .f-row[data-day] >> nth=5'); page.wait_for_selector('.dp-rm'); page.click('.dp-rm')
         page.wait_for_function("document.querySelectorAll('.pcard.live .f-row:not(.gh)').length === 5")
-        ok('Removed a day from Peru · 1 more day to plan' in page.inner_text('#toast'), f'remove a day ({page.inner_text("#toast")!r})')
+        ok('Removed a day from Peru · trip is 1 day shorter' in page.inner_text('#toast'), f'remove a day: the trip gets shorter ({page.inner_text("#toast")!r})')
         # a second phase from the blank card
         page.click('.n-done'); ok(not page.query_selector('.n-done') and page.is_visible('.n-btn[aria-label^="Change nights in Lima"]'), 'Done closes the stepper')
         ok(not page.query_selector('.peek') and page.get_attribute('.tl-ph >> nth=0', 'aria-selected') == 'true', 'tabs; no phases peeking in at the sides')
@@ -317,13 +317,16 @@ try:
         # delete the last phase
         page.click('.tl-ph >> nth=1'); page.click('.pcard.live button[aria-label^="More for"]')
         page.click('.pmenu:not(.hidden) button:has-text("Delete phase")')
+        page.wait_for_selector('.modal.ask')
+        ok('Delete Japan?' in page.inner_text('.modal.ask') and page.is_visible('.modal.ask button:has-text("Move plans and bookings into Peru & Bolivia")'), 'a phase with plans asks: keep it, move them into the phase before, or delete')
+        page.click('.modal.ask button:has-text("Delete phase, keep the days to plan")')
         page.wait_for_function("document.querySelectorAll('.tl-ph').length === 1")
         page.wait_for_timeout(500)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         tid = [t for t in db['trips'] if t['name'] == 'Planner test'][0]['id']
         tdays = sorted([d for d in db['days'] if d['trip_id'] == tid], key=lambda d: d['idx'])
         tph = [p for p in db['phases'] if p['trip_id'] == tid]
-        ok(len(tdays) == 21 and [d['idx'] for d in tdays] == list(range(21)) and len(tph) == 1 and tph[0]['name'] == 'Peru & Bolivia'
+        ok(len(tdays) == 20 and [d['idx'] for d in tdays] == list(range(20)) and len(tph) == 1 and tph[0]['name'] == 'Peru & Bolivia'
            and tph[0]['colour'] == '#C2002F' and tph[0]['photo_url'] == 'https://example.com/peru.jpg', f'saved layout matches the screen ({len(tdays)}, {[(p["name"], p["colour"], p["photo_url"]) for p in tph]})')
         ok([d['location'] for d in tdays if d['phase_id']] == ['Lima'] * 4 + ['Cusco'], 'Peru is Lima ×4 then Cusco')
         ok(any(pl['name'] == 'Cusco' and pl['country'] == 'Peru' for pl in db.get('places', [])), 'picked places are kept for the map')
@@ -498,6 +501,13 @@ try:
         ok('No stay booked' in page.inner_text('.dpan') and page.is_visible('.bk-b'), 'no stay: a Book a stay menu')
         page.click('.bk-b'); links = page.eval_on_selector_all('.bk-o', 'els => els.map(e => [e.textContent, e.href])')
         ok([l[0][:-1] for l in links] == ['Booking.com', 'Airbnb', 'Hotels.ca'] and all('Puerto' in l[1] for l in links), f'the menu searches booking sites for the stop ({links[0]})')
+        ok(page.is_visible('.bk-nod') and not page.query_selector('.bk-mark') and 'Add trip dates to mark it booked' in page.inner_text('.bk-m'), 'no trip dates: Mark as booked waits for them')
+        # give the trip dates (as Edit dates would) so things can be booked
+        tid = page.evaluate('location.hash').split('/')[-1]
+        page.evaluate("""tid => { const db = JSON.parse(localStorage.getItem('fake:db')); const t = db.trips.find(x => x.id === tid); t.start_date = '2027-01-10';
+          const d = new Date(Date.UTC(2027, 0, 10 + t.length_days - 1)); t.end_date = d.toISOString().slice(0, 10); localStorage.setItem('fake:db', JSON.stringify(db)); }""", tid)
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{pn[1]}"]')
+        page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .bk-b'); page.click('.bk-b')
         page.click('.bk-mark'); page.wait_for_selector('.sf')
         ok(page.input_value('.sf-kind') == 'site' and page.is_visible('.sf-url') and not page.query_selector('.sf-name'), 'Mark as booked: dates, a link to auto fill, the rest folded')
         ok('nights booked' in page.inner_text('.sf-hint'), 'the dates say how many nights')
@@ -607,6 +617,63 @@ try:
         locs = set(d['location'] for d in db['days'] if d['id'] in pn); sy = [x for x in db.get('stays', []) if x['trip_id'] == tid and x.get('day_id') in pn]
         ok(locs == {'Porto'} and all(x['place'] == 'Porto' for x in sy) and any(x['name'] == 'Porto' for x in db['places'] if x['trip_id'] == tid), f'renamed: days, stay and place ({locs}, {[x["place"] for x in sy]})')
         if page.query_selector('.dp-crumb'): page.click('.dp-crumb')
+
+        # removing days and stops keeps what's booked (011): a booked stay on Porto, then a day and the stop go
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        tdays = {d['id']: d['idx'] for d in db['days'] if d['trip_id'] == tid}; pn = sorted([d for d in pn if d in tdays], key=lambda d: tdays[d])
+        page.evaluate("""([tid, day, idx, n]) => { const db = JSON.parse(localStorage.getItem('fake:db')); const at = k => new Date(Date.UTC(2027, 0, 10 + k)).toISOString().slice(0, 10);
+          db.stays = (db.stays || []).filter(x => !(x.trip_id === tid && x.status === 'booked')); db.stays.push({ id: 'stay-lodge', trip_id: tid, status: 'booked', kind: 'site', name: 'Test Lodge', place: 'Porto', day_id: day, nights: n, check_in_date: at(idx), check_out_date: at(idx + n) });
+          localStorage.setItem('fake:db', JSON.stringify(db)); }""", [tid, pn[0], tdays[pn[0]], len(pn)])
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{pn[0]}"]')
+        ok('Test Lodge' in page.inner_text(f'.f-row[data-day="{pn[0]}"]') and not page.query_selector('.pcard.live .bk-wi'), 'a booked stay that lines up has no warning')
+        page.click(f'.f-row[data-day="{pn[2]}"]'); page.wait_for_selector('.dp-rm'); page.click('.dp-rm'); page.wait_for_selector('.modal.ask')
+        mt = page.inner_text('.modal.ask')
+        ok('Remove Jan' in mt and 'Test Lodge' in mt and 'no longer fits' in mt and page.is_visible('.modal.ask .ask-link') and page.is_visible('.modal.ask button:has-text("Keep day")'), f'a day with a booking asks first ({mt[:160]!r})')
+        page.click('.modal.ask button:has-text("Remove day")'); page.wait_for_timeout(900)
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))"); lodge = [x for x in db['stays'] if x['id'] == 'stay-lodge']
+        ok(lodge and lodge[0]['day_id'] == pn[0] and not any(d['id'] == pn[2] for d in db['days']), 'the day goes; the booked stay stays with the stop')
+        page.click('#toast button:has-text("Undo")'); page.wait_for_timeout(900)
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        ok(any(d['id'] == pn[2] for d in db['days']), 'Undo brings the day back')
+        page.click(f'.f-row[data-day="{pn[2]}"]'); page.wait_for_selector('.dp-rm'); page.click('.dp-rm'); page.wait_for_selector('.modal.ask'); page.click('.modal.ask button:has-text("Remove day")'); page.wait_for_timeout(900)
+        page.click(f'.f-row[data-day="{pn[0]}"]'); page.wait_for_selector('.dpan .bk-warn')
+        ok('Your plan has ' + str(len(pn) - 1) + ' nights here' in page.inner_text('.dpan .bk-warn') and page.inner_text('.dpan .dp-box.warn .dp-edit') == 'Update' and page.query_selector(f'.f-row[data-day="{pn[0]}"] .bk-wi'),
+           f'it says it no longer fits, Edit reads Update, and the list shows the icon ({page.inner_text(".dpan .bk-warn")!r})')
+        page.click('.pmap-tag .dp-crumb'); page.click('.n-btn[aria-label^="Change nights in Porto"]')
+        for _ in range(12):
+            if page.query_selector('.modal.ask'): break
+            page.click('.n-edit .mini >> nth=0'); page.wait_for_timeout(700)
+        mt = page.inner_text('.modal.ask')
+        ok('Remove Porto?' in mt and 'With 0 nights' in mt and 'Test Lodge' in mt and page.is_visible('.modal.ask button:has-text("Keep stop")'), f'nights down to 0 asks first ({mt[:160]!r})')
+        page.screenshot(path=str(SHOTS / '13i-ask-stop.png'))
+        page.click('.modal.ask button:has-text("Remove stop")'); page.wait_for_timeout(1200)
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))"); lodge = [x for x in db['stays'] if x['id'] == 'stay-lodge']
+        ok(lodge and lodge[0]['day_id'] is None and '1 booking not on a day' in page.inner_text('.planner-meta'), 'the stop goes; the booking stays, not on a day')
+        page.click('.off-btn'); ok('Test Lodge' in page.inner_text('.off-pop'), 'the list of bookings not on a day')
+        page.screenshot(path=str(SHOTS / '13j-removed.png')); page.click('.off-btn')
+        # the next stop's first day still says how you got there from Porto: a way from the stop now before it is suggested
+        page.click('.pcard.live .f-row[data-day] >> nth=0'); page.wait_for_selector('.dpan .xf-sug')
+        sg = page.inner_text('.dpan .xf-sug')
+        ok('Suggested' in sg and 'from Pucón' in sg and 'Puerto Natales' in sg, f'a suggested way there after a stop is removed ({sg!r})')
+        page.evaluate("document.querySelector('.dpan .xf-sug').scrollIntoView()"); page.screenshot(path=str(SHOTS / '13k-suggest.png'))
+        page.click('.dpan .xf-sug .dp-edit'); page.wait_for_timeout(500)
+        ok('from Pucón' in page.inner_text('.pcard.live .f-row[data-day] >> nth=0') and not page.query_selector('.dpan .xf-sug'), 'Add puts it in the plan')
+        # adding a night, or a new start date, that moves a booked item asks first
+        eid = page.get_attribute('.pcard.live .f-row[data-day] >> nth=0', 'data-day')
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))"); eidx = [d['idx'] for d in db['days'] if d['id'] == eid][0]
+        page.evaluate("""([tid, day, idx]) => { const db = JSON.parse(localStorage.getItem('fake:db')); const at = k => new Date(Date.UTC(2027, 0, 10 + k)).toISOString().slice(0, 10);
+          db.transfers.push({ id: 'xf-bus', trip_id: tid, day_id: day, from_route: false, kind: 'bus', from_place: 'Pucón', to_place: 'El Chaltén', status: 'booked', date: at(idx), arrive_days: 0 });
+          localStorage.setItem('fake:db', JSON.stringify(db)); }""", [tid, eid, eidx])
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Central Chile")'); page.wait_for_selector('.pcard.live .n-btn')
+        page.click('.pcard.live .n-btn >> nth=-1'); page.click('.n-edit .mini >> nth=1'); page.wait_for_selector('.modal.ask')
+        mt = page.inner_text('.modal.ask')
+        ok('Add a night to' in mt and 'Bus · Pucón → El Chaltén' in mt and 'Keep as is' in mt, f'adding a night that moves a booked item asks first ({mt[:140]!r})')
+        n0 = len(page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")['days']); page.click('.modal.ask button:has-text("Keep as is")'); page.wait_for_timeout(300)
+        ok(len(page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")['days']) == n0, 'Keep as is changes nothing')
+        page.click('.n-done'); page.click('.trip-head .link-btn:has-text("Edit dates")'); page.fill('.dates-editor input.date-chip', '2027-01-12'); page.dispatch_event('.dates-editor input.date-chip', 'change')
+        page.wait_for_selector('.modal.ask'); mt = page.inner_text('.modal.ask')
+        ok('Start the trip on Jan 12?' in mt and 'booked items to update' in mt.lower() and 'Bus · Pucón → El Chaltén' in mt, f'a new start date with booked items asks first ({mt!r})')
+        page.click('.modal.ask button:has-text("Keep dates")')
         page.click('a.crumb'); page.wait_for_selector('.trip-card')
 
         # 9f. import: a link (private, then a shared sheet), a PDF, then an .xlsx file read in the browser
@@ -630,9 +697,10 @@ try:
         db = page.evaluate('JSON.parse(localStorage.getItem("fake:db"))'); tid = page.evaluate('location.hash').split('/')[-1]
         sy = [x for x in db.get('stays', []) if x['trip_id'] == tid]; xs = [x for x in db.get('transfers', []) if x['trip_id'] == tid]
         days = sorted([d for d in db['days'] if d['trip_id'] == tid], key=lambda d: d['idx'])
-        ok(len(sy) == 1 and sy[0]['name'] == 'Hostel Natales' and sy[0]['status'] == 'booked' and sy[0]['nights'] == 2 and sy[0]['day_id'] == days[1]['id'], f'the booked stay is added on its stop ({sy})')
+        ok(len(sy) == 1 and sy[0]['name'] == 'Hostel Natales' and sy[0]['status'] == 'booked' and sy[0]['nights'] == 2 and sy[0]['day_id'] == days[1]['id']
+           and sy[0]['check_in_date'] == '2027-02-04' and sy[0]['check_out_date'] == '2027-02-06', f'the booked stay is added on its stop, with its dates from the plan ({sy})')
         ok(sorted((x['kind'], x['status'], x.get('ref')) for x in xs) == [('bus', 'to book', None), ('flight', 'booked', 'LA 97')] and all(x['from_route'] for x in xs)
-           and [x for x in xs if x['kind'] == 'flight'][0]['day_id'] == days[1]['id'], f'transfers are added as the route legs ({xs})')
+           and [x for x in xs if x['kind'] == 'flight'][0]['day_id'] == days[1]['id'] and [x for x in xs if x['kind'] == 'flight'][0]['date'] == '2027-02-04', f'transfers are added as the route legs ({xs})')
         ok('Stay from your plan, not booked yet: Hostal del Glaciar' in (days[3].get('notes') or '') and 'maybe Ushuaia' in (days[0].get('notes') or ''), 'an unbooked stay and unplaced lines go in the notes')
         page.click('a.crumb'); page.wait_for_selector('.trip-card')
         page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
