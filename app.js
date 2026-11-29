@@ -1814,7 +1814,7 @@
   }
   function locPanel(S, pl) {
     const L0 = locEdit, cancel = () => { locEdit = null; if (pmap.box) pmap.box.classList.remove('drop', 'tall'); pmap.key = null; paintSel(); };
-    const head = h('div', { class: 'dp-head' }, h('div', { class: 'dp-t' }, h('button', { class: 'dp-crumb', onclick: closeDay }, '‹ ' + pmap.phaseTag + ' · whole phase'),
+    const head = h('div', { class: 'dp-head' }, h('div', { class: 'dp-t' },   // no way back to the whole phase mid-edit: Done or Pin it here first
       h('b', null, 'Edit stop location'), h('span', { class: 'dp-sub' }, S.s.place + ' · ' + pmap.phaseTag),
       pl && pl.approx ? h('span', { class: 'dp-apx' }, 'Location is approximate: the map didn’t find this exact name, so the pin may be off.') : null),
       L0.drop ? null : h('button', { class: 'btn primary loc-done', onclick: cancel }, 'Done'));   // picking on the map has its own Pin it here / Back to search
