@@ -1831,7 +1831,7 @@
     const ic = d => h('span', { class: 'loc-ic' }, svg(LI(d)));
     const PIN_D = 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', MAP_D = 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14';
     const items = (L0.list || []).map(x => h('button', { class: 'loc-r', onclick: () => moveStop(S.s.place, x, [x.name, x.label].filter(Boolean).join(', ')) }, ic(PIN_D),
-      h('span', { class: 'loc-t' }, h('span', null, x.name), h('span', { class: 'muted' }, x.label)), near(x) ? h('span', { class: 'muted loc-now' }, 'On the map now') : null));
+      h('span', { class: 'loc-t' }, h('span', null, x.name), h('span', { class: 'muted' }, x.label)), near(x) ? h('span', { class: 'muted loc-now' }, 'Current location') : null));
     const box = h('div', { class: 'dp-box loc-box' }, h('label', { class: 'loc-lab' }, 'Search for the place'),
       h('span', { class: 'loc-srch' }, svg(LI('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5')), q),
       L0.busy && !L0.list ? h('span', { class: 'muted' }, 'Searching…') : (L0.list && !L0.list.length ? h('span', { class: 'muted' }, 'Nothing found. Try a nearby town, or pick it on the map.') : null),
