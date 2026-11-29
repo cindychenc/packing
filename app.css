@@ -926,3 +926,4 @@ textarea.sf-in { resize: vertical; }
 .pmap.wp.drop .pmap-in::after { content: ''; position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border: 2.5px solid #222; border-radius: 999px; z-index: 5; pointer-events: none;
   background: radial-gradient(circle, #222 0 3px, transparent 3.5px); }
 @media (hover: hover) { .loc-r:hover { background: #F6F6F6; } }
+.loc-done { margin-left: auto; flex: none; align-self: flex-start; min-height: 34px; padding: 0 14px; }

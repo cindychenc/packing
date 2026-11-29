@@ -1816,7 +1816,8 @@
     const L0 = locEdit, cancel = () => { locEdit = null; pmap.box && pmap.box.classList.remove('drop'); paintSel(); };
     const head = h('div', { class: 'dp-head' }, h('div', { class: 'dp-t' }, h('button', { class: 'dp-crumb', onclick: closeDay }, '‹ ' + pmap.phaseTag + ' · whole phase'),
       h('b', null, 'Edit stop location'), h('span', { class: 'dp-sub' }, S.s.place + ' · ' + pmap.phaseTag),
-      pl && pl.approx ? h('span', { class: 'dp-apx' }, 'Location is approximate: the map didn’t find this exact name, so the pin may be off.') : null));
+      pl && pl.approx ? h('span', { class: 'dp-apx' }, 'Location is approximate: the map didn’t find this exact name, so the pin may be off.') : null),
+      h('button', { class: 'btn primary loc-done', onclick: cancel }, 'Done'));
     if (pmap.box) pmap.box.classList.toggle('drop', !!L0.drop);
     if (L0.drop) {
       setTimeout(() => { if (pmap.gl && pl && pl.lat != null && !L0.centred) { L0.centred = true; pmap.gl.resize(); pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 10) }); } }, 0);
@@ -1838,8 +1839,7 @@
       h('span', { class: 'loc-lab' }, 'Pick one'),
       h('div', { class: 'loc-list' }, ...items,
         h('button', { class: 'loc-r loc-drop', onclick: () => { L0.drop = true; paintSel(); } }, ic(MAP_D), h('span', { class: 'loc-t' }, h('span', null, 'Pick it on the map'), h('span', { class: 'muted' }, 'Not in the list? Move the map to the spot')), h('span', { class: 'loc-chev', 'aria-hidden': 'true' }, '›'))),
-      h('span', { class: 'muted loc-hint' }, 'Its days, map line and ideas move with it.'),
-      h('span', { class: 'loc-acts' }, h('button', { class: 'btn', onclick: cancel }, 'Cancel')));
+      h('span', { class: 'muted loc-hint' }, 'Its days, map line and ideas move with it.'));
     setTimeout(() => { if (document.activeElement !== q && !L0.focused) { L0.focused = true; q.focus(); q.select(); } }, 30);
     return h('section', { class: 'dpan', 'aria-label': 'Edit stop location' }, head, box);
   }
