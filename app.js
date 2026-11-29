@@ -1599,7 +1599,7 @@
     moreBusy[k] = true; delete moreErr[k]; paintSel();
     const at = placeAt()[S.s.place] || {}, d0 = LAYOUT.dateAt(tripData.trip.start_date, S.st + S.s.start);
     const have = ideasFor(S.s.place, S.p.id).map(x => x.text);
-    const { data, error } = await sb.functions.invoke('stop-ideas', { body: { kind: cat, place: S.s.place, country: at.country || '', month: d0 ? +d0.slice(5, 7) - 1 : null, prefs: cat === 'you' ? prefLabels() : [], have } });
+    const { data, error } = await sb.functions.invoke('stop-ideas', { body: { kind: cat, place: S.s.place, country: at.country || '', lat: at.lat != null ? at.lat : null, lng: at.lng != null ? at.lng : null, month: d0 ? +d0.slice(5, 7) - 1 : null, prefs: cat === 'you' ? prefLabels() : [], have } });
     delete moreBusy[k];
     if (error || !data || !Array.isArray(data.ideas)) {
       let m = 'Couldn’t find ideas just now. Try again in a minute.';
@@ -1794,30 +1794,72 @@
   const PEN = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 9.5c0 4.5-6 9.5-6 9.5s-6-5-6-9.5a6 6 0 0 1 12 0z"/><circle cx="9" cy="9.5" r="2"/><path d="M14 22h8M19.2 13.8a1.4 1.4 0 0 1 2 2L15 22l-2.5.5.5-2.5z"/></svg>';   // a pin with a pencil: edit where the stop is
   function openLoc(S, pl) { locEdit = { place: S.s.place, q: S.s.place, list: null, busy: false, drop: false }; paintSel(); runLoc(pl); }
   async function runLoc(pl) {
-    const L0 = locEdit; if (!L0) return; L0.busy = true;
+    const L0 = locEdit; if (!L0) return; L0.busy = true; L0.sel = null;
     const near = pl && pl.lat != null ? pl : null, cc = PLACES.ccFor(pl && pl.country);
     const list = await PLACES.search(L0.q, near, cc);
     if (locEdit !== L0) return;
     L0.list = list; L0.busy = false; paintSel();
   }
-  async function moveStop(place, pt, label) {
-    const row = { trip_id: tripData.trip.id, name: place, lat: +pt.lat, lng: +pt.lng, found_as: label || null, approx: false };
-    if (pt.country) row.country = pt.country;
+  /* Save a stop's new location. With a new name (the place picked, or a name typed for a dropped pin) the stop is renamed
+     too: its days' location, the map's place, and its stays, transfers and ideas follow; its days and plans stay. */
+  /* A stop's pin moved: ideas nobody has put into a day are dropped (they were for the old spot; asking again uses the new
+     one), your own ideas stay, and the ideas that stay are pinned again near the new spot. */
+  async function refreshIdeas(S, place) {
+    const used = new Set(); for (let j = S.s.start; j < S.s.start + S.s.n; j++) planParts(S.p.days[j].plan).forEach(t => used.add(t));
+    const mine = ideasFor(place, S.p.id), drop = mine.filter(x => x.source !== 'mine' && !used.has(normIdea(x.text))), keep = mine.filter(x => !drop.includes(x));
+    const dropIds = drop.map(x => x.id).filter(id => !String(id).startsWith('tmp-')), keepIds = keep.map(x => x.id).filter(id => !String(id).startsWith('tmp-'));
+    tripData.ideas = (tripData.ideas || []).filter(x => !drop.includes(x));
+    keep.forEach(x => { x.lat = null; x.lng = null; x.geo_tried = false; });
+    const jobs = [];
+    if (dropIds.length) jobs.push(sb.from('stop_ideas').delete().in('id', dropIds));
+    if (keepIds.length) jobs.push(sb.from('stop_ideas').update({ lat: null, lng: null, geo_tried: false }).in('id', keepIds));
+    (await Promise.all(jobs)).forEach(x => { if (x && x.error) console.warn('ideas not refreshed', x.error.message); });
+  }
+  async function moveStop(S, pt, label, newName) {
+    const place = S.s.place, name = String(newName || place).trim().slice(0, 120) || place, tid = tripData.trip.id;
+    let L = null;
+    if (name !== place) {
+      L = currentLayout(); const p = L.phases[curPhase], stops = LAYOUT.stopsOf(p), k = stops.findIndex(x => x.start === S.s.start);
+      const near = [stops[k - 1], stops[k + 1]].filter(Boolean);
+      if (near.some(x => x.place === name)) { toast('The stop next to it is already called ' + name + '. Pick another name.', true); return; }
+      for (let j = S.s.start; j < S.s.start + S.s.n; j++) p.days[j].location = name;
+    }
+    const row = { trip_id: tid, name, lat: +pt.lat, lng: +pt.lng, found_as: label || null, approx: false };
+    const old = (tripData.places || []).find(x => x.name === place);
+    const country = pt.country || (old && old.country); if (country) row.country = country;
     setSave('saving', 'Saving…');
     let r = await sb.from('places').upsert(row, { onConflict: 'trip_id,name' });
     if (r.error && /approx/.test(r.error.message || '')) { delete row.approx; r = await sb.from('places').upsert(row, { onConflict: 'trip_id,name' }); }
     if (r.error) { setSave('error', 'Not saved'); toast('Couldn’t move the stop: ' + errText(r.error), true); return; }
-    const list = tripData.places || (tripData.places = []), cur = list.find(x => x.name === place);
-    if (cur) Object.assign(cur, { lat: row.lat, lng: row.lng, found_as: row.found_as, approx: false }); else list.push(Object.assign({}, row));
-    locEdit = null; pmap.key = null; setSave('saved', 'All changes saved'); toast(place + ' moved on the map');
-    renderTrip('planner');
+    const list = tripData.places || (tripData.places = []), cur = list.find(x => x.name === name);
+    if (cur) Object.assign(cur, { lat: row.lat, lng: row.lng, found_as: row.found_as, approx: false, country: row.country || cur.country }); else list.push(Object.assign({}, row));
+    locEdit = null; pmap.key = null;
+    if (pmap.box) pmap.box.classList.remove('drop', 'tall');
+    await refreshIdeas(S, place);
+    if (!L) { setSave('saved', 'All changes saved'); toast(place + ' moved on the map'); renderTrip('planner'); return; }
+    // the rename: this stop's days, then what points at it by name
+    const dayIds = S.p.days.slice(S.s.start, S.s.start + S.s.n).map(d => d.id);
+    const allStops = []; currentLayout().phases.forEach(q => LAYOUT.stopsOf(q).forEach(x => { if (x.place) allStops.push({ x, q }); }));
+    const k2 = allStops.findIndex(o => o.q.id === S.p.id && o.x.start === S.s.start), next = allStops[k2 + 1], nextDay = next ? next.q.days[next.x.start].id : null;
+    const shared = allStops.filter(o => o.x.place === place).length > 1;   // the same place visited twice keeps its other visit's ideas
+    const jobs = [sb.from('stays').update({ place: name }).eq('trip_id', tid).eq('place', place).in('day_id', dayIds),
+      sb.from('transfers').update({ to_place: name }).eq('trip_id', tid).eq('to_place', place).in('day_id', dayIds)];
+    if (nextDay) jobs.push(sb.from('transfers').update({ from_place: name }).eq('trip_id', tid).eq('from_place', place).eq('day_id', nextDay));
+    if (!shared) jobs.push(sb.from('stop_ideas').update({ place: name }).eq('trip_id', tid).eq('place', place));
+    commitLayout(L, place + ' is now ' + name, { noUndo: true });
+    const res = await Promise.all(jobs); res.forEach(x => { if (x && x.error) console.warn('rename', x.error.message); });
+    if (!shared) (tripData.ideas || []).forEach(x => { if (x.place === place) x.place = name; });
+    await reloadBookings(); renderTrip('planner');
   }
   function locPanel(S, pl) {
     const L0 = locEdit, cancel = () => { locEdit = null; if (pmap.box) pmap.box.classList.remove('drop', 'tall'); pmap.key = null; paintSel(); };
+    const pickName = x => x.coords ? S.s.place : x.name;   // typed coordinates keep the stop's name
+    const sel = L0.sel != null && L0.list ? L0.list[L0.sel] : null;
+    const done = () => sel ? moveStop(S, sel, [sel.name, sel.label].filter(Boolean).join(', '), pickName(sel)) : cancel();
     const head = h('div', { class: 'dp-head' }, h('div', { class: 'dp-t' },   // no way back to the whole phase mid-edit: Done or Pin it here first
       h('b', null, 'Edit stop location'), h('span', { class: 'dp-sub' }, S.s.place + ' · ' + pmap.phaseTag),
 ),
-      L0.drop ? null : h('button', { class: 'btn primary loc-done', onclick: cancel }, 'Done'));   // picking on the map has its own Pin it here / Back to search
+      L0.drop ? null : h('button', { class: 'btn primary loc-done', onclick: done }, 'Done'));   // picking on the map has its own Pin it here / Back to search
     if (pmap.box) { const was = pmap.box.classList.contains('tall'); pmap.box.classList.add('tall'); pmap.box.classList.toggle('drop', !!L0.drop);
       if (!was) setTimeout(() => { if (pmap.gl) { pmap.gl.resize(); if (pl && pl.lat != null) pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 8) }); } }, 0); }   // a taller map while editing
     if (L0.drop) {
@@ -1825,8 +1867,12 @@
       const dropHead = h('div', { class: 'dp-head' },
         h('button', { class: 'dp-ib loc-back', 'aria-label': 'Back to search', onclick: () => { L0.drop = false; L0.centred = false; paintSel(); } }, '‹'),
         h('div', { class: 'dp-t' }, h('b', null, 'Pin on the map'), h('span', { class: 'dp-sub' }, 'Move the map to adjust')),
-        h('button', { class: 'btn primary loc-done', onclick: () => { const c = pmap.gl && pmap.gl.getCenter(); if (c) moveStop(S.s.place, { lat: c.lat, lng: c.lng }, 'Dropped pin'); } }, 'Pin here'));
-      return h('section', { class: 'dpan', 'aria-label': 'Pin on the map' }, dropHead);
+        h('button', { class: 'btn primary loc-done', onclick: () => { const c = pmap.gl && pmap.gl.getCenter(); if (c) moveStop(S, { lat: c.lat, lng: c.lng }, 'Dropped pin', L0.dropName); } }, 'Pin here'));
+      if (L0.dropName == null) L0.dropName = S.s.place;
+      const nm = h('input', { class: 'loc-q', value: L0.dropName, 'aria-label': 'Stop name', placeholder: 'Name this stop', maxlength: 120, oninput: e => { L0.dropName = e.target.value; } });
+      return h('section', { class: 'dpan', 'aria-label': 'Pin on the map' }, dropHead,
+        h('div', { class: 'dp-box loc-box' }, h('label', { class: 'loc-lab' }, 'Stop name'), h('span', { class: 'loc-srch' }, nm),
+          h('span', { class: 'muted loc-hint' }, 'Keep it, or give the spot your own name, like “Yurt camp, north shore”.')));
     }
     const q = h('input', { class: 'loc-q', value: L0.q, 'aria-label': 'Search for the place', placeholder: 'A town, lake, trailhead or coordinates' });
     let t = null; q.addEventListener('input', () => { L0.q = q.value; clearTimeout(t); t = setTimeout(() => runLoc(pl), 350); });
@@ -1836,7 +1882,7 @@
     const near = x => (L0.list || []).indexOf(x) === curI;
     const ic = d => h('span', { class: 'loc-ic' }, svg(LI(d)));
     const PIN_D = 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', MAP_D = 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14';
-    const items = (L0.list || []).map(x => h('button', { class: 'loc-r', onclick: () => moveStop(S.s.place, x, [x.name, x.label].filter(Boolean).join(', ')) }, ic(PIN_D),
+    const items = (L0.list || []).map((x, i) => h('button', { class: 'loc-r' + (L0.sel === i ? ' sel' : ''), 'aria-pressed': String(L0.sel === i), onclick: () => { L0.sel = L0.sel === i ? null : i; paintSel(); } }, ic(PIN_D),
       h('span', { class: 'loc-t' }, h('span', null, x.name), h('span', { class: 'muted' }, x.label)), near(x) ? h('span', { class: 'muted loc-now' }, 'Current location') : null));
     const box = h('div', { class: 'dp-box loc-box' },
       pl && pl.approx ? h('div', { class: 'loc-apx' }, 'Location is approximate: the map didn’t find this exact name, so the pin may be off.') : null,
@@ -1846,7 +1892,8 @@
       h('span', { class: 'loc-lab' }, 'Pick one'),
       h('div', { class: 'loc-list' }, ...items,
         h('button', { class: 'loc-r loc-drop', onclick: () => { L0.drop = true; paintSel(); } }, ic(MAP_D), h('span', { class: 'loc-t' }, h('span', null, 'Pick it on the map'), h('span', { class: 'muted' }, 'Not in the list? Move the map to the spot')), h('span', { class: 'loc-chev', 'aria-hidden': 'true' }, '›'))),
-      h('span', { class: 'muted loc-hint' }, 'Only the pin on the map moves. The stop keeps its name, days and plans.'));
+      h('span', { class: 'muted loc-hint' }, !sel ? 'The stop takes the name and pin of the place you pick. Its days and plans stay.'
+        : pickName(sel) !== S.s.place ? 'The stop will be renamed to ' + pickName(sel) + ' and its pin moves. Its days and plans stay.' : 'Its pin moves. Its days and plans stay.'));
     setTimeout(() => { if (document.activeElement !== q && !L0.focused) { L0.focused = true; q.focus(); q.select(); } }, 30);
     return h('section', { class: 'dpan', 'aria-label': 'Edit stop location' }, head, box);
   }

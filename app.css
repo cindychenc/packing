@@ -929,3 +929,4 @@ textarea.sf-in { resize: vertical; }
 .loc-done { margin-left: auto; flex: none; align-self: flex-start; min-height: 34px; padding: 0 14px; }
 .loc-back { flex: none; font-size: 16px; }
 .loc-apx { font-size: 13px; color: #8A5A00; background: #FFF4DC; border-radius: 8px; padding: 8px 10px; }
+.loc-r.sel { background: #F1F1F1; box-shadow: inset 3px 0 0 var(--ink); }

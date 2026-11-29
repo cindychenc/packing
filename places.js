@@ -111,7 +111,7 @@
   async function search(q, near, cc) {
     q = String(q || '').trim(); if (q.length < 2) return [];
     const m = q.match(/^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/);
-    if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180) return [{ name: 'Pinned spot', label: (+m[1]).toFixed(4) + ', ' + (+m[2]).toFixed(4), lat: +m[1], lng: +m[2], country: null }];
+    if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180) return [{ name: 'Pinned spot', label: (+m[1]).toFixed(4) + ', ' + (+m[2]).toFixed(4), lat: +m[1], lng: +m[2], country: null, coords: true }];
     const fake = root.SUITCASE_PLACES_FAKE;
     if (fake) { const k = q.toLowerCase(); return fake.filter(p => p.name.toLowerCase().includes(k)).slice(0, 5).map(p => ({ name: p.name, label: p.label || p.country || '', lat: p.lat, lng: p.lng, country: p.country })); }
     const token = (root.SUITCASE_CONFIG || {}).mapboxToken;

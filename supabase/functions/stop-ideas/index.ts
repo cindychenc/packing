@@ -55,6 +55,10 @@ Deno.serve(async (req) => {
   const one = (v: unknown, n = 80) => (typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, n) : '');
   const kind = b.kind === 'you' ? 'you' : b.kind === 'top' ? 'top' : null;
   const place = one(b.place, 120), country = one(b.country, 60);
+  // Where the stop is pinned (after "Edit stop location", it can be a spot the name alone doesn't point to). Rounded to ~10 km.
+  const lat = Number.isFinite(+b.lat) && Math.abs(+b.lat) <= 90 && b.lat !== null ? Math.round(+b.lat * 10) / 10 : null;
+  const lng = Number.isFinite(+b.lng) && Math.abs(+b.lng) <= 180 && b.lng !== null ? Math.round(+b.lng * 10) / 10 : null;
+  const at = lat != null && lng != null ? lat.toFixed(1) + ', ' + lng.toFixed(1) : '';
   const month = Number.isInteger(b.month) && b.month >= 0 && b.month < 12 ? MONTHS[b.month] : '';
   const prefs = (Array.isArray(b.prefs) ? b.prefs : []).map((x: unknown) => one(x, 40).toLowerCase()).filter(Boolean).slice(0, 8).sort();
   const have = (Array.isArray(b.have) ? b.have : []).map((x: unknown) => one(x, 80)).filter(Boolean).slice(0, 30);
@@ -62,7 +66,7 @@ Deno.serve(async (req) => {
   if (kind === 'you' && !prefs.length) return reply(400, { error: 'No interests saved for this trip.' });
 
   // The shared list for this place, if someone asked before.
-  const key = [kind, place, country, month, kind === 'you' ? prefs.join(',') : ''].join('|').toLowerCase();
+  const key = [kind, place, country, month, kind === 'you' ? prefs.join(',') : '', at].join('|').toLowerCase();
   const hit = await admin.from('place_ideas').select('items').eq('key', key).maybeSingle();
   if (hit.data?.items) return reply(200, { ideas: hit.data.items, cached: true });
 
@@ -73,7 +77,7 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
   if (!apiKey) return reply(500, { error: 'The AI key isn\'t set up yet.' });
   // Only the place, the month and the interests are sent, never the trip.
-  const message = [`Place: ${place}${country ? ', ' + country : ''}`, month ? `Month: ${month}` : '',
+  const message = [`Place: ${place}${country ? ', ' + country : ''}`, at ? `Pinned at: ${at} (ideas near here)` : '', month ? `Month: ${month}` : '',
     kind === 'you' ? `List: for you. Interests: ${prefs.join('; ')}` : 'List: top',
     have.length ? `Already have: ${have.join('; ')}` : ''].filter(Boolean).join('\n');
   const res = await fetch('https://api.anthropic.com/v1/messages', {

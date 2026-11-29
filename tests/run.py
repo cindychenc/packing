@@ -570,7 +570,7 @@ try:
         page.screenshot(path=str(SHOTS / '13e-day-panel.png'))
         # edit stop location: a flagged pin, search, pick
         tid = page.evaluate('location.hash').split('/')[-1]
-        page.evaluate("""tid => { const db = JSON.parse(localStorage.getItem('fake:db')); (db.places || []).forEach(p => { if (p.trip_id === tid && p.name === 'Puerto Natales') p.approx = true; }); localStorage.setItem('fake:db', JSON.stringify(db)); }""", tid)
+        page.evaluate("""tid => { const db = JSON.parse(localStorage.getItem('fake:db')); (db.places || []).forEach(p => { if (p.trip_id === tid && p.name === 'Puerto Natales') p.approx = true; }); (db.stop_ideas = db.stop_ideas || []).push({ id: 'idea-old-spot', trip_id: tid, place: 'Puerto Natales', text: 'Old spot walk', source: 'top', kind: 'top' }); localStorage.setItem('fake:db', JSON.stringify(db)); }""", tid)
         page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{pn[1]}"]')
         page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .dp-pin')
         ok('warn' in page.get_attribute('.dpan .dp-pin', 'class') and 'approximate' in page.get_attribute('.dpan .dp-pin', 'title'), 'an approximate pin highlights the edit button')
@@ -580,15 +580,28 @@ try:
            f'Edit stop location: only the search, the stop name filled in ({tx[:160]!r})')
         page.fill('.dpan .loc-q', 'natales'); page.wait_for_selector('.dpan .loc-r')
         page.click('.dpan .loc-drop'); page.wait_for_selector('.pmap.drop')
-        ok('Pin on the map' in page.inner_text('.dpan .dp-head') and page.is_visible('.dpan .dp-head button:has-text("Pin here")'), 'Not in the list? Pin on the map, with Pin here in the header')
+        ok('Pin on the map' in page.inner_text('.dpan .dp-head') and page.is_visible('.dpan .dp-head button:has-text("Pin here")') and page.input_value('.dpan .loc-q') == 'Puerto Natales',
+           'Not in the list? Pin on the map, with Pin here in the header and the stop name to keep or change')
         page.click('.dpan .loc-back'); page.wait_for_selector('.dpan .loc-q')
-        page.fill('.dpan .loc-q', 'natales'); page.wait_for_selector('.dpan .loc-r'); page.click('.dpan .loc-r >> nth=0'); page.wait_for_timeout(500)
+        page.fill('.dpan .loc-q', 'natales'); page.wait_for_selector('.dpan .loc-r'); page.click('.dpan .loc-r >> nth=0'); page.wait_for_selector('.dpan .loc-r.sel')
+        ok('Its pin moves' in page.inner_text('.dpan .loc-hint') and page.query_selector('.dpan .loc-q'), 'picking selects it; nothing is saved until Done')
+        page.click('.dpan .loc-done'); page.wait_for_timeout(500)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         pl = [x for x in db['places'] if x['trip_id'] == tid and x['name'] == 'Puerto Natales'][0]
         ok(pl['approx'] is False and abs(pl['lat'] - -51.73) < 0.01 and not page.query_selector('.dpan .loc-q'), f'picking a result moves the pin and clears approximate ({pl})')
+        plans = ' | '.join((d.get('plan') or '').lower() for d in db['days'] if d['id'] in pn)
+        left = [x for x in db.get('stop_ideas', []) if x['trip_id'] == tid and x['place'] == 'Puerto Natales']
+        ok(all(x['source'] == 'mine' or x['text'].lower() in plans for x in left) and not any(x['id'] == 'idea-old-spot' for x in left), f'moving the pin drops ideas not in a day ({[x["text"] for x in left]})')
         if not page.query_selector('.dpan'): page.click('.tl-ph:has-text("Patagonia")'); page.click(f'.f-row[data-day="{pn[1]}"]')
         page.wait_for_selector('.dpan .dp-pin'); ok('warn' not in page.get_attribute('.dpan .dp-pin', 'class'), 'the edit button is back to normal')
-        page.click('.dp-crumb')
+        # picking a place with another name renames the stop: its days, its stay and its place follow
+        page.click('.dpan .dp-pin'); page.fill('.dpan .loc-q', 'porto'); page.wait_for_selector('.dpan .loc-r:has-text("Porto")'); page.click('.dpan .loc-r:has-text("Porto")')
+        ok('will be renamed to Porto' in page.inner_text('.dpan .loc-hint'), 'the note says the stop will be renamed')
+        page.click('.dpan .loc-done'); page.wait_for_timeout(1200)
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        locs = set(d['location'] for d in db['days'] if d['id'] in pn); sy = [x for x in db.get('stays', []) if x['trip_id'] == tid and x.get('day_id') in pn]
+        ok(locs == {'Porto'} and all(x['place'] == 'Porto' for x in sy) and any(x['name'] == 'Porto' for x in db['places'] if x['trip_id'] == tid), f'renamed: days, stay and place ({locs}, {[x["place"] for x in sy]})')
+        if page.query_selector('.dp-crumb'): page.click('.dp-crumb')
         page.click('a.crumb'); page.wait_for_selector('.trip-card')
 
         # 9f. import: a link (private, then a shared sheet), a PDF, then an .xlsx file read in the browser
