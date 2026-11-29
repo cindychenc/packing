@@ -1990,7 +1990,7 @@
     const box = (cls, ...kids) => h('div', { class: 'dp-box ' + cls }, ...kids);
     const bed = on => h('span', { class: 'dp-bed' + (on ? ' on' : '') }, svg(BED));
     if (stayForm && stayForm.day === selDay) return h('div', { class: 'dp-sec' }, sh, stayFormBox(S, stays));
-    if (here && here.status === 'on arrival') return h('div', { class: 'dp-sec' }, sh, box('dp-empty', h('span', { class: 'dp-bh' }, bed(false),
+    if (here && here.status === 'on arrival') return h('div', { class: 'dp-sec' }, sh, box('dp-empty arr', h('span', { class: 'dp-bh' }, bed(false),
       h('span', { class: 'dp-bt' }, h('b', null, 'Book on arrival'), h('span', { class: 'muted' }, 'You’ll find a place when you get to ' + S.s.place)),
       h('button', { class: 'dp-edit', onclick: () => delStay(here.id, 'Back to no stay') }, 'Change'))));
     if (here && here.status === 'booked') return h('div', { class: 'dp-sec' }, sh, box('', h('span', { class: 'dp-bh' }, bed(true), h('b', { class: 'dp-bn' }, here.name || 'Booked'),
@@ -2286,7 +2286,7 @@
         return h('div', { class: 'dp-box xf-b' }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'muted' }, sum)),
           h('button', { class: 'dp-edit', onclick: () => { xForm = xFormFor(x, key); xBk = null; paintSel(); } }, 'Edit')));
       }
-      if (x.status === 'on arrival') return h('div', { class: 'dp-box dp-empty xf-b' }, h('span', { class: 'dp-bh' }, ico(k), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · book on arrival'), h('span', { class: 'muted' }, (x.from_place || '') + ' → ' + (x.to_place || ''))),
+      if (x.status === 'on arrival') return h('div', { class: 'dp-box dp-empty arr xf-b' }, h('span', { class: 'dp-bh' }, ico(k), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · book on arrival'), h('span', { class: 'muted' }, (x.from_place || '') + ' → ' + (x.to_place || ''))),
         h('button', { class: 'dp-edit', onclick: async () => { await saveTransfer(x, { status: 'to book' }); paintSel(); } }, 'Change')));
       // not booked yet
       const place = (cls, v, ph, field) => { const el = h('input', { class: 'sf-in ' + cls, value: v || '', placeholder: ph, 'aria-label': ph });
@@ -2378,7 +2378,7 @@
       else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: xroute.status }); }
     xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status }));
     const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', tag = bk ? '' : x.status === 'on arrival' ? 'Book on arrival' : 'To book';   // not booked: a dashed ring, like a stay
-      return h('span', { class: 'f-xfer' + (bk ? ' ok' : ' none') }, h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', null, [x.from, x.to].filter(Boolean).join(' → ') || 'Transfer'),
+      return h('span', { class: 'f-xfer' + (bk ? ' ok' : ' none') + (x.status === 'on arrival' ? ' arr' : '') }, h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', null, [x.from, x.to].filter(Boolean).join(' → ') || 'Transfer'),
         tag ? h('span', { class: 'f-xtb' }, '· ' + tag) : null); })) : null;
     const rowCls = 'f-row' + (xfer ? ' hasx' : '') + (live && selDay === d.id ? ' sel' : '');
     if (!live) return h('div', { class: rowCls }, box, h('span', { class: 'f-col' }, h('span', { class: 'f-plan' + (d.plan ? '' : ' muted') }, d.plan || 'No plan yet', mark), xfer));
@@ -2395,7 +2395,7 @@
       const bedI = h('span', { class: 'f-bed', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + HL_ICONS.stay + '"/></svg>' });
       const lab = x ? (x.off === o.off ? (x.status === 'booked' ? x.name || 'Booked' : 'On arrival') : null) : (o.off === 0 || prev ? 'To book' : null);
       stay = h('span', { class: 'f-stay' + (lab || !x ? '' : ' cont') + (x && x.status === 'booked' ? ' ok' : '') },
-        lab ? h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none'), title: x && x.status === 'booked' ? 'Stay · ' + lab : lab === 'On arrival' ? 'Book on arrival' : 'No stay booked' }, bedI, lab) : null);
+        lab ? h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none') + (lab === 'On arrival' ? ' arr' : ''), title: x && x.status === 'booked' ? 'Stay · ' + lab : lab === 'On arrival' ? 'Book on arrival' : 'No stay booked' }, bedI, lab) : null);
     }
     const el = h('div', { class: rowCls + (sugg ? ' hass' : '') + (stay ? ' hasstay' : ''), 'data-day': d.id }, ...[box, col, stay].filter(Boolean));   // removing a day is in its panel
     // clicking a day opens it (its details beside, the map zoomed to its stop); clicking it again closes it
