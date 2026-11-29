@@ -2377,7 +2377,7 @@
     if (leg) { if (!xroute) xs.push({ icon: legMode(d.plan), from: leg.from, to: leg.to, status: 'to book' });
       else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: xroute.status }); }
     xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status }));
-    const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', tag = bk ? '' : x.status === 'on arrival' ? 'On arrival' : 'To book';   // not booked: a dashed ring, like a stay
+    const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', tag = bk ? '' : x.status === 'on arrival' ? 'Book on arrival' : 'To book';   // not booked: a dashed ring, like a stay
       return h('span', { class: 'f-xfer' + (bk ? ' ok' : ' none') }, h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', null, [x.from, x.to].filter(Boolean).join(' → ') || 'Transfer'),
         tag ? h('span', { class: 'f-xtb' }, '· ' + tag) : null); })) : null;
     const rowCls = 'f-row' + (xfer ? ' hasx' : '') + (live && selDay === d.id ? ' sel' : '');
