@@ -1817,7 +1817,7 @@
     const head = h('div', { class: 'dp-head' }, h('div', { class: 'dp-t' }, h('button', { class: 'dp-crumb', onclick: closeDay }, '‹ ' + pmap.phaseTag + ' · whole phase'),
       h('b', null, 'Edit stop location'), h('span', { class: 'dp-sub' }, S.s.place + ' · ' + pmap.phaseTag),
       pl && pl.approx ? h('span', { class: 'dp-apx' }, 'Location is approximate: the map didn’t find this exact name, so the pin may be off.') : null),
-      h('button', { class: 'btn primary loc-done', onclick: cancel }, 'Done'));
+      L0.drop ? null : h('button', { class: 'btn primary loc-done', onclick: cancel }, 'Done'));   // picking on the map has its own Pin it here / Back to search
     if (pmap.box) { const was = pmap.box.classList.contains('tall'); pmap.box.classList.add('tall'); pmap.box.classList.toggle('drop', !!L0.drop);
       if (!was) setTimeout(() => { if (pmap.gl) { pmap.gl.resize(); if (pl && pl.lat != null) pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 8) }); } }, 0); }   // a taller map while editing
     if (L0.drop) {
