@@ -677,7 +677,10 @@ table.itin.grouped thead th { position: static; }
 /* ───────── The day panel: a day's details where the map was; the map stays as a strip on top ───────── */
 .pmap.wp { display: flex; flex-direction: column; overflow: auto; background: #fff; overscroll-behavior: contain; }
 .pmap.wp .pmap-in { flex: none; height: 170px; background: #E3ECF1; position: sticky; top: 0; z-index: 4; border-bottom: 1px solid var(--line); }
-.pmap.wp .pmap-tag { display: none; }
+.pmap.wp .pmap-tag:not(.back) { display: none; }
+.pmap.wp .pmap-tag.back { position: sticky; top: 12px; order: -1; align-self: flex-start; z-index: 5; margin: 12px 0 -38px 12px; padding: 0; height: 26px; display: flex; align-items: center; }
+.pmap-tag.back .dp-crumb { color: #222; font-weight: 600; margin: 0; padding: 5px 11px; }
+.pmap-tag[hidden] { display: none; }
 .pmap-panel:empty { display: none; }
 .dpan { display: grid; gap: 16px; padding: 0 14px 28px; }
 .dp-head { position: sticky; top: 170px; z-index: 3; background: #fff; display: flex; gap: 8px; align-items: flex-start; margin: 0 -14px; padding: 12px 14px 10px; border-bottom: 1px solid #EEE; }
@@ -930,3 +933,8 @@ textarea.sf-in { resize: vertical; }
 .loc-back { flex: none; font-size: 16px; }
 .loc-apx { font-size: 13px; color: #8A5A00; background: #FFF4DC; border-radius: 8px; padding: 8px 10px; }
 .loc-r.sel { background: #F1F1F1; box-shadow: inset 3px 0 0 var(--ink); }
+
+/* Edit stop location: the place picked, before Done */
+.loc-newpin{display:flex;flex-direction:column;align-items:center;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.loc-newpin svg{display:block}
+.loc-newtag{background:#111;color:#fff;font-size:11px;font-weight:600;line-height:1;padding:4px 7px;border-radius:999px;margin-bottom:2px;white-space:nowrap}

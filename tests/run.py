@@ -415,7 +415,7 @@ try:
         page.screenshot(path=str(SHOTS / '13c-prefilled.png'))
         page.click('.pcard.live .f-row[data-day] >> nth=0'); page.wait_for_selector('.dpan .dp-list .dp-row:not(.fixed):not(.dp-add) .dp-in'); page.wait_for_timeout(200)
         page.fill('.dpan .dp-list .dp-row:not(.fixed):not(.dp-add) .dp-in >> nth=0', 'Arrive, then the Lastarria walk'); page.press('.dpan .dp-list .dp-row:not(.fixed):not(.dp-add) .dp-in >> nth=0', 'Enter'); page.wait_for_timeout(700)
-        page.click('.dpan .dp-crumb')
+        page.click('.pmap-tag .dp-crumb')
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         d0 = [d for d in db['days'] if d['trip_id'] == t['id'] and d['idx'] == 0][0]
         ok(d0['plan'].startswith('Arrive, then the Lastarria walk') and d0['plan_auto'] is False, f"editing a prefilled plan makes it yours ({d0['plan']!r})")

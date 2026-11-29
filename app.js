@@ -1393,14 +1393,15 @@
 
   const legMode = t => /^hike from\b/i.test(t || '') ? 'hike' : /\b(fly|flight|plane)\b/i.test(t || '') ? 'fly' : /\btrain\b/i.test(t || '') ? 'train' : /\b(bus|coach)\b/i.test(t || '') ? 'bus'
     : /\b(drive|car)\b/i.test(t || '') ? 'drive' : /\b(ferry|boat)\b/i.test(t || '') ? 'boat' : 'any';
-  /* How a leg looks on a map, by how you travel it: roads and the rest solid, flights dashed, hikes dotted. */
+  /* How a leg looks on a map, by how you travel it: roads and the rest solid, flights long dashes, trains short dashes, hikes dotted. */
   function addLegLayers(m, id, src, colour, w) {
     const mode = ['coalesce', ['get', 'mode'], ''], isLine = ['==', ['geometry-type'], 'LineString'];
-    m.addLayer({ id, type: 'line', source: src, filter: ['all', isLine, ['!', ['in', mode, ['literal', ['fly', 'hike']]]]], paint: { 'line-color': colour, 'line-width': w }, layout: { 'line-cap': 'round' } });
+    m.addLayer({ id, type: 'line', source: src, filter: ['all', isLine, ['!', ['in', mode, ['literal', ['fly', 'hike', 'train']]]]], paint: { 'line-color': colour, 'line-width': w }, layout: { 'line-cap': 'round' } });
     m.addLayer({ id: id + '-fly', type: 'line', source: src, filter: ['all', isLine, ['==', mode, 'fly']], paint: { 'line-color': colour, 'line-width': w * .8, 'line-dasharray': [2.5, 2] } });
+    m.addLayer({ id: id + '-train', type: 'line', source: src, filter: ['all', isLine, ['==', mode, 'train']], paint: { 'line-color': colour, 'line-width': w, 'line-dasharray': [1, 1.2] } });   // short dashes, rails
     m.addLayer({ id: id + '-hike', type: 'line', source: src, filter: ['all', isLine, ['==', mode, 'hike']], paint: { 'line-color': colour, 'line-width': w * 1.2, 'line-dasharray': [0, 2] }, layout: { 'line-cap': 'round' } });   // zero dashes with round caps draw dots
   }
-  const setLegColour = (m, id, c) => ['', '-fly', '-hike'].forEach(x => m.setPaintProperty(id + x, 'line-color', c));
+  const setLegColour = (m, id, c) => ['', '-fly', '-train', '-hike'].forEach(x => m.setPaintProperty(id + x, 'line-color', c));
 
   /* What a stop's days are for, as map icons: a day hike there (out and back to the same place) is drawn as a small
      dotted loop off its pin, the other activities as icons beside it. Read from the day lines; travel lines don't count. */
@@ -1644,8 +1645,9 @@
     if (S) setTimeout(() => placeIdeas(S.s.place), 0);
     if (selCat && !cats.includes(selCat)) selCat = null;
     const whole = closeDay;
-    pmap.tag.replaceChildren(...[S ? pmap.phaseTag + ' · ' + S.s.place : pmap.phaseTag + ' · ' + plural(pmap.nStops, 'stop'),
-      S ? h('button', { class: 'pmap-z', onclick: whole }, 'Whole phase') : null].filter(Boolean));
+    // a day open: the pill on the map goes back to the whole phase (hidden while the stop's location is being edited)
+    pmap.tag.replaceChildren(S ? h('button', { class: 'dp-crumb', onclick: whole }, '‹ ' + pmap.phaseTag + ' · whole phase') : pmap.phaseTag + ' · ' + plural(pmap.nStops, 'stop'));
+    pmap.tag.classList.toggle('back', !!S); pmap.tag.hidden = !!(S && locEdit);
     let rows = [];
     if (S) {
       const day = S.p.days[S.j], mine = planParts(day.plan), dn = selDayName(S.st + S.j);
@@ -1833,7 +1835,7 @@
     if (r.error) { setSave('error', 'Not saved'); toast('Couldn’t move the stop: ' + errText(r.error), true); return; }
     const list = tripData.places || (tripData.places = []), cur = list.find(x => x.name === name);
     if (cur) Object.assign(cur, { lat: row.lat, lng: row.lng, found_as: row.found_as, approx: false, country: row.country || cur.country }); else list.push(Object.assign({}, row));
-    locEdit = null; pmap.key = null;
+    locEdit = null; locPreview(null); pmap.key = null;
     if (pmap.box) pmap.box.classList.remove('drop', 'tall');
     await refreshIdeas(S, place);
     if (!L) { setSave('saved', 'All changes saved'); toast(place + ' moved on the map'); renderTrip('planner'); return; }
@@ -1851,8 +1853,23 @@
     if (!shared) (tripData.ideas || []).forEach(x => { if (x.place === place) x.place = name; });
     await reloadBookings(); renderTrip('planner');
   }
+  /* The place picked in Edit stop location, shown on the map as a pin of its own (the stop's pin stays where it is until Done),
+     with the map moved so both are in view. null takes it away. */
+  function locPreview(pt, from) {
+    const m = pmap.gl, k = pt ? pt.lat + ',' + pt.lng : null;
+    if (pmap.prevKey === k) return;
+    if (pmap.preview) { pmap.preview.remove(); pmap.preview = null; }
+    pmap.prevKey = k;
+    if (!pt || !m || !pmap.mb) return;
+    const el = h('div', { class: 'loc-newpin', 'aria-label': 'New location: ' + pt.name }, h('span', { class: 'loc-newtag' }, 'New'),
+      svg('<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 23s-8-6.5-8-13a8 8 0 0 1 16 0c0 6.5-8 13-8 13z" fill="#111" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="10" r="3" fill="#fff"/></svg>'));
+    pmap.preview = new pmap.mb.Marker({ element: el, anchor: 'bottom' }).setLngLat([pt.lng, pt.lat]).addTo(m);
+    const far = from && from.lat != null && (Math.abs(from.lat - pt.lat) + Math.abs(from.lng - pt.lng)) > 0.002;
+    if (far) m.fitBounds([[Math.min(from.lng, pt.lng), Math.min(from.lat, pt.lat)], [Math.max(from.lng, pt.lng), Math.max(from.lat, pt.lat)]], { padding: 70, maxZoom: 11, duration: 500 });
+    else m.easeTo({ center: [pt.lng, pt.lat], zoom: Math.max(m.getZoom(), 10), duration: 500 });
+  }
   function locPanel(S, pl) {
-    const L0 = locEdit, cancel = () => { locEdit = null; if (pmap.box) pmap.box.classList.remove('drop', 'tall'); pmap.key = null; paintSel(); };
+    const L0 = locEdit, cancel = () => { locEdit = null; locPreview(null); if (pmap.box) pmap.box.classList.remove('drop', 'tall'); pmap.key = null; paintSel(); };
     const pickName = x => x.coords ? S.s.place : x.name;   // typed coordinates keep the stop's name
     const sel = L0.sel != null && L0.list ? L0.list[L0.sel] : null;
     const done = () => sel ? moveStop(S, sel, [sel.name, sel.label].filter(Boolean).join(', '), pickName(sel)) : cancel();
@@ -1862,6 +1879,7 @@
       L0.drop ? null : h('button', { class: 'btn primary loc-done', onclick: done }, 'Done'));   // picking on the map has its own Pin it here / Back to search
     if (pmap.box) { const was = pmap.box.classList.contains('tall'); pmap.box.classList.add('tall'); pmap.box.classList.toggle('drop', !!L0.drop);
       if (!was) setTimeout(() => { if (pmap.gl) { pmap.gl.resize(); if (pl && pl.lat != null) pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 8) }); } }, 0); }   // a taller map while editing
+    setTimeout(() => locPreview(L0.drop ? null : sel, pl), 0);
     if (L0.drop) {
       setTimeout(() => { if (pmap.gl && pl && pl.lat != null && !L0.centred) { L0.centred = true; pmap.gl.resize(); pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 10) }); } }, 0);
       const dropHead = h('div', { class: 'dp-head' },
@@ -1909,7 +1927,7 @@
     const pl = (tripData.places || []).find(x => x.name === S.s.place), approx = !!(pl && pl.approx);
     if (locEdit && locEdit.place === S.s.place) return locPanel(S, pl);
     const head = h('div', { class: 'dp-head' },
-      h('div', { class: 'dp-t' }, h('button', { class: 'dp-crumb', onclick: closeDay }, '‹ ' + pmap.phaseTag + ' · whole phase'),
+      h('div', { class: 'dp-t' },
         h('b', null, (tripData.trip.start_date ? dn : 'Day ' + (idx + 1)) + ' · ' + S.s.place),
         h('span', { class: 'dp-sub' }, plural(S.s.n, 'night') + ' in ' + S.s.place)),
       h('span', { class: 'dp-nav' },
