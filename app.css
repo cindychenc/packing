@@ -977,3 +977,5 @@ textarea.sf-in { resize: vertical; }
 .ph-empty { display: grid; gap: 4px; padding: 14px 0 6px; font-size: 14px; }
 .ph-empty b { font-size: 16px; }
 .xf-sug .dp-bt b { font-weight: 600; }
+
+.stop-hint { display: block; font-size: 12px; margin: 6px 0 4px 34px; }

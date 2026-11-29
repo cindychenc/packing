@@ -2587,13 +2587,13 @@
     const inp = h('input', { class: 'f-in stop-in', placeholder: o.placeholder, value: draft.text, autocomplete: 'off', role: 'combobox',
       'aria-expanded': 'false', 'aria-autocomplete': 'list', 'aria-label': o.placeholder, id: o.id || null });
     const list = h('div', { class: 'ac hidden', role: 'listbox' });
-    const add = h('button', { class: 'btn primary small' + (draft.text.trim() ? '' : ' hidden'), onclick: () => go() }, 'Add');
+    const add = h('button', { class: 'btn primary small' + (draft.text.trim() || o.start ? '' : ' hidden'), onclick: () => go() }, 'Add');   // the Add a phase card always shows it
     const nb = h('b', null, plural(draft.nights, 'night'));
     const minus = h('button', { class: 'mini', 'aria-label': 'One night less', disabled: draft.nights <= 1, onclick: () => setN(draft.nights - 1) }, '–');
     const plus = h('button', { class: 'mini', 'aria-label': 'One night more', onclick: () => setN(draft.nights + 1) }, '+');
     const ghosts = h('div', { class: 'f-ghosts hidden' });
     let items = [], acI = 0, seq = 0, timer = null, focused = false;
-    const using = () => focused || !!draft.text.trim();
+    const using = () => o.start || focused || !!draft.text.trim();   // the Add a phase card always shows the days the nights will take
     function paintGhosts() {
       ghosts.classList.toggle('hidden', !using());
       const rows = [];
@@ -2619,7 +2619,7 @@
     }
     inp.addEventListener('input', () => {
       draft.text = inp.value; draft.pick = null;
-      add.classList.toggle('hidden', !draft.text.trim()); paintGhosts(); if (o.onChange) o.onChange();
+      add.classList.toggle('hidden', !draft.text.trim() && !o.start); paintGhosts(); if (o.onChange) o.onChange();
       clearTimeout(timer); const my = ++seq;
       timer = setTimeout(async () => { const r = await PLACES.suggest(draft.text); if (my !== seq) return; items = r; acI = 0; paintList(); }, 250);
     });
@@ -2637,6 +2637,7 @@
       h('div', { class: 'f-stop add' }, h('span', { class: 'f-ico' }, svg(PIN_ADD)),
         h('span', { class: 'ac-wrap' }, inp, list),
         h('span', { class: 'nights' }, minus, nb, plus), add),
+      o.hint ? h('span', { class: 'muted stop-hint' }, o.hint) : null,
       ghosts);
   }
 
@@ -2649,10 +2650,11 @@
       const guess = PLACES.phaseNameFor(draft.pick);
       title.textContent = draft.text.trim() ? (guess || (first ? 'First phase' : 'Phase ' + (n + 1))) : (first ? 'Let\'s get started.' : 'Add a phase');
       title.classList.toggle('preview', !!draft.text.trim());
-      sub.textContent = plural(L.free.length, 'day') + ' to plan' + (first ? ' · add where the trip starts' : ' · add the first stop of the next phase');
+      sub.textContent = plural(L.free.length, 'day') + ' to plan' + (first ? ' · add where the trip starts' : ' · add where it starts');
     };
     paint();
-    const row = stopRow({ id: 'firststop', placeholder: first ? 'Where does the trip start?' : 'First stop of the next phase', ghostFrom: fmt.freeStart, fmt,
+    const row = stopRow({ id: 'firststop', placeholder: first ? 'Where does the trip start?' : 'Where does the next phase start?', ghostFrom: fmt.freeStart, fmt, start: !first,   // Add a phase (days to plan): Add and the free days show from the start
+      hint: first ? 'The first place names the first phase after its country. Press Enter to add.' : 'The place names the new phase after its country. Press Enter to add.',
       onChange: paint, onAdd: (place, pk, nn) => firstStopAdd(place, pk, nn) });
     return h('section', { class: 'pcard live start' },
       h('div', { class: 'pc-head' }, h('i', { class: 'pc-sw', style: { background: LAYOUT.nextColour(L) } }), title, sub,
