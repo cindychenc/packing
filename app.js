@@ -1791,7 +1791,7 @@
   /* Edit stop location: search for the place again (near it, in its country) or pick it on the map. The stop keeps its
      name; only its pin moves, so its days, map line and ideas follow. */
   let locEdit = null;   // { place, q, list, busy, drop }
-  const PEN = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+  const PEN = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 9.5c0 4.5-6 9.5-6 9.5s-6-5-6-9.5a6 6 0 0 1 12 0z"/><circle cx="9" cy="9.5" r="2"/><path d="M14 22h8M19.2 13.8a1.4 1.4 0 0 1 2 2L15 22l-2.5.5.5-2.5z"/></svg>';   // a pin with a pencil: edit where the stop is
   function openLoc(S, pl) { locEdit = { place: S.s.place, q: S.s.place, list: null, busy: false, drop: false }; paintSel(); runLoc(pl); }
   async function runLoc(pl) {
     const L0 = locEdit; if (!L0) return; L0.busy = true;
@@ -1862,8 +1862,8 @@
         h('b', null, (tripData.trip.start_date ? dn : 'Day ' + (idx + 1)) + ' · ' + S.s.place),
         h('span', { class: 'dp-sub' }, plural(S.s.n, 'night') + ' in ' + S.s.place)),
       h('span', { class: 'dp-nav' },
-        h('button', { class: 'dp-ib dp-pin' + (approx ? ' warn' : ''), 'aria-label': approx ? 'Pin is approximate: check where this stop is' : 'Change where this stop is',
-          title: approx ? 'Pin is approximate: check where this stop is' : 'Change where this stop is', onclick: () => openLoc(S, pl) }, svg(PEN)),
+        h('button', { class: 'dp-ib dp-pin' + (approx ? ' warn' : ''), 'aria-label': approx ? 'Pin is approximate: check where this stop is' : 'Edit stop location',
+          title: approx ? 'Pin is approximate: check where this stop is' : 'Edit stop location', onclick: () => openLoc(S, pl) }, svg(PEN)),
         h('button', { class: 'dp-ib', 'aria-label': 'Previous day', disabled: at <= 0, onclick: () => go(order[at - 1]) }, '‹'),
         h('button', { class: 'dp-ib', 'aria-label': 'Next day', disabled: at < 0 || at >= order.length - 1, onclick: () => go(order[at + 1]) }, '›')));
     return h('section', { class: 'dpan', 'aria-label': 'Day details: ' + dn + ' in ' + S.s.place },
