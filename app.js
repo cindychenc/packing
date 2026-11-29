@@ -2294,7 +2294,8 @@
     const want = dayDate(S.st + S.j);
     if (x.date && x.date !== want) out.push('Booked for ' + md(x.date) + ', your plan has it on ' + md(want) + '.');
     const leg = x.from_route ? legInto(S) : null;
-    if (leg && x.from_place && x.from_place !== leg.from) out.push('This ' + word + ' leaves from ' + x.from_place + gone(x.from_place) + '. Your plan comes from ' + leg.from + '.');
+    if (x.from_route && !leg && S.j === S.s.start && x.from_place && x.from_place !== S.s.place) out.push('This ' + word + ' comes from ' + x.from_place + gone(x.from_place) + (inPlan(x.from_place) ? ', which isn’t the stop before ' + S.s.place + ' anymore' : '') + '.');
+    else if (leg && x.from_place && x.from_place !== leg.from) out.push('This ' + word + ' leaves from ' + x.from_place + gone(x.from_place) + '. Your plan comes from ' + leg.from + '.');
     else if (leg && x.to_place && x.to_place !== leg.to) out.push('This ' + word + ' goes to ' + x.to_place + gone(x.to_place) + '. Your plan goes to ' + leg.to + '.');
     return out.length ? out.join(' ') + ' Change the booking, or move your plan.' : '';
   }
@@ -2544,6 +2545,8 @@
     const issueOf = r => { if (!S0 || !isBooked(r)) return ''; return xferIssue(S0, dayTransfers(S0).find(t => t.id === r.id) || r); };
     if (leg) { if (!xroute) xs.push({ icon: legMode(d.plan), from: leg.from, to: leg.to, status: 'to book' });
       else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: xroute.status, issue: issueOf(xroute) }); }
+    // a route transfer whose leg isn't in the plan anymore (the stops around it changed) still shows, like the day panel shows it
+    else if (xroute && xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || '', to: xroute.to_place || '', status: xroute.status, issue: issueOf(xroute) });
     xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status, issue: issueOf(x) }));
     const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', tag = bk ? '' : x.status === 'on arrival' ? 'Book on arrival' : 'To book';   // not booked: a dashed ring, like a stay
       return h('span', { class: 'f-xfer' + (bk ? ' ok' : ' none') + (x.status === 'on arrival' ? ' arr' : '') }, h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', null, [x.from, x.to].filter(Boolean).join(' → ') || 'Transfer'),
