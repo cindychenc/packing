@@ -979,3 +979,80 @@ textarea.sf-in { resize: vertical; }
 .xf-sug .dp-bt b { font-weight: 600; }
 
 .stop-hint { display: block; font-size: 12px; margin: 6px 0 4px 34px; }
+
+/* ───────── Bookings (wireframes 27–27d) ───────── */
+.bk-main { max-width: 1200px; }
+.bkp h1 { font-size: 28px; margin: 0; letter-spacing: -.01em; }
+.bkp-h { display: flex; align-items: flex-end; gap: 16px; }
+.bkp-h > div:first-child { flex: 1; }
+.bkp-sum { margin: 8px 0 0; font-size: 15px; color: var(--text2); }
+.bkp-tot { text-align: right; font-size: 24px; font-weight: 700; white-space: nowrap; }
+.bkp-tot small { display: block; font-size: 12px; font-weight: 400; color: var(--text3); }
+.bkp-nod { display: flex; align-items: center; gap: 14px; border: 1px dashed #CFCFCF; border-radius: 14px; padding: 14px 16px; margin-top: 20px; }
+.bkp-nod > span { flex: 1; display: grid; gap: 2px; }
+.bkc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+.bkc { display: grid; gap: 10px; align-content: start; min-height: 200px; padding: 20px 22px; border: 1px solid #E0E0E0; border-radius: var(--radius-card); color: var(--ink); text-decoration: none; background: #fff; }
+.bkc-t { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; }
+.bkc-ic { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--ink); display: inline-grid; place-items: center; flex: none; }
+.bkc-ic svg { width: 18px; height: 18px; }
+.bkc-go { margin-left: auto; font-size: 22px; font-weight: 400; color: #999; }
+.bkc-big { font-size: 14px; color: var(--text3); }
+.bkc-big b { font-size: 40px; color: var(--ink); letter-spacing: -.02em; }
+.bkc-big span { font-size: 22px; color: #999; margin-right: 4px; }
+.bkc-bar { display: block; height: 6px; border-radius: 99px; background: #EEE; overflow: hidden; }
+.bkc-bar i { display: block; height: 100%; background: var(--ink); border-radius: 99px; }
+.bkc-l { font-size: 13px; color: var(--text2); }
+.bkc-w { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #7A4B12; }
+.bk-back { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; margin-bottom: 14px; border: 1px solid #DDD; border-radius: 999px; color: var(--ink); text-decoration: none; font-size: 13px; }
+.bkp-bar { display: flex; align-items: center; gap: 14px; margin: 18px 0 14px; }
+.bkp-bar .bkp-sum { margin: 0; }
+.bk-seg { display: inline-flex; background: var(--fill); border-radius: 10px; padding: 3px; }
+.bk-seg button { font: inherit; font-size: 13px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--text3); cursor: pointer; }
+.bk-seg button.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.bkt-wrap { border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+.bkt { min-width: 1500px; }
+.bkt.two { min-width: 1720px; }
+.bkt.typed { min-width: 1640px; }
+.bkt-r { display: grid; grid-template-columns: 130px 170px 160px 240px 180px 380px 130px 100px; column-gap: 14px; padding: 11px 14px; border-top: 1px solid #F0F0F0; font-size: 13px; line-height: 1.4; align-items: start; }
+.bkt.two .bkt-r { grid-template-columns: 130px 170px 160px 240px 200px 230px 340px 130px 100px; }
+.bkt.typed .bkt-r { grid-template-columns: 130px 170px 120px 160px 220px 180px 380px 130px 100px; }
+.bkt-r > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bkt-r > span.bkt-inf, .bkt-r > span:nth-child(2), .bkt-r > .bkt-ph { white-space: normal; }
+.bkt-h { border-top: 0; background: #FAFAFA; border-bottom: 1px solid #EAEAEA; padding: 9px 14px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #777; }
+.bkt-h + .bkt-r { border-top: 0; }
+.bkt-r[role=row][tabindex] { cursor: pointer; }
+.bkt-r.att { background: #FFFBF4; }
+.bkt-r.open { background: #FAFAFA; }
+.bkt-r .num { text-align: right; }
+.bkt-sub { display: block; font-size: 12px; color: var(--text3); white-space: normal; }
+.bkt-na { color: #AAA; }
+.bkt-ph { display: flex; gap: 6px; align-items: flex-start; }
+.bkt-ph i { width: 8px; height: 8px; border-radius: 2px; flex: none; margin-top: 5px; }
+.bkt-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.bkt-pill.ok { background: var(--ink); color: #fff; }
+.bkt-pill.todo { border: 1.5px dashed #888; color: #444; }
+.bkt-pill.arr { border: 1.5px solid #888; color: #444; }
+.bkt-pill.att { background: #B8741A; color: #fff; padding-left: 4px; }
+.bkt-pi { width: 14px; height: 14px; border-radius: 50%; background: #fff; color: #B8741A; font-size: 10px; font-weight: 800; display: inline-grid; place-items: center; }
+.bkt-w { display: block; margin-top: 6px; font-size: 12px; color: #7A4B12; }
+.bkt-ty { display: flex !important; align-items: center; gap: 8px; margin-top: -5px; }
+.bkt-tyi { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--ink); display: inline-grid; place-items: center; flex: none; }
+.bkt-det { padding: 4px 14px 14px 158px; background: #FAFAFA; }
+.bkt-dg { display: flex; align-items: center; gap: 28px; background: #F1F1F1; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.bkt-dg small { display: block; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #888; font-weight: 700; }
+.bkt-dg .spacer { flex: 1; }
+.bkt-pv { margin: 8px 0 0; font-size: 12px; color: var(--text3); }
+.bkt-f { background: #FAFAFA; border-top: 1px solid #EAEAEA; font-size: 12px; color: var(--text3); padding: 9px 14px; }
+.bkt-fl { grid-column: 1 / -2; }
+.bkt-empty { padding: 18px 14px; color: var(--text3); }
+@media (max-width: 720px) {
+  .bkc-grid { grid-template-columns: 1fr; }
+  .bkp-h { flex-wrap: wrap; }
+  .bkp-bar { flex-wrap: wrap; }
+  .bkt-det { padding-left: 14px; }
+}
+@media (hover: hover) {
+  .bkc:hover { border-color: #BDBDBD; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+  .bkt-r[tabindex]:hover { background: #F8F8F8; }
+  .bkt-r.att[tabindex]:hover { background: #FFF6E8; }
+}

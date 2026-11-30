@@ -100,7 +100,7 @@ try:
         page.click('.modal .empty-start')
         page.wait_for_selector('.planner .pcard.start'); page.mouse.move(5, 5)
         tt = page.inner_text('.pcard.start'); ok("Let's get started." in tt and '14 days to plan' in tt, f'new trip opens on the Planner, empty ({tt[:60]!r})')
-        ok(page.is_visible('.fnav .fn.on:has-text("Planner")') and page.is_visible('.fnav .fn.off:has-text("Bookings")'), 'bottom nav: Planner on, Bookings soon')
+        ok(page.is_visible('.fnav .fn.on:has-text("Planner")') and page.is_visible('.fnav a.fn:has-text("Bookings")') and page.is_visible('.fnav .fn.off:has-text("Checklist")'), 'bottom nav: Planner on, Bookings, Checklist soon')
         page.click('.fnav a:has-text("Itinerary")'); page.wait_for_selector('.itin-empty')
         ok('Nothing on the itinerary yet' in page.inner_text('.itin-empty'), 'empty itinerary')
         ok('Mon, Apr 5 – Sun, Apr 18, 2027 · 14 days' in page.inner_text('.trip-head .meta'), f"header meta ({page.inner_text('.trip-head .meta')!r})")
@@ -738,6 +738,75 @@ try:
         page.click('.modal .btn.danger'); page.wait_for_selector('.trip-card')
         ok('Portugal' not in page.inner_text('main'), 'trip gone from My trips')
         ok(True, 'trip deleted')
+
+
+        # 11. Bookings page (wireframes 27–27d): cards, a kind's table, details, Open day, prices in the forms
+        page.evaluate(r"""
+(() => {
+  const db = JSON.parse(localStorage.getItem('fake:db') || 'null') || { trips: [], days: [], phases: [] };
+  const T = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', at = k => new Date(Date.UTC(2027, 3, 1 + k)).toISOString().slice(0, 10);
+  db.trips = db.trips.filter(t => t.id !== T);
+  db.trips.push({ id: T, name: 'Silk test', owner_id: '11111111-1111-4111-8111-111111111111', start_date: '2027-04-01', length_days: 8, end_date: at(7), archived: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+  db.phases = (db.phases || []).filter(p => p.trip_id !== T).concat([
+    { id: 'ph-cn', trip_id: T, name: 'China', colour: '#E8A87C', sort: 0 }, { id: 'ph-kg', trip_id: T, name: 'Kyrgyzstan', colour: '#85C1A9', sort: 1 }]);
+  const loc = ['Xi’an', 'Xi’an', 'Zhangye', 'Zhangye', 'Zhangye', 'Osh', 'Osh', 'Osh'], plan = ['', '', 'Train from Xi’an', '', '', 'Fly from Zhangye', '', ''];
+  db.days = db.days.filter(d => d.trip_id !== T).concat(loc.map((l, i) => ({ id: 'd' + i, trip_id: T, idx: i, phase_id: i < 5 ? 'ph-cn' : 'ph-kg', location: l, plan: plan[i] || null, notes: null })));
+  db.places = (db.places || []).filter(p => p.trip_id !== T).concat([['Xi’an', 34.34, 108.94, 'China'], ['Zhangye', 38.93, 100.45, 'China'], ['Osh', 40.53, 72.8, 'Kyrgyzstan']].map(([name, lat, lng, country], k) => ({ id: 'pl' + k, trip_id: T, name, lat, lng, country })));
+  db.stays = (db.stays || []).filter(x => x.trip_id !== T).concat([
+    { id: 'st-xian', trip_id: T, day_id: 'd0', status: 'booked', kind: 'site', name: 'Bell Tower Hotel', address: '110 Xi Dajie', booked_via: 'Booking.com', place: 'Xi’an', check_in_date: at(1), check_out_date: at(2), nights: 1, check_in_time: '14:00', check_out_time: '12:00' },
+    { id: 'st-osh', trip_id: T, day_id: 'd5', status: 'on arrival', place: 'Osh', nights: 3 } ]);
+  db.transfers = (db.transfers || []).filter(x => x.trip_id !== T).concat([
+    { id: 'xf-train', trip_id: T, day_id: 'd2', from_route: true, kind: 'train', from_place: 'Xi’an', to_place: 'Zhangye', status: 'booked', date: at(2), arrive_days: 0, departs: '08:12', arrives: '14:05', ref: 'D2741', company: 'China Railway', booked_via: 'Trip.com', address: 'Xi’an North station' },
+    { id: 'xf-bus', trip_id: T, day_id: null, from_route: false, kind: 'bus', from_place: 'Zhangye', to_place: 'Dunhuang', status: 'booked', date: at(4), arrive_days: 0 } ]);
+  db.booking_private = (db.booking_private || []).filter(x => x.trip_id !== T).concat([
+    { id: 'pv1', trip_id: T, booking_type: 'stay', booking_id: 'st-xian', confirmation_no: '8XK2QP', price: 312 },
+    { id: 'pv2', trip_id: T, booking_type: 'transfer', booking_id: 'xf-train', confirmation_no: 'E40417822', notes: 'Car 6, seat 12F', price: 74.5 } ]);
+  localStorage.setItem('fake:db', JSON.stringify(db));
+})();
+""")
+        T = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+        page.goto('about:blank'); page.goto(U + '#/trip/' + T + '/bookings'); page.wait_for_selector('.bkc-grid')
+        sm, tot = page.inner_text('.bkp-sum'), page.inner_text('.bkp-tot')
+        ok('3 booked' in sm and '3 to book' in sm and '1 on arrival' in sm and '2 need attention' in sm and 'CA$ 386.50' in tot, f'Bookings: the count line and the total booked ({sm!r} {tot!r})')
+        cards = [c.inner_text().replace('\n', ' ') for c in page.query_selector_all('.bkc')]
+        ok(len(cards) == 4 and 'Stays' in cards[0] and '1 /4 booked' in cards[0].replace('1/4', '1 /4') and '1 needs attention' in cards[0] and 'CA$ 312 booked so far' in cards[0]
+           and 'Flights' in cards[1] and '1 to book' in cards[1] and 'Car rentals' in cards[3] and 'Nothing here yet' in cards[3], f'a card for each kind ({cards})')
+        ok(page.inner_text('.fnav .fn.on') == 'Bookings', 'Bookings is on in the bottom nav')
+        page.screenshot(path=str(SHOTS / '15-bookings.png'))
+        page.click('.bkc:has-text("Stays")'); page.wait_for_selector('.bkt')
+        rows = page.query_selector_all('.bkt-r[tabindex]')
+        ok(page.evaluate('location.hash').endswith('/bookings/stays') and len(rows) == 4 and 'Check-in is Apr 2' in rows[0].inner_text() and 'Bell Tower Hotel' in rows[0].inner_text()
+           and 'To book' in rows[2].inner_text() and 'Zhangye' in rows[2].inner_text() and 'Book on arrival' in rows[3].inner_text(), 'Stays: a row per stay and per run of nights with none, in trip order')
+        page.click('.bk-seg button:has-text("Needs attention")'); page.wait_for_timeout(200)
+        ok(len(page.query_selector_all('.bkt-r[tabindex]')) == 1 and 'Booked · dates off' in page.inner_text('.bkt-r[tabindex]'), 'the Needs attention filter')
+        page.screenshot(path=str(SHOTS / '15a-stays.png'))
+        page.click('.bk-back'); page.wait_for_selector('.bkc-grid'); page.click('.bkc:has-text("Bus, train")'); page.wait_for_selector('.bkt.typed')
+        tx = page.inner_text('.bkt')
+        ok('Train' in tx and 'D2741' in tx and 'Xi’an North station' in tx and 'CA$ 74.50' in tx and 'Booked · not on a day' in tx and 'Zhangye → Dunhuang' in tx, f'Bus, train, ferry & other: type, service, the booking not on a day ({tx[:300]!r})')
+        page.click('.bkt-r[tabindex] >> nth=0'); page.wait_for_selector('.bkt-det')
+        ok('E40417822' in page.inner_text('.bkt-det') and 'never go into Carryon' in page.inner_text('.bkt-det'), 'a row opens its confirmation number')
+        page.click('.bkt-det button:has-text("Open day")'); page.wait_for_selector('.dpan .xf-b')
+        ok(page.evaluate('location.hash') == '#/trip/' + T and 'Apr 3' in page.inner_text('.dpan'), 'Open day goes to the day in the Planner')
+        page.click('.dpan .xf-b .dp-edit'); page.wait_for_selector('.dpan .xf-price')
+        ok(page.input_value('.dpan .xf-price') == '74.5' and page.input_value('.dpan .xf-via') == 'Trip.com' and page.input_value('.dpan .xf-addr') == 'Xi’an North station', 'the transfer form has price, booked via and the station')
+        page.fill('.dpan .xf-price', '80'); page.click('.dpan .xf-form .btn.primary'); page.wait_for_timeout(1500)
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        pv = [x for x in db['booking_private'] if x['booking_type'] == 'transfer' and x['booking_id'] == 'xf-train'][0]; xt = [x for x in db['transfers'] if x['id'] == 'xf-train'][0]
+        ok(pv['price'] == 80 and xt['booked_via'] == 'Trip.com' and xt['address'] == 'Xi’an North station' and xt['ref'] == 'D2741', f'the price is saved with the private details ({pv} {xt.get("booked_via")})')
+        page.click('.dpan .bk-b'); page.click('.dpan .bk-mark'); page.wait_for_selector('.dpan .sf')
+        if page.query_selector('.dpan .sf-tog') and not page.query_selector('.dpan .sf-price'): page.click('.dpan .sf-tog')
+        page.fill('.dpan .sf-name', 'Danxia Inn'); page.fill('.dpan .sf-price', '198'); page.click('.dpan .sf .btn.primary'); page.wait_for_timeout(1500)
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))"); sy = [x for x in db['stays'] if x.get('name') == 'Danxia Inn']
+        ok(sy and [x for x in db['booking_private'] if x['booking_id'] == sy[0]['id']][0]['price'] == 198, 'the stay form saves a price')
+        page.goto(U + '#/trip/' + T + '/bookings'); page.wait_for_selector('.bkc-grid')
+        ok('CA$ 590' in page.inner_text('.bkp-tot') and '2/4' in page.inner_text('.bkc:has-text("Stays")').replace('\n', ''), f"the page follows: new total and count ({page.inner_text('.bkp-tot')!r})")
+        page.evaluate("""T => { const db = JSON.parse(localStorage.getItem('fake:db')); const t = db.trips.find(x => x.id === T); t.start_date = null; t.end_date = null;
+          db.stays = db.stays.filter(x => x.trip_id !== T || x.status !== 'booked'); db.transfers = db.transfers.filter(x => x.trip_id !== T || x.status !== 'booked'); localStorage.setItem('fake:db', JSON.stringify(db)); }""", T)
+        page.reload(); page.wait_for_selector('.bkc-grid')
+        ok(page.is_visible('.bkp-nod') and 'to book' in page.inner_text('.bkp-sum') and 'Day 1' not in page.inner_text('.bkp'), 'a trip with no dates: everything to book, and Add dates')
+        page.click('.bkc:has-text("Stays")'); page.wait_for_selector('.bkt')
+        ok('Day 3' in page.inner_text('.bkt') and 'Apr' not in page.inner_text('.bkt'), 'with no dates, days are numbered')
+        page.screenshot(path=str(SHOTS / '15b-nodates.png'))
 
         # narrow window
         page.set_viewport_size({'width': 420, 'height': 860}); page.wait_for_timeout(200)
