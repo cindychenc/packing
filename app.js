@@ -2985,7 +2985,7 @@
   const BK_ST = { ok: 'Booked', todo: 'To book', arr: 'Book on arrival' };
   const privOf = (type, id) => (id && (tripData.priv || []).find(p => p.booking_type === type && p.booking_id === id)) || {};
   const bkSecOf = x => { const k = kindOf(x.kind); return k === 'flight' ? 'flights' : k === 'car' ? 'cars' : 'other'; };
-  const bkTime = (a, b, plus) => a && b ? hm5(a) + ' → ' + hm5(b) + (plus ? ' (+' + plus + ')' : '') : a ? 'from ' + hm5(a) : '';
+  const bkTime = (a, b, plus) => a && b ? hm5(a) + ' → ' + hm5(b) + (plus ? ' +' + plus : '') : a ? 'from ' + hm5(a) : '';
 
   function bookingRows() {
     const L = currentLayout(), t = tripData.trip, dated = !!t.start_date, rows = [];
