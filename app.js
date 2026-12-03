@@ -995,7 +995,7 @@
 
   /* ───────────── trip page ───────────── */
   async function loadTrip(id) {
-    const [t, d, p, pl, si, st, tr, pv] = await Promise.all([
+    const [t, d, p, pl, si, st, tr, pv, ac] = await Promise.all([
       sb.from('trips').select('*').eq('id', id).maybeSingle(),
       sb.from('days').select('*').eq('trip_id', id).order('idx', { ascending: true }),
       sb.from('phases').select('*').eq('trip_id', id).order('sort', { ascending: true }),
@@ -1003,14 +1003,15 @@
       sb.from('stop_ideas').select('*').eq('trip_id', id).order('sort', { ascending: true }),
       sb.from('stays').select('*').eq('trip_id', id),
       sb.from('transfers').select('*').eq('trip_id', id),
-      sb.from('booking_private').select('*').eq('trip_id', id)
+      sb.from('booking_private').select('*').eq('trip_id', id),
+      sb.from('activities').select('*').eq('trip_id', id)
     ]);
     const err = t.error || d.error || p.error;
     if (err) throw err;
     if (!t.data) return null;
     datesFor(t.data, d.data);
     return { trip: t.data, days: d.data, phases: p.data, places: pl.error ? [] : (pl.data || []), ideas: si.error ? [] : (si.data || []),
-      stays: st.error ? [] : (st.data || []), transfers: tr.error ? [] : (tr.data || []), priv: pv.error ? [] : (pv.data || []) };   // no stop_ideas table yet (migration 005 not run): no ideas
+      stays: st.error ? [] : (st.data || []), transfers: tr.error ? [] : (tr.data || []), priv: pv.error ? [] : (pv.data || []), activities: ac.error ? [] : (ac.data || []) };   // no stop_ideas table yet (migration 005 not run): no ideas
   }
   // Each day's date (only on the client): the trip's start date + its position. None while the trip has no dates.
   function datesFor(trip, days) {
@@ -1075,7 +1076,7 @@
       h('button', { class: 'danger', onclick: () => { hideMenu(); deleteTrip(); } }, 'Delete trip'));
     const hideMenu = () => menuBox.classList.add('hidden');
     const menuBtn = h('button', { class: 'icon-btn', 'aria-label': 'Trip menu', onclick: e => { e.stopPropagation(); menuBox.classList.toggle('hidden'); } }, svg(ICON.more));
-    document.onclick = () => { hideMenu(); if (openMenu) { openMenu = null; document.querySelectorAll('.pmenu').forEach(m => m.classList.add('hidden')); } };
+    document.onclick = () => { hideMenu(); if (bkPop && tab === 'bookings') { bkPop = null; renderTrip('bookings'); return; } if (openMenu) { openMenu = null; document.querySelectorAll('.pmenu').forEach(m => m.classList.add('hidden')); } };
 
     const counts = [];
     days.forEach(d => { const last = counts[counts.length - 1]; if (last && last.id === (d.phase_id || '')) last.n++; else counts.push({ id: d.phase_id || '', n: 1 }); });
@@ -1283,7 +1284,7 @@
       tripData.trip.updated_at = data;
       // the bookings: put back as they were (Undo), then the ones not on a day go back onto the day with their date
       if (opts.restore) await restoreBookings(opts.restore);
-      if (opts.bookings || opts.restore || (tripData.stays || []).length || (tripData.transfers || []).length) {
+      if (opts.bookings || opts.restore || (tripData.stays || []).length || (tripData.transfers || []).length || (tripData.activities || []).length) {
         const before = new Set(LAYOUT.toRows(prev).days.map(d => d.id)), added = new Set(rows.days.map(d => d.id).filter(id => !before.has(id)));
         await reloadBookings(); if (added.size && await attachUnplaced(added)) await reloadBookings();
         if (tripData && tripData.trip.id === tripId) renderTrip(currentTab());
@@ -1298,6 +1299,7 @@
     if (snap.stays.length) jobs.push(sb.from('stays').upsert(snap.stays.map(clean)));
     if (snap.transfers.length) jobs.push(sb.from('transfers').upsert(snap.transfers.map(clean)));
     if (snap.priv.length) jobs.push(sb.from('booking_private').upsert(snap.priv.map(clean), { onConflict: 'booking_type,booking_id' }));
+    if ((snap.activities || []).length) jobs.push(sb.from('activities').upsert(snap.activities.map(clean)));
     (await Promise.all(jobs)).forEach(r => { if (r && r.error) console.warn('bookings not put back', r.error.message); });
   }
   function tryLayout(res) {
@@ -2183,8 +2185,9 @@
   }
   async function reloadBookings() {
     const id = tripData.trip.id;
-    const [st, tr, pv] = await Promise.all([sb.from('stays').select('*').eq('trip_id', id), sb.from('transfers').select('*').eq('trip_id', id), sb.from('booking_private').select('*').eq('trip_id', id)]);
-    tripData.stays = st.error ? [] : st.data || []; tripData.transfers = tr.error ? [] : tr.data || []; tripData.priv = pv.error ? [] : pv.data || [];
+    const [st, tr, pv, ac] = await Promise.all([sb.from('stays').select('*').eq('trip_id', id), sb.from('transfers').select('*').eq('trip_id', id), sb.from('booking_private').select('*').eq('trip_id', id),
+      sb.from('activities').select('*').eq('trip_id', id)]);
+    tripData.stays = st.error ? [] : st.data || []; tripData.transfers = tr.error ? [] : tr.data || []; tripData.priv = pv.error ? [] : pv.data || []; tripData.activities = ac.error ? [] : ac.data || [];
   }
   /* ───────── Booked items and the plan (migration 011) ─────────
      A booked item keeps its real dates (a stay's check-in and check-out, a transfer's date) and sits on a day (day_id).
@@ -2242,7 +2245,7 @@
      night left; Undo puts the bookings back as they were too. msg gets what happened to the bookings. */
   function commitChange(res, diff, extra) {
     extra = extra || {};
-    const snap = { stays: (tripData.stays || []).map(x => Object.assign({}, x)), transfers: (tripData.transfers || []).map(x => Object.assign({}, x)), priv: (tripData.priv || []).map(x => Object.assign({}, x)) };
+    const snap = { stays: (tripData.stays || []).map(x => Object.assign({}, x)), transfers: (tripData.transfers || []).map(x => Object.assign({}, x)), priv: (tripData.priv || []).map(x => Object.assign({}, x)), activities: (tripData.activities || []).map(x => Object.assign({}, x)) };
     const moves = diff.part.filter(o => o.to !== o.x.day_id);
     let msg = res.msg || '';
     const off = diff.gone.length, late = diff.moved.length + diff.part.length;
@@ -2258,6 +2261,7 @@
     const jobs = [];
     (tripData.stays || []).forEach(x => { if (!x.day_id && isBooked(x) && byDate[x.check_in_date]) jobs.push(sb.from('stays').update({ day_id: byDate[x.check_in_date] }).eq('id', x.id)); });
     (tripData.transfers || []).forEach(x => { if (!x.day_id && isBooked(x) && byDate[x.date]) jobs.push(sb.from('transfers').update({ day_id: byDate[x.date] }).eq('id', x.id)); });
+    (tripData.activities || []).forEach(x => { if (!x.day_id && byDate[x.date]) jobs.push(sb.from('activities').update({ day_id: byDate[x.date] }).eq('id', x.id)); });
     if (!jobs.length) return false;
     (await Promise.all(jobs)).forEach(r => { if (r && r.error) console.warn('booking not put back on its day', r.error.message); });
     return true;
@@ -2971,49 +2975,76 @@
     t.archived = !t.archived; toast(t.archived ? 'Archived' : 'Unarchived'); renderTrip(currentTab());
   }
 
-  /* ───────────── Bookings tab (wireframes 27–27d) ─────────────
-     Everything to book on the trip, in four kinds: stays, flights, bus / train / ferry and the rest, car rentals. The main
-     page has a card for each (how many are booked, what's left, what needs attention, what's been paid) and the total;
-     a card opens its own page with a table. The rows come from the plan, the same as the day panel: a stay per stop
-     (nights with none are "to book"), the route's legs and your own transfers, and booked items not on a day. */
-  let bkView = null, bkFilter = 'all', bkOpen = null, bkGoDay = null;   // the kind's page open (null: the cards) · its filter · the row showing its details
+  /* ───────────── Bookings tab (wireframes 27–27h) ─────────────
+     Everything to book on the trip, in five kinds: stays, flights, bus / train / ferry and the rest, car rentals, and
+     activities. The main page has a card for each (how many are booked, what's left, what needs attention, what's been
+     paid) and the total; a card opens its own page with a table. Stays and transfers come from the plan, the same as the
+     day panel (a stay per stop, nights with none "to book", the route's legs, your own transfers, booked items not on a
+     day); activities are your own, each on a day.
+     In a table: the status button changes a row (To book, Book on arrival, Mark as booked…); a row that isn't "to book"
+     edits cell by cell, in place (an activity always does); Find opens booking sites; a booked row's date cells open a
+     date and time picker. Phase and Status stay put while the table scrolls sideways. */
+  let bkView = null, bkFilter = 'all', bkGoDay = null;   // the kind's page open (null: the cards) · its filter · Open day
+  let bkPop = null;   // the open menu: { kind: 'st' | 'find' | 'ty' | 'dt', key, … }
+  let bkEd = null;    // the cell being edited: { key, f }
+  let bkSX = 0;       // how far the table is scrolled sideways (kept across redraws)
+  const ACT_TYPES = ['Tickets', 'Tour', 'Class', 'Experience', 'Restaurant', 'Other'];
+  const ACT_ICON = { Tickets: LI('M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4zM14 6v2M14 11v2M14 16v2'),
+    Tour: LI('M5 21V4M5 4h11l-2 4 2 4H5'), Class: LI('M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'),
+    Experience: LI('M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'), Restaurant: LI('M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11'),
+    Other: LI('M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z') };
+  const OTHER_TYPES = [['train', 'Train'], ['bus', 'Bus'], ['boat', 'Ferry'], ['other', 'Other']];
   const BK_KINDS = [
-    { key: 'stays', name: 'Stays', unit: 'stay', icon: () => BED_ICON, stopH: 'Stop', itemH: 'Place', d1H: 'Check-in', d2H: 'Check-out' },
-    { key: 'flights', name: 'Flights', unit: 'flight', icon: () => LEG_ICON.fly, stopH: 'Route', itemH: 'Flight', d1H: 'Date' },
-    { key: 'other', name: 'Bus, train, ferry & other', unit: 'transfer', icon: () => LEG_ICON.train, stopH: 'Route', itemH: 'Service', d1H: 'Date', typed: true },
-    { key: 'cars', name: 'Car rentals', unit: 'rental', icon: () => LEG_ICON.drive, stopH: 'Route', itemH: 'Company', d1H: 'Pick-up', d2H: 'Drop-off' }];
+    { key: 'stays', name: 'Stays', unit: 'stay', icon: () => BED_ICON, lead: 'contact' },
+    { key: 'flights', name: 'Flights', unit: 'flight', icon: () => LEG_ICON.fly },
+    { key: 'other', name: 'Bus, train, ferry & other', unit: 'transfer', icon: () => LEG_ICON.train, typed: true },
+    { key: 'cars', name: 'Car rentals', unit: 'rental', icon: () => LEG_ICON.drive, lead: 'car' },
+    { key: 'acts', name: 'Activities', unit: 'activity', units: 'activities', icon: () => ACT_ICON.Tickets, typed: true, lead: 'location' }];
   const BK_ST = { ok: 'Booked', todo: 'To book', arr: 'Book on arrival' };
+  const BK_TABLE = { stay: 'stays', transfer: 'transfers', activity: 'activities' };
   const privOf = (type, id) => (id && (tripData.priv || []).find(p => p.booking_type === type && p.booking_id === id)) || {};
   const bkSecOf = x => { const k = kindOf(x.kind); return k === 'flight' ? 'flights' : k === 'car' ? 'cars' : 'other'; };
   const bkTime = (a, b, plus) => a && b ? hm5(a) + ' → ' + hm5(b) + (plus ? ' +' + plus : '') : a ? 'from ' + hm5(a) : '';
+  const bkUnits = (K, n) => plural(n, K.unit, K.units);
+  const BK_GONE = 'Not on a day: its day was removed. It shows on a day again when one with its date comes back.';
+  // a cell's value: what it shows, what it's called when you edit it, and (for a price) the number behind it
+  const bkF = (v, label, more) => Object.assign({ v: v == null ? '' : String(v), label }, more || {});
 
   function bookingRows() {
     const L = currentLayout(), t = tripData.trip, dated = !!t.start_date, rows = [];
-    const dl = idx => dated ? md(dayDate(idx)) : 'Day ' + (idx + 1);
-    const phOf = q => { const p = phaseById(q.id); return { ph: pname(p), col: (p && p.colour) || '#C9C9C9' }; };
-    const stayRow = (x, P, place, idx, n, dayId) => {
-      const pv = privOf('stay', x.id), booked = isBooked(x), w = booked ? stayIssue(idx, place, x) : '';
-      const nights = booked ? nightsOf(x) : n;
-      return Object.assign({ sec: 'stays', key: 'stay:' + x.id, id: x.id, type: 'stay', dayId, idx, st: booked ? (w ? 'att' : 'ok') : x.status === 'on arrival' ? 'arr' : 'todo', w,
-        stop: place, item: x.name || '', item2: x.address || '',
-        d1: booked && x.check_in_date ? md(x.check_in_date) : dl(idx), d1s: booked && x.check_in_time ? 'from ' + hm5(x.check_in_time) : '',
-        d2: booked && x.check_out_date ? md(x.check_out_date) : dl(idx + n), d2s: [booked && x.check_out_time ? 'by ' + hm5(x.check_out_time) : '', plural(nights, 'night')].filter(Boolean).join(' · '),
-        info: pv.notes || pv.contact || '', via: booked ? x.booked_via || '' : '', price: booked ? pv.price : null, conf: pv.confirmation_no || '', link: pv.manage_link || pv.listing_url || '' }, P);
+    const phOf = q => { const p = q && phaseById(q.id); return { ph: p ? pname(p) : '', col: (p && p.colour) || '#C9C9C9' }; };
+    const stayRow = (x, P, place, idx, n, dayId, S, stays, off) => {
+      const pv = privOf('stay', x.id), booked = isBooked(x), w = booked && S ? stayIssue(idx, place, x) : '';
+      const ci = booked && x.check_in_date ? x.check_in_date : dated ? dayDate(idx) : null, co = booked && x.check_out_date ? x.check_out_date : dated ? dayDate(idx + n) : null;
+      return Object.assign({ sec: 'stays', key: x.id ? 'stay:' + x.id : 'stay:' + dayId + ':' + n, id: x.id || null, type: 'stay', x, S, stays, off, n, dayId, idx, w,
+        st: booked ? (w ? 'att' : 'ok') : x.status === 'on arrival' ? 'arr' : 'todo', stop: place,
+        nn: plural(booked ? nightsOf(x) : n, 'night'),
+        f: { name: bkF(x.name, x.kind === 'camping' ? 'Campground' : 'Place name'), address: bkF(x.address, x.kind === 'camping' ? 'Location' : 'Address'),
+          contact: x.kind === 'direct' ? bkF(pv.contact, 'Phone or email') : null, notes: bkF(pv.notes, 'Details and notes'), via: bkF(x.booked_via, 'Booked via'),
+          price: bkF(pv.price != null ? money(pv.price) : '', 'Price (' + CUR + ')', { raw: pv.price != null ? String(pv.price) : '' }) },
+        d1: { date: ci, day: idx, time: hm5(x.check_in_time), sub: x.check_in_time ? 'from ' + hm5(x.check_in_time) : '', tl: 'Check-in time' },
+        d2: { date: co, day: idx + n, time: hm5(x.check_out_time), sub: x.check_out_time ? 'by ' + hm5(x.check_out_time) : '', tl: 'Check-out time' },
+        find: { place, ci, co }, price: booked || x.status === 'on arrival' ? pv.price : null }, P);
     };
-    const xferRow = (x, P, idx, dayId, w) => {
+    const xferRow = (x, P, idx, dayId, w, S) => {
       const sec = bkSecOf(x), pv = privOf('transfer', x.id), booked = isBooked(x), k = kindOf(x.kind);
       const date = booked && x.date ? x.date : dated ? dayDate(idx) : null, ad = x.arrive_days || 0;
-      const on = n => date ? md(LAYOUT.dateAt(date, n)) : 'Day ' + (idx + n + 1);
-      const route = [x.from_place, x.to_place].filter(Boolean).join(' → ');
-      const codes = x.from_code && x.to_code ? x.from_code + ' → ' + x.to_code : '';
-      const r = Object.assign({ sec, key: x.id ? 'xf:' + x.id : 'auto:' + dayId + ':' + k, id: x.id || null, type: 'transfer', dayId, idx, st: booked ? (w ? 'att' : 'ok') : x.status === 'on arrival' ? 'arr' : 'todo', w,
-        ty: (XTYPES.find(o => o[0] === k) || [0, 'Other'])[1], tyIc: LEG_ICON[XICON[k]] || LEG_ICON.any,
-        stop: codes || route, stop2: codes ? route : '', item: booked ? [x.company, x.ref].filter(Boolean).join(' ') : '', item2: '',
-        d1: on(0), d1s: booked ? bkTime(x.departs, x.arrives, ad) : '', d2: '', d2s: '',
-        info: x.address || '', info2: pv.notes || '', via: booked ? x.booked_via || '' : '', price: booked ? pv.price : null, conf: pv.confirmation_no || '', link: pv.manage_link || '' }, P);
-      if (sec === 'cars') Object.assign(r, { stop: route, stop2: '', item: booked ? x.company || '' : '', item2: booked ? x.address || '' : '', info: pv.notes || '', info2: '',
-        d1s: [booked ? hm5(x.departs) : '', x.from_place].filter(Boolean).join(' · '), d2: on(ad), d2s: [booked ? hm5(x.arrives) : '', x.to_place, ad ? plural(ad, 'day') : ''].filter(Boolean).join(' · ') });
-      else if (sec === 'other') r.item = booked ? x.ref || x.company || '' : '';
+      const r = Object.assign({ sec, key: x.id ? 'xf:' + x.id : 'auto:' + dayId + ':' + k, id: x.id || null, type: 'transfer', x, dayId, idx, w, k, S,
+        st: booked ? (w ? 'att' : 'ok') : x.status === 'on arrival' ? 'arr' : 'todo', stop: x.from_place || '',
+        ty: { v: k, label: (OTHER_TYPES.find(o => o[0] === k) || XTYPES.find(o => o[0] === k) || [0, 'Other'])[1], icon: LEG_ICON[XICON[k]] || LEG_ICON.any },
+        f: { ref: bkF(x.ref, sec === 'flights' ? 'Flight number' : 'Service'), company: bkF(x.company, sec === 'flights' ? 'Airline' : sec === 'cars' ? 'Company' : 'Operator'),
+          from: bkF(x.from_place, sec === 'cars' ? 'Pick-up place' : 'Place'), from2: bkF(x.address, sec === 'cars' ? 'Pick-up address' : 'Station or address'),
+          to: bkF(x.to_place, sec === 'cars' ? 'Drop-off place' : 'Place'), to2: bkF(x.to_address, sec === 'cars' ? 'Drop-off address' : 'Station or address'),
+          fc: bkF(x.from_code, 'Airport code', { show: x.from_code || x.from_place || '' }), tc: bkF(x.to_code, 'Airport code', { show: x.to_code || x.to_place || '' }),
+          car: sec === 'cars' ? bkF(x.ref, 'Car type') : null, notes: bkF(pv.notes, 'Details and notes'), via: bkF(x.booked_via, 'Booked via'),
+          price: bkF(pv.price != null ? money(pv.price) : '', 'Price (' + CUR + ')', { raw: pv.price != null ? String(pv.price) : '' }) },
+        d1: { date, day: idx, time: hm5(x.departs), time2: hm5(x.arrives), plus: ad, sub: booked ? bkTime(x.departs, x.arrives, ad) : '' },
+        find: { from: x.from_place, to: x.to_place, date }, price: booked || x.status === 'on arrival' ? pv.price : null }, P);
+      if (sec === 'cars') {
+        const drop = date ? LAYOUT.dateAt(date, ad) : null;
+        r.d1 = { date, day: idx, time: hm5(x.departs), sub: hm5(x.departs), tl: 'Pick-up time' };
+        r.d2 = { date: drop, day: idx + ad, time: hm5(x.arrives), sub: [hm5(x.arrives), ad ? plural(ad, 'day') : ''].filter(Boolean).join(' · '), tl: 'Drop-off time' };
+      }
       return r;
     };
     let st = 0;
@@ -3024,24 +3055,36 @@
         const S = { L, p: q, j: s.start, s, st, i }, first = st + s.start, stays = stopStays(S);
         for (let o = 0; o < s.n;) {   // each stay at the stop, and each run of nights with none
           const x = stayOn(stays, o);
-          if (x) { if (x.status) rows.push(stayRow(x, P, s.place, first + x.off, x.n, q.days[s.start + x.off].id)); o = x.off + x.n; continue; }
+          if (x) { if (x.status) rows.push(stayRow(x, P, s.place, first + x.off, x.n, q.days[s.start + x.off].id, S, stays, x.off)); o = x.off + x.n; continue; }
           let e = o; while (e < s.n && !stayOn(stays, e)) e++;
-          rows.push(stayRow({ status: 'to book' }, P, s.place, first + o, e - o, q.days[s.start + o].id)); o = e;
+          rows.push(stayRow({ status: 'to book' }, P, s.place, first + o, e - o, q.days[s.start + o].id, S, stays, o)); o = e;
         }
         for (let j = s.start; j < s.start + s.n; j++) {   // the transfers on each of its days
           const Sj = Object.assign({}, S, { j });
-          dayTransfers(Sj).forEach(x => { if (x.covered || !x.status || x.status === 'cancelled') return; rows.push(xferRow(x, P, st + j, q.days[j].id, isBooked(x) ? xferIssue(Sj, x) : '')); });
+          dayTransfers(Sj).forEach(x => { if (x.covered || !x.status || x.status === 'cancelled') return; rows.push(xferRow(x, P, st + j, q.days[j].id, isBooked(x) ? xferIssue(Sj, x) : '', Sj)); });
         }
       });
       st += q.days.length;
     });
     // booked items not on a day: at their date, in the phase that has it
-    const gone = 'Not on a day: its day was removed. It shows on a day again when one with its date comes back.';
-    const phAt = idx => { let k = 0, out = null; L.phases.forEach(q => { if (idx >= k && idx < k + q.days.length) out = q; k += q.days.length; }); return out ? phOf(out) : { ph: '', col: '#C9C9C9' }; };
+    const phAt = idx => { let k = 0, out = null; L.phases.forEach(q => { if (idx >= k && idx < k + q.days.length) out = q; k += q.days.length; }); return phOf(out); };
     unplaced().forEach(o => {
       const d = o.type === 'stay' ? o.x.check_in_date : o.x.date, idx = dated && d ? diffDays(t.start_date, d) : 0;
       const r = o.type === 'stay' ? stayRow(o.x, phAt(idx), o.x.place || '', idx, nightsOf(o.x), null) : xferRow(o.x, phAt(idx), idx, null, '');
-      rows.push(Object.assign(r, { st: 'att', w: gone }));
+      rows.push(Object.assign(r, { st: 'att', w: BK_GONE }));
+    });
+    // activities: on their day, or not on a day (their day was removed)
+    (tripData.activities || []).forEach(x => {
+      const d = x.day_id ? tripData.days.find(dd => dd.id === x.day_id) : null, booked = isBooked(x);
+      const idx = d ? d.idx : dated && x.date ? diffDays(t.start_date, x.date) : 0, plan = dated && d ? dayDate(d.idx) : null;
+      const w = !d ? BK_GONE : booked && plan && x.date && x.date !== plan ? 'Booked for ' + md(x.date) + ', your plan has this day on ' + md(plan) + '. Change the date, or move your plan.' : '';
+      const pv = privOf('activity', x.id), date = booked && x.date ? x.date : plan || x.date || null;
+      rows.push(Object.assign({ sec: 'acts', key: 'act:' + x.id, id: x.id, type: 'activity', x, dayId: x.day_id, idx, w,
+        st: w ? (booked || !d ? 'att' : 'todo') : booked ? 'ok' : x.status === 'on arrival' ? 'arr' : 'todo', stop: x.place || (d && d.location) || '',
+        ty: { v: x.kind, label: x.kind, icon: ACT_ICON[x.kind] || ACT_ICON.Other },
+        f: { name: bkF(x.name, 'Name'), location: bkF(x.location, 'Place'), notes: bkF(pv.notes, 'Details and notes'), via: bkF(x.booked_via, 'Booked via'),
+          price: bkF(pv.price != null ? money(pv.price) : '', 'Price (' + CUR + ')', { raw: pv.price != null ? String(pv.price) : '' }) },
+        d1: { date, day: idx, time: hm5(x.starts), sub: hm5(x.starts), tl: 'Starts' }, price: pv.price }, phAt(idx)));
     });
     return rows.sort((a, b) => a.idx - b.idx);
   }
@@ -3053,18 +3096,238 @@
     });
   }
   const bkHash = v => '#/trip/' + tripData.trip.id + '/bookings' + (v ? '/' + v : '');
-  // open a row's day in the Planner
-  function openBkDay(r) {
-    if (!r.dayId) return;
-    const L = currentLayout(), i = L.phases.findIndex(q => q.days.some(d => d.id === r.dayId)); if (i < 0) return;
-    curPhase = i; selDay = null; bkGoDay = r.dayId;
-    location.hash = '#/trip/' + tripData.trip.id;
+  const bkRedraw = () => renderTrip('bookings');
+  const bkEditable = r => r.type === 'activity' || r.st !== 'todo';
+  const bkBooked = r => r.st === 'ok' || (r.st === 'att' && (r.type !== 'activity' || isBooked(r.x)));
+
+  /* ───── saving from the Bookings page ───── */
+  // the row a booking starts as when it isn't saved yet (a night with no stay, the route's leg)
+  function bkBase(r) {
+    const T = tripData.trip.id;
+    if (r.type === 'stay') return Object.assign({ trip_id: T, status: 'to book', place: r.stop }, stayRowOf(r.S, { start: r.off, n: r.n }));
+    const x = r.x; return { trip_id: T, day_id: x.day_id || r.dayId, from_route: !!x.from_route, kind: x.kind, from_place: x.from_place || null, to_place: x.to_place || null,
+      arrive_days: x.arrive_days || 0, status: 'to book', date: tripData.trip.start_date ? dayDate(r.idx) : null };
+  }
+  async function bkWrite(r, patch, pv, msg) {
+    const tbl = BK_TABLE[r.type]; let id = r.id, err = null;
+    setSave('saving', 'Saving…');
+    if (!id) { const res = await sb.from(tbl).insert(Object.assign(bkBase(r), patch || {})).select().single(); err = res.error; id = res.data && res.data.id; }
+    else if (patch && Object.keys(patch).length) err = (await sb.from(tbl).update(patch).eq('id', id)).error;
+    if (!err && pv && id) err = (await sb.from('booking_private').upsert(Object.assign({ trip_id: tripData.trip.id, booking_type: r.type, booking_id: id }, pv), { onConflict: 'booking_type,booking_id' })).error;
+    if (err) { setSave('error', 'Not saved'); toast('Couldn’t save: ' + errText(err), true); bkRedraw(); return null; }
+    await reloadBookings(); setSave('saved', 'All changes saved'); if (msg) toast(msg); bkRedraw(); return id;
+  }
+  // a cell's new value → what changes (on the booking, and in its private details)
+  const BK_LEN = { name: 200, address: 300, location: 300, contact: 200, notes: 2000, ref: 40, car: 40, company: 120, from: 120, to: 120, from2: 300, to2: 300 };
+  function bkSaveField(r, f, val) {
+    const v = String(val || '').trim().slice(0, BK_LEN[f] || 120) || null;
+    if (f === 'price') { if (v && priceOf(v) == null) return toast('Enter a price as a number, like 120.', true); return bkWrite(r, null, { price: priceOf(v) }); }
+    if (f === 'notes' || f === 'contact') return bkWrite(r, null, { [f]: v });
+    if (f === 'fc' || f === 'tc') { if (v && !codeOf(v)) return toast('Use the airport’s 3-letter code, like YVR.', true); return bkWrite(r, { [f === 'fc' ? 'from_code' : 'to_code']: codeOf(v) }); }
+    const col = r.type === 'stay' ? { name: 'name', address: 'address', via: 'booked_via' }[f]
+      : r.type === 'activity' ? { name: 'name', location: 'location', via: 'booked_via' }[f]
+      : { ref: 'ref', car: 'ref', company: 'company', from: 'from_place', from2: 'address', to: 'to_place', to2: 'to_address', via: 'booked_via' }[f];
+    if (!col) return;
+    return bkWrite(r, { [col]: col === 'booked_via' && r.type === 'stay' && v ? v.slice(0, 60) : v });
+  }
+  // does a row that isn't booked hold details that "To book" would remove?
+  const bkHasDetails = r => {
+    const x = r.x || {}, pv = privOf(r.type, r.id);
+    return !!(r.id && (x.name || x.address || x.booked_via || x.company || x.ref || x.departs || x.to_address || pv.notes || pv.price != null || pv.contact || pv.listing_url));
+  };
+  async function bkClear(r) {
+    if (r.type === 'stay') {
+      setSave('saving', 'Saving…');
+      const res = await sb.from('stays').delete().eq('id', r.id);
+      if (res.error) { setSave('error', 'Not saved'); return toast('Couldn’t change it: ' + errText(res.error), true); }
+      await sb.from('booking_private').delete().eq('booking_type', 'stay').eq('booking_id', r.id);
+      await reloadBookings(); setSave('saved', 'All changes saved'); toast('Changed to not booked'); return bkRedraw();
+    }
+    await sb.from('booking_private').delete().eq('booking_type', 'transfer').eq('booking_id', r.id);
+    return bkWrite(r, { status: 'to book', company: null, ref: null, departs: null, arrives: null, booked_via: null, address: null, to_address: null, from_code: null, to_code: null,
+      date: tripData.trip.start_date && r.dayId ? dayDate(r.idx) : r.x.date }, null, 'Changed to not booked');
+  }
+  async function bkStatus(r, to) {
+    bkPop = null; bkEd = null;
+    const dated = !!tripData.trip.start_date;
+    if (r.type === 'activity') {   // an activity keeps its details whatever its status
+      if (to === 'ok') return bkWrite(r, { status: 'booked', date: r.x.date && !r.x.day_id ? r.x.date : r.d1.date }, null, (r.x.name || 'Activity') + ' booked');
+      return bkWrite(r, { status: to === 'arr' ? 'on arrival' : 'to book', date: r.d1.date });
+    }
+    if (to === 'ok') { bkRedraw(); return bkMark(r); }
+    if (to === 'arr') return r.st === 'arr' ? bkRedraw() : bkWrite(r, { status: 'on arrival' });   // a booking moved to "on arrival" keeps its details
+    if (r.st === 'todo') return bkRedraw();
+    if (!bkBooked(r) && !bkHasDetails(r)) return r.type === 'stay' ? bkClear(r) : bkWrite(r, { status: 'to book' });
+    const name = r.f.name ? r.f.name.v : [r.f.ref.v, r.f.company.v].filter(Boolean).join(' ');
+    askBox({ title: 'Change to not booked?', text: 'The booking' + (name ? ' for ' + name : '') + ' and its details (booking site, price and notes) will be removed. You can’t undo this here.',
+      keep: 'Keep booking', go: 'Remove booking', onGo: () => bkClear(r) });
+    void dated;
   }
 
+  /* ───── a month calendar: the trip's days shaded, the planned day outlined, the picked one dark ───── */
+  function bkCal(o) {
+    const t = tripData.trip, [y, m] = o.ym, lead = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const cells = [...'SMTWTFS'].map(x => h('span', { class: 'bkcal-w' }, x));
+    for (let q = 0; q < lead; q++) cells.push(h('span'));
+    for (let dd = 1; dd <= dim; dd++) {
+      const v = iso(new Date(Date.UTC(y, m, dd))), on = t.start_date && v >= t.start_date && v <= t.end_date, ok = !o.only || o.only(v);
+      cells.push(h('button', { type: 'button', class: 'bkcal-d' + (on ? ' trip' : '') + (v === o.plan ? ' plan' : '') + (o.cls ? ' ' + o.cls(v) : '') + (v === o.sel ? ' sel' : ''),
+        disabled: ok ? null : true, 'aria-pressed': String(v === o.sel), 'aria-label': longDate(v), onclick: e => { e.stopPropagation(); o.pick(v); } }, String(dd)));
+    }
+    const mon = new Date(Date.UTC(y, m, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const go = n => e => { e.stopPropagation(); const d = new Date(Date.UTC(y, m + n, 1)); o.month([d.getUTCFullYear(), d.getUTCMonth()]); };
+    return h('div', { class: 'bkcal' }, h('div', { class: 'bkcal-h' }, h('button', { type: 'button', class: 'bkcal-n', 'aria-label': 'Previous month', onclick: go(-1) }, '‹'), h('b', null, mon),
+      h('button', { type: 'button', class: 'bkcal-n', 'aria-label': 'Next month', onclick: go(1) }, '›')),
+      h('div', { class: 'bkcal-g' }, cells),
+      h('div', { class: 'bkcal-l' }, h('span', null, h('i', { class: 'trip' }), 'On your trip'), o.plan ? h('span', null, h('i', { class: 'plan' }), 'Planned day') : null));
+  }
+  const ymOf = d => { const x = pd(d); return [x.getUTCFullYear(), x.getUTCMonth()]; };
+
+  /* ───── the Mark as booked form ───── */
+  function bkMark(r) {
+    if (!tripData.trip.start_date) return toast('Add trip dates to mark things booked.', true);
+    if (r.type === 'stay' && !r.S) return;
+    const x = r.x || {}, pv = privOf(r.type, r.id), sec = r.sec, T = tripData.trip;
+    const f = r.type === 'stay'
+      ? { kind: x.kind || 'site', url: pv.listing_url || '', site: x.booked_via || '', name: x.name || '', address: x.address || '', start: r.off, n: r.n, cin: hm5(x.check_in_time) || '14:00', cout: hm5(x.check_out_time) || '11:00',
+          contact: pv.contact || '', price: pv.price != null ? String(pv.price) : '', notes: pv.notes || '', lat: x.lat, lng: x.lng }
+      : { kind: r.k, company: x.company || '', ref: x.ref || '', from: x.from_place || '', to: x.to_place || '', fc: x.from_code || '', tc: x.to_code || '', addr: x.address || '',
+          date: x.date || r.d1.date, dep: hm5(x.departs), arr: hm5(x.arrives), plus: x.arrive_days || 0, via: x.booked_via || '', price: pv.price != null ? String(pv.price) : '', notes: pv.notes || '' };
+    let open = null, ym = null, pick0 = null;   // the date field open (and its month) · a stay's check-in picked, waiting for check-out
+    modal((box, close) => {
+      box.classList.add('bkm');
+      const set = k => e => { f[k] = e.target.value; };
+      const inp = (k, label, ph, type, more) => h('label', { class: 'bkm-f' + (more && more.wide ? ' w' : '') }, h('span', null, label),
+        h('input', Object.assign({ class: 'input bkm-' + k, value: f[k] || '', placeholder: ph || '', type: type || 'text', oninput: set(k) }, more && more.attrs)));
+      const area = (k, label, ph) => h('label', { class: 'bkm-f w' }, h('span', null, label), h('textarea', { class: 'input bkm-' + k, rows: 2, placeholder: ph || '', oninput: set(k) }, f[k] || ''));
+      const price = () => inp('price', 'Price (' + CUR + ')', '0', 'text', { attrs: { inputmode: 'decimal' } });
+      const first = r.S ? r.S.st + r.S.s.start : r.idx;
+      const nightsLbl = () => md(dayDate(first + f.start)) + ' – ' + md(dayDate(first + f.start + f.n)) + ' · ' + plural(f.n, 'night');
+      const paint = () => {
+        let body;
+        if (r.type === 'stay') {
+          const link = f.kind === 'site' || f.kind === 'rental';
+          const urlIn = h('input', { class: 'input bkm-url', value: f.url, placeholder: 'https://…', type: 'url', oninput: set('url'), onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); fill(); } } });
+          const cal = open === 'nights' ? bkCal({ ym, sel: pick0 != null ? dayDate(first + pick0) : null, plan: null, month: v => { ym = v; paint(); },
+            only: v => { const o = diffDays(dayDate(first), v); return o >= 0 && o <= r.S.s.n && (pick0 == null ? o < r.S.s.n : true); },
+            cls: v => { const o = diffDays(dayDate(first), v); return pick0 != null ? '' : o === f.start ? 'st' : o === f.start + f.n ? 'en' : o > f.start && o < f.start + f.n ? 'in' : ''; },
+            pick: v => { const o = diffDays(dayDate(first), v); if (pick0 == null || o <= pick0) { pick0 = o < r.S.s.n ? o : pick0; return paint(); } f.start = pick0; f.n = o - pick0; pick0 = null; open = null; paint(); } }) : null;
+          body = [
+            h('div', { class: 'bkm-k' }, h('span', { class: 'bkm-kl' }, 'Booked on'), ...KINDS.map(([k, t]) => h('button', { type: 'button', class: 'bkm-c' + (f.kind === k ? ' on' : ''), 'aria-pressed': String(f.kind === k), onclick: () => { f.kind = k; paint(); } }, t))),
+            link ? h('div', { class: 'bkm-link' }, h('span', { class: 'bkm-kl' }, f.kind === 'rental' ? 'Paste the listing link' : 'Paste the booking link'),
+              h('span', { class: 'bkm-lr' }, urlIn, h('button', { type: 'button', class: 'btn', disabled: f.busy ? true : null, onclick: fill }, f.busy ? 'Reading…' : 'Fill in')),
+              f.msg ? h('span', { class: 'bkm-msg' + (f.bad ? ' bad' : ''), role: f.bad ? 'alert' : 'status' }, f.msg) : null) : null,
+            h('div', { class: 'bkm-g' },
+              link ? inp('site', f.kind === 'rental' ? 'Rental site' : 'Booking site', f.kind === 'rental' ? 'e.g. Airbnb' : 'e.g. Booking.com', 'text', { attrs: { list: 'bkm-sites' } }) : null,
+              inp('name', f.kind === 'camping' ? 'Campground name' : f.kind === 'rental' ? 'Listing name' : 'Place name', f.kind === 'camping' ? 'e.g. Pine Lake campground' : 'e.g. Osh Inn', 'text', { wide: !link }),
+              f.kind !== 'rental' ? inp('address', f.kind === 'camping' ? 'Location' : 'Address', f.kind === 'camping' ? 'Campground address or GPS pin' : 'Street, city', 'text', { wide: true }) : null,
+              h('label', { class: 'bkm-f w' }, h('span', null, 'Dates'), h('button', { type: 'button', class: 'input bkm-dt', 'aria-expanded': String(open === 'nights'),
+                onclick: () => { open = open === 'nights' ? null : 'nights'; pick0 = null; ym = ymOf(dayDate(first + f.start)); paint(); } }, nightsLbl(), h('span', { 'aria-hidden': 'true' }, ' ▾'))),
+              cal ? h('div', { class: 'bkm-cal w' }, cal, h('span', { class: 'bkm-msg' }, pick0 == null ? 'Pick the check-in night, then check-out.' : 'Now pick check-out.')) : null,
+              inp('cin', f.kind === 'camping' ? 'Arrive after' : 'Check-in time', '', 'time'), inp('cout', f.kind === 'camping' ? 'Leave by' : 'Check-out time', '', 'time'),
+              f.kind === 'direct' ? inp('contact', 'Phone or email', 'To reach the hotel', 'text', { wide: true }) : null,
+              price(), area('notes', 'Notes', f.kind === 'camping' ? 'Site or pitch number, permits, what to bring…' : 'Breakfast, room, anything useful')),
+            h('datalist', { id: 'bkm-sites' }, ...(f.kind === 'rental' ? RENT_SITES : BOOK_SITES).map(s => h('option', { value: s })))];
+        } else {
+          const car = sec === 'cars', fl = sec === 'flights';
+          const dtBtn = (key, label, txt) => h('label', { class: 'bkm-f w' }, h('span', null, label), h('button', { type: 'button', class: 'input bkm-dt bkm-' + key, 'aria-expanded': String(open === key),
+            onclick: () => { open = open === key ? null : key; ym = ymOf(key === 'drop' ? LAYOUT.dateAt(f.date, f.plus) : f.date); paint(); } }, txt, h('span', { 'aria-hidden': 'true' }, ' ▾')));
+          const dropDate = () => LAYOUT.dateAt(f.date, f.plus || 0);
+          const pickPop = key => {
+            if (open !== key) return null;
+            const t1 = key === 'drop' ? 'arr' : 'dep', both = !car;
+            return h('div', { class: 'bkm-cal w' }, bkCal({ ym, sel: key === 'drop' ? dropDate() : f.date, plan: key === 'drop' ? dayDate(r.idx + (x.arrive_days || 0)) : dayDate(r.idx), month: v => { ym = v; paint(); },
+                only: key === 'drop' ? v => v >= f.date : null,
+                pick: v => { if (key === 'drop') f.plus = diffDays(f.date, v); else { const keep = car ? dropDate() : null; f.date = v; if (car) f.plus = Math.max(0, diffDays(v, keep)); } paint(); } }),
+              h('div', { class: 'bkm-tt' }, h('label', null, h('span', null, car ? (key === 'drop' ? 'Drop-off time' : 'Pick-up time') : 'Departs'), h('input', { class: 'input', type: 'time', value: f[t1], oninput: set(t1) })),
+                both ? h('span', { class: 'bkm-ar', 'aria-hidden': 'true' }, '→') : null,
+                both ? h('label', null, h('span', null, 'Arrives'), h('input', { class: 'input', type: 'time', value: f.arr, oninput: set('arr') })) : null),
+              both ? h('label', { class: 'bkm-nx' }, h('input', { type: 'checkbox', checked: f.plus ? true : null, onchange: e => { f.plus = e.target.checked ? Math.max(1, f.plus) : 0; paint(); } }), 'Arrives the next day (+1)') : null,
+              h('div', { class: 'bkm-cb' }, h('button', { type: 'button', class: 'btn small primary', onclick: () => { open = null; paint(); } }, 'Done')));
+          };
+          const when = md(f.date) + (f.dep ? ' · ' + f.dep + (f.arr ? ' → ' + f.arr : '') : '') + (f.plus && !car ? ' +' + f.plus : '');
+          body = [h('div', { class: 'bkm-g' },
+            fl ? [inp('company', 'Airline', 'e.g. Air Astana'), inp('ref', 'Flight number', 'e.g. KC 128'), inp('fc', 'From airport', 'e.g. YVR'), inp('tc', 'To airport', 'e.g. XIY'),
+              dtBtn('dep', 'Departs → arrives', when), pickPop('dep'), price()]
+            : car ? [inp('company', 'Rental company', 'e.g. Localrent'), inp('ref', 'Car type', 'e.g. SUV, automatic'),
+              dtBtn('dep', 'Pick up', md(f.date) + (f.dep ? ', ' + f.dep : '')), pickPop('dep'), dtBtn('drop', 'Drop off', md(dropDate()) + (f.arr ? ', ' + f.arr : '')), pickPop('drop'),
+              inp('from', 'Pick-up place', 'e.g. Osh airport'), inp('to', 'Drop-off place', 'e.g. Bishkek office'), inp('via', 'Booked via', 'e.g. Direct'), price(), area('notes', 'Notes', 'Insurance, what to bring…')]
+            : [h('label', { class: 'bkm-f' }, h('span', null, 'Type'), h('select', { class: 'input bkm-kind', onchange: e => { f.kind = e.target.value; } }, ...OTHER_TYPES.map(([k, t]) => h('option', { value: k, selected: f.kind === k ? true : null }, t)))),
+              inp('company', 'Company', 'e.g. Uzbekistan Railways'), inp('ref', 'Number', r.k === 'train' ? 'e.g. D2741' : 'Ticket or service'),
+              dtBtn('dep', 'Date and time', when), pickPop('dep'), inp('addr', 'Station or pier', 'e.g. Tashkent Central', 'text', { wide: true }), inp('via', 'Booked via', 'e.g. Official site'), price(),
+              area('notes', 'Notes', 'Seat, platform, luggage…')])];
+        }
+        const sub = r.type === 'stay' ? r.stop + ' · ' + nightsLbl() : [r.x.from_place, r.x.to_place].filter(Boolean).join(' → ') + ' · ' + md(r.d1.date || dayDate(r.idx));
+        box.replaceChildren(h('h2', null, 'Mark as booked'), h('p', { class: 'lead' }, sub), ...body,
+          h('p', { class: 'bkm-pv' }, 'Prices and booking details are only seen by people on this trip. They never go into Carryon or the shared pages.'),
+          h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'btn primary bkm-save', type: 'button', onclick: save }, 'Save booking')));
+      };
+      // the stay's link: what it says (site, name, dates), then the page itself, then the map near the stop
+      const fill = async () => {
+        const p = LISTING.parse(f.url);
+        if (!p.ok) { f.msg = 'That doesn’t look like a link. Check it, or enter the details yourself.'; f.bad = true; return paint(); }
+        f.url = p.url; f.msg = ''; f.bad = false;
+        if (p.site) { f.kind = p.rental ? 'rental' : 'site'; f.site = p.site; }
+        if (p.name) f.name = p.name;
+        if (p.checkin) { const a = diffDays(dayDate(first), p.checkin), n = diffDays(p.checkin, p.checkout); if (a >= 0 && a < r.S.s.n) { f.start = a; f.n = Math.max(1, Math.min(r.S.s.n - a, n)); } }
+        f.busy = true; paint();
+        let page = null;
+        try {
+          const late = new Promise(res => setTimeout(() => res({ data: null, error: 'slow' }), 15000));
+          const { data, error } = await Promise.race([sb.functions.invoke('parse-listing', { body: { url: p.url } }), late]);
+          if (!error && data && data.found) page = data;
+        } catch (e) { /* not deployed or blocked: the link is enough */ }
+        let near = null;
+        if ((!page || !page.address) && f.kind !== 'rental') { const nm = (page && page.name) || f.name, at = placeAt()[r.stop]; if (nm && at) near = await PLACES.findNear(nm + ', ' + r.stop, at, 40) || await PLACES.findNear(nm, at, 40); }
+        f.busy = false;
+        if (near && near.address) { f.address = near.address; f.lat = near.lat; f.lng = near.lng; }
+        if (page) { if (page.name) f.name = page.name; if (page.address && f.kind !== 'rental') f.address = page.address; if (page.cin) f.cin = page.cin; if (page.cout) f.cout = page.cout; if (page.lat != null) { f.lat = page.lat; f.lng = page.lng; } }
+        f.msg = page ? 'Filled in from the link: the site, the name and the dates. Check them before you save.' : near && near.address ? 'The page couldn’t be read, so the address is from the map. Check it before you save.' : 'Read what the link says. Check the rest before you save.';
+        paint();
+      };
+      const save = async () => {
+        const btn = box.querySelector('.bkm-save'); if (btn) btn.disabled = true;
+        const again = () => { if (btn) btn.disabled = false; };
+        if (r.type === 'stay') {
+          const name = (f.name || '').trim().slice(0, 200);
+          if (!name) { again(); toast('Add the place’s name.', true); const el = box.querySelector('.bkm-name'); if (el) el.focus(); return; }
+          if (f.price && priceOf(f.price) == null) { again(); return toast('Enter a price as a number, like 120.', true); }
+          const site = f.kind === 'site' ? f.site || 'Booking.com' : f.kind === 'rental' ? f.site || 'Airbnb' : f.kind === 'direct' ? 'Direct' : f.kind === 'camping' ? 'Camping' : 'Other';
+          const addr = f.kind === 'rental' ? '' : (f.address || '').trim().slice(0, 300);
+          let lat = f.lat != null ? f.lat : null, lng = f.lng != null ? f.lng : null;
+          if (addr && lat == null) { const at = placeAt()[r.stop]; const hit = at ? await PLACES.findNear(addr, at, 60) : null; lat = hit ? hit.lat : null; lng = hit ? hit.lng : null; }
+          const row = Object.assign({ trip_id: T.id, status: 'booked', kind: f.kind, name, address: addr || null, booked_via: site.slice(0, 60), place: r.stop, check_in_time: f.cin || null, check_out_time: f.cout || null, lat, lng },
+            stayRowOf(r.S, { start: f.start, n: f.n }));
+          setSave('saving', 'Saving…');
+          let err = await clearNights(r.S, r.stays, f.start, f.n, r.id), id = r.id;
+          if (!err) { const res = r.id ? await sb.from('stays').update(row).eq('id', r.id).select().single() : await sb.from('stays').insert(row).select().single(); err = res.error; if (res.data) id = res.data.id; }
+          if (!err && id) { const lp = LISTING.parse(f.url); err = (await sb.from('booking_private').upsert({ trip_id: T.id, booking_type: 'stay', booking_id: id, listing_url: (f.kind === 'site' || f.kind === 'rental') && lp.ok ? lp.url : null,
+            contact: f.kind === 'direct' ? (f.contact || '').trim().slice(0, 200) || null : null, notes: (f.notes || '').trim().slice(0, 2000) || null, price: priceOf(f.price) }, { onConflict: 'booking_type,booking_id' })).error; }
+          if (err) { again(); setSave('error', 'Not saved'); return toast('Couldn’t save the stay: ' + errText(err), true); }
+          close(); await reloadBookings(); setSave('saved', 'All changes saved'); toast(name + ' · ' + plural(f.n, 'night') + ' booked'); return bkRedraw();
+        }
+        if (sec === 'flights' && ((f.fc && !codeOf(f.fc)) || (f.tc && !codeOf(f.tc)))) { again(); return toast('Use the airports’ 3-letter codes, like YVR.', true); }
+        if (f.price && priceOf(f.price) == null) { again(); return toast('Enter a price as a number, like 120.', true); }
+        const s = (v, n) => (v || '').trim().slice(0, n) || null;
+        const patch = { status: 'booked', kind: sec === 'other' ? f.kind : x.kind, company: s(f.company, 120), ref: s(f.ref, 40), date: f.date, departs: f.dep || null, arrives: f.arr || null, arrive_days: f.plus || 0 };
+        if (sec === 'flights') Object.assign(patch, { from_code: codeOf(f.fc), to_code: codeOf(f.tc) });
+        if (sec === 'cars') Object.assign(patch, { from_place: s(f.from, 120), to_place: s(f.to, 120) });
+        if (sec !== 'flights') patch.booked_via = s(f.via, 120);
+        if (sec === 'other') patch.address = s(f.addr, 300);
+        close();
+        const id = await bkWrite(r, patch, { price: priceOf(f.price), notes: sec === 'flights' ? privOf('transfer', r.id).notes || null : s(f.notes, 2000) },
+          (sec === 'flights' ? 'Flight' : sec === 'cars' ? 'Rental car' : (OTHER_TYPES.find(o => o[0] === f.kind) || [0, 'Transfer'])[1]) + ' booked');
+        void id;
+      };
+      paint();
+    });
+  }
+
+  /* ───── the Bookings page ───── */
   function bookingsTab() {
     const rows = bookingRows(), stats = bookingStats(rows), dated = !!tripData.trip.start_date;
     const K = BK_KINDS.find(k => k.key === bkView);
-    return K ? bookingsKind(stats.find(s => s.key === K.key)) : bookingsHome(stats, dated);
+    return K ? bookingsKind(stats.find(s => s.key === K.key), dated) : bookingsHome(stats, dated);
   }
   function bookingsHome(stats, dated) {
     const sum = k => stats.reduce((x, s) => x + s[k], 0), att = sum('att'), total = sum('total');
@@ -3074,53 +3337,202 @@
       h('span', { class: 'bkc-big' }, h('b', null, String(s.b)), h('span', null, '/' + s.n), ' booked'),
       h('span', { class: 'bkc-bar', 'aria-hidden': 'true' }, h('i', { style: { width: (s.n ? Math.round(100 * s.b / s.n) : 0) + '%' } })),
       h('span', { class: 'bkc-l' }, [s.todo ? s.todo + ' to book' : '', s.arr ? s.arr + ' on arrival' : ''].filter(Boolean).join(' · ') || (s.n ? 'All booked' : 'Nothing here yet')),
-      s.att ? h('span', { class: 'bkc-w' }, h('span', { class: 'bk-wi', 'aria-hidden': 'true' }, '!'), s.att + (s.att === 1 ? ' needs' : ' need') + ' attention') : null,
+      s.att ? h('span', { class: 'bkcal-w' }, h('span', { class: 'bk-wi', 'aria-hidden': 'true' }, '!'), s.att + (s.att === 1 ? ' needs' : ' need') + ' attention') : null,
       h('span', { class: 'bkc-l' }, s.total ? money(s.total) + ' booked so far' : 'Nothing paid yet'));
     return h('div', { class: 'bkp' },
       h('div', { class: 'bkp-h' }, h('div', null, h('h1', null, 'Bookings'), h('p', { class: 'bkp-sum' }, line)),
         h('div', { class: 'bkp-tot' }, h('small', null, 'Booked so far'), money(total))),
-      dated ? null : h('div', { class: 'bkp-nod' }, h('span', null, h('b', null, 'No trip dates yet'), h('span', { class: 'muted' }, 'Add dates to mark things booked. Until then, this is what there is to book.')),
-        h('button', { class: 'btn primary small', onclick: () => { editingDates = true; settingStart = true; location.hash = '#/trip/' + tripData.trip.id; } }, 'Add dates')),
+      dated ? null : bkNoDates(),
       h('div', { class: 'bkc-grid' }, stats.map(card)));
   }
-  function bookingsKind(s) {
+  const bkNoDates = () => h('div', { class: 'bkp-nod' }, h('span', null, h('b', null, 'No trip dates yet'), h('span', { class: 'muted' }, 'Add dates to mark things booked. Until then, this is what there is to book.')),
+    h('button', { class: 'btn primary small', onclick: () => { editingDates = true; settingStart = true; location.hash = '#/trip/' + tripData.trip.id; } }, 'Add dates'));
+
+  // the columns of each kind's table, between Status and Info: [heading, width, what's in it]
+  const BK_COLS = {
+    stays: [['Place', 240, 'item:name,address'], ['Check-in', 150, 'd1'], ['Check-out', 170, 'd2']],
+    flights: [['Flight', 170, 'item:ref,company'], ['Origin', 110, 'fc'], ['Destination', 110, 'tc'], ['Date', 190, 'd1']],
+    other: [['Type', 120, 'ty'], ['Service', 170, 'item:ref,company'], ['Origin', 190, 'from,from2'], ['Destination', 190, 'to,to2'], ['Date', 180, 'd1']],
+    cars: [['Company', 200, 'item:company'], ['Origin', 210, 'from,from2'], ['Destination', 210, 'to,to2'], ['Pick-up', 130, 'd1'], ['Drop-off', 160, 'd2']],
+    acts: [['Type', 140, 'ty'], ['Name', 250, 'name'], ['Date', 130, 'd1']] };
+  function bookingsKind(s, dated) {
     const keep = r => bkFilter === 'all' || (bkFilter === 'att' ? r.st === 'att' : bkFilter === 'todo' ? r.st === 'todo' || r.st === 'arr' : r.st === 'ok' || r.st === 'att');
-    const list = s.rows.filter(keep), two = !!s.d2H;
+    const list = s.rows.filter(keep), cols = BK_COLS[s.key];
+    const grid = ['150px', '170px', ...cols.map(c => c[1] + 'px'), '320px', '140px', '100px'].join(' ');
     const seg = h('div', { class: 'bk-seg', role: 'group', 'aria-label': 'Show' }, [['all', 'All'], ['att', 'Needs attention'], ['todo', 'To book'], ['ok', 'Booked']].map(([k, t]) =>
-      h('button', { class: bkFilter === k ? 'on' : '', 'aria-pressed': String(bkFilter === k), onclick: () => { bkFilter = k; bkOpen = null; renderTrip('bookings'); } }, t)));
-    const dash = v => v === '' || v == null ? h('span', { class: 'bkt-na' }, '—') : v;
-    const cell = (main, sub, cls) => h('span', { class: cls || null }, dash(main), sub ? h('span', { class: 'bkt-sub' }, sub) : null);
-    const pill = r => h('span', { class: 'bkt-pill ' + r.st }, r.st === 'att' ? h('span', { class: 'bkt-pi', 'aria-hidden': 'true' }, '!') : null,
-      r.st === 'att' ? (/^Not on a day/.test(r.w) ? 'Booked · not on a day' : 'Booked · dates off') : BK_ST[r.st]);
-    const head = h('div', { class: 'bkt-r bkt-h', role: 'row' }, ['Phase', 'Status', s.typed ? 'Type' : null, s.typed ? s.itemH : null, s.stopH, s.typed ? null : s.itemH, s.d1H, two ? s.d2H : null, 'Info', 'Booked via', 'Price']
-      .filter(Boolean).map((t, k, a) => h('span', { role: 'columnheader', class: k === a.length - 1 ? 'num' : null }, t)));
-    const row = r => {
-      const open = bkOpen === r.key, item = cell(r.st === 'todo' ? '' : r.item, r.item2);
-      const tr = h('div', { class: 'bkt-r' + (r.st === 'att' ? ' att' : '') + (open ? ' open' : ''), role: 'row', tabindex: '0', 'aria-expanded': String(open),
-        onclick: () => { bkOpen = open ? null : r.key; renderTrip('bookings'); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bkOpen = open ? null : r.key; renderTrip('bookings'); } } },
-        h('span', { class: 'bkt-ph' }, h('i', { style: { background: r.col } }), r.ph || '—'),
-        h('span', null, pill(r), r.w ? h('span', { class: 'bkt-w' }, r.w) : null),
-        s.typed ? h('span', { class: 'bkt-ty' }, h('span', { class: 'bkt-tyi' }, svg(r.tyIc)), r.ty) : null,
-        s.typed ? item : null, cell(r.stop, r.stop2), s.typed ? null : item,
-        cell(r.d1, r.d1s), two ? cell(r.d2, r.d2s) : null,
-        cell(r.info, r.info2, 'bkt-inf'), cell(r.via), h('span', { class: 'num' }, dash(r.price != null ? money(r.price) : '')));
-      const det = open ? h('div', { class: 'bkt-det' }, h('div', { class: 'bkt-dg' },
-        r.conf ? h('span', null, h('small', null, 'Confirmation'), r.conf) : null,
-        r.link ? h('span', null, h('small', null, 'Manage'), h('a', { href: r.link, target: '_blank', rel: 'noopener' }, 'Open booking ↗')) : null,
-        !r.conf && !r.link ? h('span', { class: 'muted' }, r.st === 'todo' ? 'Not booked yet. Open its day to book it.' : 'No confirmation details saved.') : null,
-        h('span', { class: 'spacer' }),
-        r.dayId ? h('button', { class: 'btn small', onclick: e => { e.stopPropagation(); openBkDay(r); } }, r.st === 'todo' ? 'Open day to book' : 'Open day') : h('span', { class: 'muted' }, 'Not on a day')),
-        r.conf || r.link ? h('p', { class: 'bkt-pv' }, 'Only people on this trip see these. They never go into Carryon or the shared pages.') : null) : null;
-      return [tr, det];
+      h('button', { class: bkFilter === k ? 'on' : '', 'aria-pressed': String(bkFilter === k), onclick: () => { bkFilter = k; bkPop = null; bkEd = null; bkRedraw(); } }, t)));
+    const open = (r, kind, more) => e => { e.stopPropagation(); bkEd = null; bkPop = bkPop && bkPop.key === r.key && bkPop.kind === kind ? null : Object.assign({ kind, key: r.key }, more || {}); bkRedraw(); };
+    const isOpen = (r, kind) => bkPop && bkPop.key === r.key && bkPop.kind === kind;
+    // a cell's line: plain, or a button that edits it in place
+    const line = (r, f, main, ph) => {
+      const d = r.f[f]; if (!d) return null;
+      const shown = d.show != null ? d.show : d.v, can = bkEditable(r);
+      if (bkEd && bkEd.key === r.key && bkEd.f === f) {
+        const inp = h('input', { class: 'bkf-in', value: d.raw != null ? d.raw : d.v, 'aria-label': d.label, inputmode: f === 'price' ? 'decimal' : null });
+        let done = false;
+        const fin = commit => { if (done) return; done = true; const v = inp.value; bkEd = null; if (commit && v.trim() !== String(d.raw != null ? d.raw : d.v).trim()) bkSaveField(r, f, v); else bkRedraw(); };
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fin(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(false); } });
+        inp.addEventListener('blur', () => fin(true));
+        return h('span', { class: 'bkf-ed', onclick: e => e.stopPropagation() }, h('span', { class: 'bkf-l' }, d.label), inp, h('span', { class: 'bkf-k' }, 'Enter to save · Esc to cancel'));
+      }
+      if (!shown && !main && !can) return null;
+      const txt = shown || (main ? '—' : (ph || 'Add ' + d.label.toLowerCase()));
+      const cls = 'bkf' + (main ? '' : ' sub') + (!shown ? (main ? ' na' : ' empty') : '');
+      if (!can) return h('span', { class: cls }, txt);
+      const go = () => { bkPop = null; bkEd = { key: r.key, f }; bkRedraw(); };
+      return h('span', { class: cls + ' ed', role: 'button', tabindex: '0', 'aria-label': 'Edit ' + d.label.toLowerCase() + (shown ? ': ' + shown : ''),
+        onclick: e => { e.stopPropagation(); go(); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } } }, txt);
     };
-    const cls = 'bkt' + (s.typed ? ' typed' : two ? ' two' : '');
+    const findBtn = r => h('button', { class: 'bkt-find' + (isOpen(r, 'find') ? ' on' : ''), 'data-bkanchor': isOpen(r, 'find') ? '1' : null, 'aria-haspopup': 'menu', 'aria-expanded': String(isOpen(r, 'find')), onclick: open(r, 'find') },
+      'Find', h('span', { 'aria-hidden': 'true' }, isOpen(r, 'find') ? ' ▴' : ' ▾'));
+    const dateCell = (r, k) => {
+      const d = r[k]; if (!d) return h('span');
+      const main = d.date ? md(d.date) : 'Day ' + (d.day + 1), can = dated && d.date && (r.type === 'activity' || bkBooked(r));
+      const on = isOpen(r, 'dt') && bkPop.col === k;
+      const kids = [h('span', { class: 'bkf' }, main), d.sub ? h('span', { class: 'bkf sub' }, d.sub) : null];
+      if (!can) return h('span', null, ...kids);
+      return h('span', null, h('button', { class: 'bkf-dt' + (on ? ' on' : ''), 'data-bkanchor': on ? '1' : null, 'aria-label': 'Change ' + (BK_COLS[s.key].find(c => c[2] === k) || ['date'])[0].toLowerCase() + ': ' + main,
+        onclick: open(r, 'dt', { col: k, date: d.date, t1: d.time || '', t2: d.time2 || '', plus: d.plus || 0, ym: ymOf(d.date) }) }, ...kids));
+    };
+    const tyCell = r => {
+      const can = r.type === 'activity' || r.st === 'todo' || r.st === 'arr', on = isOpen(r, 'ty');
+      const inner = [h('span', { class: 'bkt-tyi' }, svg(r.ty.icon)), r.ty.label, can ? h('span', { class: 'bkt-car', 'aria-hidden': 'true' }, '▾') : null];
+      return h('span', { class: 'bkt-tyc' }, can ? h('button', { class: 'bkt-ty dd' + (on ? ' on' : ''), 'data-bkanchor': on ? '1' : null, 'aria-haspopup': 'menu', 'aria-expanded': String(on), 'aria-label': 'Type: ' + r.ty.label, onclick: open(r, 'ty') }, ...inner)
+        : h('span', { class: 'bkt-ty' }, ...inner));
+    };
+    const cell = (r, spec) => {
+      if (spec === 'd1' || spec === 'd2') return dateCell(r, spec);
+      if (spec === 'ty') return tyCell(r);
+      const item = spec.startsWith('item:'), fs = spec.replace('item:', '').split(',');
+      if (item && r.st === 'todo' && r.type !== 'activity') return h('span', null, findBtn(r));
+      return h('span', { class: item ? 'bkt-item' : null }, line(r, fs[0], true), fs[1] ? line(r, fs[1], false) : null, item && r.nn ? h('span', { class: 'bkf sub nn' }, r.nn) : null);
+    };
+    const pill = r => {
+      const on = isOpen(r, 'st'), lbl = r.st === 'att' ? (r.w === BK_GONE ? 'Booked · not on a day' : 'Booked · dates off') : BK_ST[r.st];
+      return h('button', { class: 'bkt-pill ' + r.st + (on ? ' on' : ''), 'data-bkanchor': on ? '1' : null, 'aria-haspopup': 'menu', 'aria-expanded': String(on), 'aria-label': 'Status: ' + lbl, onclick: open(r, 'st') },
+        r.st === 'att' ? h('span', { class: 'bkt-pi', 'aria-hidden': 'true' }, '!') : null, lbl, h('span', { class: 'bkt-car', 'aria-hidden': 'true' }, '▾'));
+    };
+    const head = h('div', { class: 'bkt-r bkt-h', role: 'row', style: { gridTemplateColumns: grid } },
+      ['Phase · stop', 'Status', ...cols.map(c => c[0]), 'Info', 'Booked via', 'Price'].map((t, k, a) => h('span', { role: 'columnheader', class: k === a.length - 1 ? 'num' : null }, t)));
+    const row = r => h('div', { class: 'bkt-r' + (r.st === 'att' ? ' att' : ''), role: 'row', 'data-key': r.key, style: { gridTemplateColumns: grid } },
+      h('span', { class: 'bkt-ph' }, h('i', { style: { background: r.col } }), h('span', null, r.ph || '—', r.stop ? h('span', { class: 'bkt-stp' }, r.stop) : null)),
+      h('span', { class: 'bkt-stc' }, pill(r), r.w ? h('span', { class: 'bkt-w' }, r.w) : null),
+      ...cols.map(c => cell(r, c[2])),
+      h('span', { class: 'bkt-inf' }, s.lead ? line(r, s.lead, false) : null, line(r, 'notes', !(s.lead && r.f[s.lead] && r.f[s.lead].v))),
+      h('span', null, line(r, 'via', true)), h('span', { class: 'num' }, line(r, 'price', true)));
+    const add = s.key === 'acts' ? h('div', { class: 'bkt-add' }, h('button', { class: 'bkt-addb', onclick: () => bkAddActivity() }, h('span', { 'aria-hidden': 'true' }, '+'), ' Add activity')) : null;
+    const wrap = h('div', { class: 'bkt-wrap', onscroll: e => { bkSX = e.target.scrollLeft; bkPlace(); } }, h('div', { class: 'bkt', role: 'table', 'aria-label': s.name },
+      head, list.length ? list.map(row) : h('div', { class: 'bkt-empty' }, s.key === 'acts' && !s.rows.length ? 'No activities yet. Add tickets, tours, classes or a table somewhere good.' : 'Nothing here.'),
+      add, h('div', { class: 'bkt-r bkt-f', role: 'row', style: { gridTemplateColumns: grid } }, h('span', { class: 'bkt-fl' }, s.b ? 'Booked so far, ' + bkUnits(s, s.b) : 'Nothing booked yet'), h('span', { class: 'num' }, h('b', null, s.total ? money(s.total) : '')))));
+    const pr = list.find(r => bkPop && r.key === bkPop.key) || s.rows.find(r => bkPop && r.key === bkPop.key);
+    setTimeout(() => { const w = document.querySelector('.bkt-wrap'); if (w) w.scrollLeft = bkSX; bkPlace(); const ed = document.querySelector('.bkf-in'); if (ed && document.activeElement !== ed) { ed.focus(); ed.select(); } }, 0);
     return h('div', { class: 'bkp' },
       h('a', { class: 'bk-back', href: bkHash(null) }, '‹ Bookings'),
       h('h1', null, s.name),
+      dated ? null : bkNoDates(),
       h('div', { class: 'bkp-bar' }, seg, h('span', { class: 'spacer' }), h('span', { class: 'bkp-sum' }, [s.b ? s.b + ' booked' : '', s.todo ? s.todo + ' to book' : '', s.arr ? s.arr + ' on arrival' : ''].filter(Boolean).join(' · ') || 'Nothing here yet')),
-      h('div', { class: 'bkt-wrap' }, h('div', { class: cls, role: 'table', 'aria-label': s.name },
-        head, list.length ? list.map(row) : h('div', { class: 'bkt-empty' }, 'Nothing here.'),
-        h('div', { class: 'bkt-r bkt-f', role: 'row' }, h('span', { class: 'bkt-fl' }, s.total ? 'Booked so far, ' + plural(s.b, s.unit) : 'Nothing booked yet'), h('span', { class: 'num' }, h('b', null, s.total ? money(s.total) : ''))))));
+      wrap, pr ? bkPopFor(pr, s, dated) : null);
+  }
+  // the open menu, under the button that opened it (placed after drawing, so it isn't cut off by the table)
+  function bkPopFor(r, s, dated) {
+    const p = bkPop, stop = e => e.stopPropagation();
+    const item = (label, fn, cls, on) => h('button', { class: 'bkm-o' + (cls ? ' ' + cls : '') + (on ? ' on' : ''), role: 'menuitem', onclick: e => { e.stopPropagation(); fn(); } }, label);
+    let body;
+    if (p.kind === 'st') {
+      const act = r.type === 'activity', booked = act ? isBooked(r.x) : bkBooked(r);
+      body = [booked ? item('Booked', () => { bkPop = null; bkRedraw(); }, '', true) : null,
+        item('To book', () => bkStatus(r, 'todo'), '', r.st === 'todo'), item('Book on arrival', () => bkStatus(r, 'arr'), '', r.st === 'arr'),
+        !booked ? (dated ? item(act ? 'Booked' : 'Mark as booked…', () => bkStatus(r, 'ok'), 'dk') : h('span', { class: 'bkm-nod' }, 'Add trip dates to mark it booked.')) : null,
+        act ? item('Remove activity', () => bkRemoveActivity(r), 'red') : null];
+    } else if (p.kind === 'find') {
+      if (r.type === 'stay') body = [h('span', { class: 'bkm-h' }, 'Search filled in'), ...LISTING.searches(r.stop, r.find.ci, r.find.co).map(x => h('a', { class: 'bkm-o', role: 'menuitem', href: x.href, target: '_blank', rel: 'noopener' }, h('span', null, x.name), h('span', { class: 'bkm-x', 'aria-hidden': 'true' }, '↗')))];
+      else {
+        const country = (placeAt()[r.stop] || {}).country || ((tripData.places || []).find(q => q.name === r.stop) || {}).country || '';
+        const sites = LISTING.transferSites(r.k, country, r.find.from, r.find.to, r.find.date);
+        body = [h('span', { class: 'bkm-h' }, 'Suggested for ' + sites.region), ...sites.sites.map(x => h('a', { class: 'bkm-o', role: 'menuitem', href: x.href, target: '_blank', rel: 'noopener' },
+          h('span', { class: 'bkm-ot' }, h('span', null, x.name), h('span', { class: 'bkm-os' }, x.sub)), h('span', { class: 'bkm-x', 'aria-hidden': 'true' }, '↗')))];
+      }
+    } else if (p.kind === 'ty') {
+      const opts = r.type === 'activity' ? ACT_TYPES.map(t => [t, t]) : OTHER_TYPES;
+      body = opts.map(([v, t]) => item(t, () => { bkPop = null; if (v === r.ty.v) return bkRedraw(); bkWrite(r, { kind: v }); }, '', v === r.ty.v));
+    } else if (p.kind === 'dt') {
+      const d = r[p.col], car = r.sec === 'cars', two = r.type === 'transfer' && !car;
+      const save = () => {
+        const v = p, patch = {};
+        if (r.type === 'stay') {
+          const ci = p.col === 'd1' ? v.date : r.x.check_in_date, co = p.col === 'd2' ? v.date : r.x.check_out_date;
+          if (!(co > ci)) return toast('Check-out has to be after check-in.', true);
+          Object.assign(patch, p.col === 'd1' ? { check_in_date: v.date, check_in_time: v.t1 || null } : { check_out_date: v.date, check_out_time: v.t1 || null }, { nights: diffDays(ci, co) });
+        } else if (r.type === 'activity') {
+          const day = tripData.days.find(dd => tripData.trip.start_date && dayDate(dd.idx) === v.date);
+          Object.assign(patch, { date: v.date, starts: v.t1 || null }, day ? { day_id: day.id, place: day.location || r.x.place } : {});
+        } else if (car) {
+          const x = r.x, drop = LAYOUT.dateAt(x.date, x.arrive_days || 0);
+          if (p.col === 'd1') Object.assign(patch, { date: v.date, departs: v.t1 || null, arrive_days: Math.max(0, diffDays(v.date, drop)) });
+          else { if (v.date < x.date) return toast('Drop-off can’t be before pick-up.', true); Object.assign(patch, { arrives: v.t1 || null, arrive_days: diffDays(x.date, v.date) }); }
+        } else Object.assign(patch, { date: v.date, departs: v.t1 || null, arrives: v.t2 || null, arrive_days: v.plus || 0 });
+        bkPop = null; bkWrite(r, patch);
+      };
+      const rd = () => { const el = document.querySelector('.bk-pop'); if (el) { el.replaceWith(bkPopFor(r, s, dated)); bkPlace(); } };
+      const plan = r.type === 'stay' ? dayDate(p.col === 'd2' ? r.idx + r.n : r.idx) : car && p.col === 'd2' ? dayDate(r.idx + (r.x.arrive_days || 0)) : dated && r.dayId ? dayDate(r.idx) : null;
+      body = [bkCal({ ym: p.ym, sel: p.date, plan, month: v => { p.ym = v; rd(); }, pick: v => { p.date = v; rd(); } }),
+        h('div', { class: 'bkm-tt' }, h('label', null, h('span', null, d.tl || 'Departs'), h('input', { class: 'input bkdt-t1', type: 'time', value: p.t1, oninput: e => { p.t1 = e.target.value; } })),
+          two ? h('span', { class: 'bkm-ar', 'aria-hidden': 'true' }, '→') : null,
+          two ? h('label', null, h('span', null, 'Arrives'), h('input', { class: 'input bkdt-t2', type: 'time', value: p.t2, oninput: e => { p.t2 = e.target.value; } })) : null),
+        two ? h('label', { class: 'bkm-nx' }, h('input', { type: 'checkbox', checked: p.plus ? true : null, onchange: e => { p.plus = e.target.checked ? Math.max(1, p.plus) : 0; } }), 'Arrives the next day (+1)') : null,
+        h('div', { class: 'bkm-cb' }, h('button', { class: 'btn small', onclick: e => { e.stopPropagation(); bkPop = null; bkRedraw(); } }, 'Cancel'), h('button', { class: 'btn small primary bkdt-save', onclick: e => { e.stopPropagation(); save(); } }, 'Save'))];
+    }
+    return h('div', { class: 'bk-pop ' + p.kind, role: p.kind === 'dt' ? 'dialog' : 'menu', 'aria-label': p.kind === 'dt' ? 'Date and time' : null, 'data-align': p.kind === 'dt' ? 'right' : null, onclick: stop }, ...body);
+  }
+  function bkPlace() {
+    const pop = document.querySelector('.bk-pop'), a = document.querySelector('[data-bkanchor]'); if (!pop) return;
+    if (!a) { pop.style.display = 'none'; return; }
+    const r = a.getBoundingClientRect(), w = pop.offsetWidth, ht = pop.offsetHeight, wrap = document.querySelector('.bkt-wrap'), wr = wrap && wrap.getBoundingClientRect();
+    const pinned = a.closest('.bkt-stc, .bkt-ph'), edge = wr ? wr.left + 14 + 150 + 14 + 170 : 0;   // scrolled under Phase and Status, or out of the table: hide it
+    if (wr && !pinned && (r.left < edge - 10 || r.left > wr.right - 20)) { pop.style.visibility = 'hidden'; return; }
+    pop.style.visibility = '';
+    let left = pop.dataset.align === 'right' ? r.right - w : r.left; left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+    let top = r.bottom + 6; if (top + ht > window.innerHeight - 8 && r.top - ht - 6 > 8) top = r.top - ht - 6;
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+  }
+  window.addEventListener('scroll', () => { if (bkPop) bkPlace(); }, { passive: true });
+  window.addEventListener('resize', () => { if (bkPop) bkPlace(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && bkPop && !document.querySelector('.scrim')) { bkPop = null; bkRedraw(); } });
+
+  /* ───── activities: add one on a day, or remove it ───── */
+  function bkAddActivity() {
+    const dated = !!tripData.trip.start_date, L = currentLayout(), days = [];
+    let k = 0; L.phases.forEach(q => q.days.forEach(d => { days.push({ id: d.id, idx: k, place: d.location || '' }); k++; }));
+    if (!days.length) return;
+    modal((box, close) => {
+      box.classList.add('bkm');
+      const daySel = h('select', { class: 'input bka-day', 'aria-label': 'Day' }, ...days.map(d => h('option', { value: d.id }, (dated ? wd(dayDate(d.idx)) + ', ' + md(dayDate(d.idx)) : 'Day ' + (d.idx + 1)) + (d.place ? ' · ' + d.place : ''))));
+      const ty = h('select', { class: 'input bka-type', 'aria-label': 'Type' }, ...ACT_TYPES.map(t => h('option', { value: t }, t)));
+      const name = h('input', { class: 'input bka-name', placeholder: 'e.g. Mogao Caves timed entry', maxlength: 200 });
+      const loc = h('input', { class: 'input bka-loc', placeholder: 'e.g. Mogao Grottoes Visitor Centre', maxlength: 300 });
+      const field = (label, el, wide) => h('label', { class: 'bkm-f' + (wide ? ' w' : '') }, h('span', null, label), el);
+      const go = async () => {
+        if (!name.value.trim()) { toast('Give the activity a name.', true); return name.focus(); }
+        const d = days.find(x => x.id === daySel.value);
+        setSave('saving', 'Saving…');
+        const { error } = await sb.from('activities').insert({ trip_id: tripData.trip.id, day_id: d.id, place: d.place || null, kind: ty.value, name: name.value.trim().slice(0, 200),
+          location: loc.value.trim().slice(0, 300) || null, status: 'to book', date: dated ? dayDate(d.idx) : null });
+        if (error) { setSave('error', 'Not saved'); return toast('Couldn’t add it: ' + errText(error), true); }
+        close(); await reloadBookings(); setSave('saved', 'All changes saved'); toast(name.value.trim() + ' added'); bkRedraw();
+      };
+      box.append(h('h2', null, 'Add activity'), h('p', { class: 'lead' }, 'Tickets, a tour, a class or a table somewhere good. Mark it booked when it is.'),
+        h('div', { class: 'bkm-g' }, field('Name', name, true), field('Day', daySel), field('Type', ty), field('Place', loc, true)),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary bka-go', onclick: go }, 'Add activity')));
+    });
+  }
+  function bkRemoveActivity(r) {
+    bkPop = null; bkRedraw();
+    confirmBox('Remove ' + (r.x.name || 'this activity') + '?', 'It comes off the trip, with its details and price.', 'Remove', async () => {
+      const { error } = await sb.from('activities').delete().eq('id', r.id);
+      if (error) return toast('Couldn’t remove it: ' + errText(error), true);
+      await sb.from('booking_private').delete().eq('booking_type', 'activity').eq('booking_id', r.id);
+      await reloadBookings(); toast('Activity removed'); bkRedraw();
+    }, true);
   }
 
   function deleteTrip() {
@@ -3148,8 +3560,8 @@
     const hash = location.hash;
     if (/access_token=|error_code=|type=magiclink/.test(hash)) return;   // the auth library is reading the link
     if (!session) { signInView(); return; }
-    const m = hash.match(/^#\/trip\/([0-9a-f-]{36})(?:\/(phases|itinerary|bookings)(?:\/(stays|flights|other|cars))?)?$/i);
-    if (m && m[2] === 'bookings') { const v = m[3] || null; if (v !== bkView) { bkFilter = 'all'; bkOpen = null; app.dataset.tab = ''; } bkView = v; }
+    const m = hash.match(/^#\/trip\/([0-9a-f-]{36})(?:\/(phases|itinerary|bookings)(?:\/(stays|flights|other|cars|acts))?)?$/i);
+    if (m && m[2] === 'bookings') { const v = m[3] || null; if (v !== bkView) { bkFilter = 'all'; bkPop = null; bkEd = null; bkSX = 0; app.dataset.tab = ''; } bkView = v; }
     if (m && m[2] === 'phases') { history.replaceState(null, '', '#/trip/' + m[1]); tripView(m[1], 'planner'); }   // old Phases tab → Planner
     else if (m) tripView(m[1], m[2] || 'planner');
     else { tripData = null; tripsView(); }

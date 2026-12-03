@@ -84,7 +84,9 @@ try:
         ok('3 months' in page.inner_text('.len-pill.months') and page.is_enabled(nxt), 'months counter inside the pill; Next ready')
         page.click('.seg-btn:has-text("Yes, I do")')
         ok(page.is_disabled(nxt) and page.is_visible('.rp-pop') and not page.is_visible('.len-pill') and not page.is_visible('.fp:has-text("Spring")'), 'Yes opens the range calendar, lengths and seasons hidden')
-        for _ in range(5): page.click('.rp-nav[aria-label="Next month"]')
+        for _ in range(12):   # to April 2027, from whatever month it is now
+            if page.query_selector('.rp-d[data-v="2027-04-05"]'): break
+            page.click('.rp-nav[aria-label="Next month"]')
         page.click('.rp-d[data-v="2027-04-05"]')
         ok('Now pick your last day' in page.inner_text('.rp-hd') and page.is_disabled('.rp-d[data-v="2027-04-04"]'), 'first tap = start; days before it are off')
         page.hover('.rp-d[data-v="2027-04-18"]')
@@ -740,7 +742,7 @@ try:
         ok(True, 'trip deleted')
 
 
-        # 11. Bookings page (wireframes 27–27d): cards, a kind's table, details, Open day, prices in the forms
+        # 11. Bookings page (wireframes 27–27h): cards, each kind's table, the status menu, editing in place, Mark as booked, activities
         page.evaluate(r"""
 (() => {
   const db = JSON.parse(localStorage.getItem('fake:db') || 'null') || { trips: [], days: [], phases: [] };
@@ -761,51 +763,117 @@ try:
   db.booking_private = (db.booking_private || []).filter(x => x.trip_id !== T).concat([
     { id: 'pv1', trip_id: T, booking_type: 'stay', booking_id: 'st-xian', confirmation_no: '8XK2QP', price: 312 },
     { id: 'pv2', trip_id: T, booking_type: 'transfer', booking_id: 'xf-train', confirmation_no: 'E40417822', notes: 'Car 6, seat 12F', price: 74.5 } ]);
+  db.activities = (db.activities || []).filter(x => x.trip_id !== T).concat([
+    { id: 'ac1', trip_id: T, day_id: 'd1', status: 'booked', kind: 'Tickets', name: 'Terracotta Army entry', place: 'Xi’an', location: 'Museum gate 1', date: at(1), starts: '08:30', booked_via: 'Official site' },
+    { id: 'ac2', trip_id: T, day_id: 'd6', status: 'to book', kind: 'Tour', name: 'Sulaiman-Too walk', place: 'Osh', date: at(6) } ]);
+  db.booking_private.push({ id: 'pv3', trip_id: T, booking_type: 'activity', booking_id: 'ac1', price: 40, notes: 'Bring passport' });
   localStorage.setItem('fake:db', JSON.stringify(db));
 })();
 """)
         T = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-        page.goto('about:blank'); page.goto(U + '#/trip/' + T + '/bookings'); page.wait_for_selector('.bkc-grid')
+        fdb = lambda: page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        def bkgo(v):
+            page.goto('about:blank'); page.goto(U + '#/trip/' + T + '/bookings' + ('/' + v if v else '')); page.wait_for_selector('.bkt' if v else '.bkc-grid')
+        bkgo('')
         sm, tot = page.inner_text('.bkp-sum'), page.inner_text('.bkp-tot')
-        ok('3 booked' in sm and '3 to book' in sm and '1 on arrival' in sm and '2 need attention' in sm and 'CA$ 386.50' in tot, f'Bookings: the count line and the total booked ({sm!r} {tot!r})')
+        ok('4 booked' in sm and '4 to book' in sm and '1 on arrival' in sm and '2 need attention' in sm and 'CA$ 426.50' in tot, f'Bookings: the count line and the total booked ({sm!r} {tot!r})')
         cards = [c.inner_text().replace('\n', ' ') for c in page.query_selector_all('.bkc')]
-        ok(len(cards) == 4 and 'Stays' in cards[0] and '1 /4 booked' in cards[0].replace('1/4', '1 /4') and '1 needs attention' in cards[0] and 'CA$ 312 booked so far' in cards[0]
-           and 'Flights' in cards[1] and '1 to book' in cards[1] and 'Car rentals' in cards[3] and 'Nothing here yet' in cards[3], f'a card for each kind ({cards})')
+        ok(len(cards) == 5 and 'Stays' in cards[0] and '1 needs attention' in cards[0] and 'CA$ 312 booked so far' in cards[0]
+           and 'Flights' in cards[1] and '1 to book' in cards[1] and 'Car rentals' in cards[3] and 'Nothing here yet' in cards[3] and 'Activities' in cards[4] and 'CA$ 40' in cards[4], f'a card for each kind, activities too ({cards})')
         ok(page.inner_text('.fnav .fn.on') == 'Bookings', 'Bookings is on in the bottom nav')
         page.screenshot(path=str(SHOTS / '15-bookings.png'))
         page.click('.bkc:has-text("Stays")'); page.wait_for_selector('.bkt')
-        rows = page.query_selector_all('.bkt-r[tabindex]')
+        rows = page.query_selector_all('.bkt-r[data-key]')
         ok(page.evaluate('location.hash').endswith('/bookings/stays') and len(rows) == 4 and 'Check-in is Apr 2' in rows[0].inner_text() and 'Bell Tower Hotel' in rows[0].inner_text()
-           and 'To book' in rows[2].inner_text() and 'Zhangye' in rows[2].inner_text() and 'Book on arrival' in rows[3].inner_text(), 'Stays: a row per stay and per run of nights with none, in trip order')
+           and 'To book' in rows[2].inner_text() and 'Zhangye' in rows[2].inner_text() and rows[2].query_selector('.bkt-find') and 'Book on arrival' in rows[3].inner_text(), 'Stays: a row per stay and per run of nights with none, in trip order; Find on the ones to book')
+        ok(page.evaluate("getComputedStyle(document.querySelector('.bkt-r[data-key] > :nth-child(2)')).position") == 'sticky', 'Phase and Status stay put when the table scrolls')
         page.click('.bk-seg button:has-text("Needs attention")'); page.wait_for_timeout(200)
-        ok(len(page.query_selector_all('.bkt-r[tabindex]')) == 1 and 'Booked · dates off' in page.inner_text('.bkt-r[tabindex]'), 'the Needs attention filter')
+        ok(len(page.query_selector_all('.bkt-r[data-key]')) == 1 and 'Booked · dates off' in page.inner_text('.bkt-r[data-key]'), 'the Needs attention filter')
+        page.click('.bk-seg button:has-text("All")'); page.wait_for_timeout(200)
         page.screenshot(path=str(SHOTS / '15a-stays.png'))
-        page.click('.bk-back'); page.wait_for_selector('.bkc-grid'); page.click('.bkc:has-text("Bus, train")'); page.wait_for_selector('.bkt.typed')
+        page.click('.bkt-r:has-text("Zhangye") .bkt-find'); page.wait_for_selector('.bk-pop.find')
+        ok('Booking.com' in page.inner_text('.bk-pop') and 'checkin=2027-04-03' in page.get_attribute('.bk-pop a >> nth=0', 'href'), 'Find opens booking sites with the stop and its nights')
+        page.click('h1'); page.wait_for_timeout(200)
+        ok(not page.query_selector('.bk-pop'), 'a click outside closes the menu')
+        # Mark as booked: a stay
+        page.click('.bkt-r:has-text("Zhangye") .bkt-pill'); page.click('.bk-pop .bkm-o:has-text("Mark as booked")'); page.wait_for_selector('.modal.bkm')
+        ok(not page.query_selector('.bk-pop') and 'Zhangye · Apr 3 – Apr 6 · 3 nights' in page.inner_text('.modal .lead') and not page.query_selector('.modal >> text=Confirmation'), 'Mark as booked: a form, the stop and its nights, no confirmation number')
+        page.fill('.bkm-name', 'Danxia Inn'); page.fill('.bkm-price', '198'); page.fill('.bkm-notes', 'Breakfast included'); page.click('.bkm-save'); page.wait_for_timeout(1200)
+        db = fdb(); sy = [x for x in db['stays'] if x.get('name') == 'Danxia Inn']
+        pv = sy and [x for x in db['booking_private'] if x['booking_id'] == sy[0]['id']][0]
+        ok(sy and sy[0]['status'] == 'booked' and sy[0]['nights'] == 3 and pv['price'] == 198 and pv['notes'] == 'Breakfast included', 'the stay is booked with its price and notes')
+        ok('Danxia Inn' in page.inner_text('.bkt') and 'Breakfast included' in page.inner_text('.bkt'), 'the table follows')
+        # edit in place, with a label
+        page.click('.bkt-r:has-text("Danxia") .bkt-item .bkf.ed >> nth=0'); page.wait_for_selector('.bkf-in')
+        ok(page.text_content('.bkf-l') == 'Place name' and 'Enter to save' in page.inner_text('.bkf-ed'), 'a booked cell edits in place, with its label')
+        page.fill('.bkf-in', 'Danxia Courtyard Inn'); page.keyboard.press('Enter'); page.wait_for_timeout(900)
+        ok(any(x.get('name') == 'Danxia Courtyard Inn' for x in fdb()['stays']), 'Enter saves it')
+        page.click('.bkt-r:has-text("Danxia") .bkt-item .bkf.ed >> nth=0'); page.fill('.bkf-in', 'Something else'); page.keyboard.press('Escape'); page.wait_for_timeout(300)
+        ok(not any(x.get('name') == 'Something else' for x in fdb()['stays']) and not page.query_selector('.bkf-in'), 'Esc cancels')
+        # Book on arrival keeps the details; To book then asks first and removes them
+        page.click('.bkt-r:has-text("Danxia") .bkt-pill'); page.click('.bk-pop .bkm-o:has-text("Book on arrival")'); page.wait_for_timeout(900)
+        sy = [x for x in fdb()['stays'] if x.get('name') == 'Danxia Courtyard Inn']
+        ok(sy and sy[0]['status'] == 'on arrival' and not page.query_selector('.modal'), 'Book on arrival keeps the details, with no warning')
+        page.click('.bkt-r:has-text("Danxia") .bkt-pill'); page.click('.bk-pop .bkm-o:has-text("To book")'); page.wait_for_selector('.modal.ask')
+        ok('Change to not booked?' in page.inner_text('.modal') and 'booking site, price and notes' in page.inner_text('.modal'), 'To book from a row with details warns first')
+        page.click('.modal .btn.danger'); page.wait_for_timeout(1000)
+        ok(not [x for x in fdb()['stays'] if x.get('name') == 'Danxia Courtyard Inn'] and len(page.query_selector_all('.bkt-r:has-text("Zhangye") .bkt-find')) == 1, 'Remove booking: the nights are to book again')
+        # bus, train, ferry & other
+        bkgo('other')
         tx = page.inner_text('.bkt')
-        ok('Train' in tx and 'D2741' in tx and 'Xi’an North station' in tx and 'CA$ 74.50' in tx and 'Booked · not on a day' in tx and 'Zhangye → Dunhuang' in tx, f'Bus, train, ferry & other: type, service, the booking not on a day ({tx[:300]!r})')
-        page.click('.bkt-r[tabindex] >> nth=0'); page.wait_for_selector('.bkt-det')
-        ok('E40417822' in page.inner_text('.bkt-det') and 'never go into Carryon' in page.inner_text('.bkt-det'), 'a row opens its confirmation number')
-        page.click('.bkt-det button:has-text("Open day")'); page.wait_for_selector('.dpan .xf-b')
-        ok(page.evaluate('location.hash') == '#/trip/' + T and 'Apr 3' in page.inner_text('.dpan'), 'Open day goes to the day in the Planner')
-        page.click('.dpan .xf-b .dp-edit'); page.wait_for_selector('.dpan .xf-price')
-        ok(page.input_value('.dpan .xf-price') == '74.5' and page.input_value('.dpan .xf-via') == 'Trip.com' and page.input_value('.dpan .xf-addr') == 'Xi’an North station', 'the transfer form has price, booked via and the station')
-        page.fill('.dpan .xf-price', '80'); page.click('.dpan .xf-form .btn.primary'); page.wait_for_timeout(1500)
-        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
-        pv = [x for x in db['booking_private'] if x['booking_type'] == 'transfer' and x['booking_id'] == 'xf-train'][0]; xt = [x for x in db['transfers'] if x['id'] == 'xf-train'][0]
-        ok(pv['price'] == 80 and xt['booked_via'] == 'Trip.com' and xt['address'] == 'Xi’an North station' and xt['ref'] == 'D2741', f'the price is saved with the private details ({pv} {xt.get("booked_via")})')
-        page.click('.dpan .bk-b'); page.click('.dpan .bk-mark'); page.wait_for_selector('.dpan .sf')
-        if page.query_selector('.dpan .sf-tog') and not page.query_selector('.dpan .sf-price'): page.click('.dpan .sf-tog')
-        page.fill('.dpan .sf-name', 'Danxia Inn'); page.fill('.dpan .sf-price', '198'); page.click('.dpan .sf .btn.primary'); page.wait_for_timeout(1500)
-        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))"); sy = [x for x in db['stays'] if x.get('name') == 'Danxia Inn']
-        ok(sy and [x for x in db['booking_private'] if x['booking_id'] == sy[0]['id']][0]['price'] == 198, 'the stay form saves a price')
-        page.goto(U + '#/trip/' + T + '/bookings'); page.wait_for_selector('.bkc-grid')
-        ok('CA$ 590' in page.inner_text('.bkp-tot') and '2/4' in page.inner_text('.bkc:has-text("Stays")').replace('\n', ''), f"the page follows: new total and count ({page.inner_text('.bkp-tot')!r})")
+        ok('Train' in tx and 'D2741' in tx and 'Xi’an North station' in tx and 'CA$ 74.50' in tx and 'Booked · not on a day' in tx and 'Dunhuang' in tx, f'Bus, train, ferry & other: type, service, origin with its station, the booking not on a day ({tx[:300]!r})')
+        page.click('.bkt-r[data-key="xf:xf-train"] .num .bkf.ed'); page.fill('.bkf-in', '80'); page.keyboard.press('Enter'); page.wait_for_timeout(900)
+        pv = [x for x in fdb()['booking_private'] if x['booking_type'] == 'transfer' and x['booking_id'] == 'xf-train'][0]
+        ok(pv['price'] == 80, f'the price edits in place ({pv})')
+        page.click('.bkt-r[data-key="xf:xf-train"] .bkf-dt'); page.wait_for_selector('.bk-pop.dt')
+        page.click('.bk-pop .bkcal-d:has-text("4")'); page.fill('.bkdt-t1', '09:00'); page.fill('.bkdt-t2', '15:10'); page.click('.bkdt-save'); page.wait_for_timeout(900)
+        xt = [x for x in fdb()['transfers'] if x['id'] == 'xf-train'][0]
+        ok(xt['date'] == '2027-04-04' and xt['departs'] == '09:00' and xt['arrives'] == '15:10' and 'Booked · dates off' in page.inner_text('.bkt-r[data-key="xf:xf-train"]'), f'the date and time picker saves, and a date off the plan says so ({xt["date"]} {xt["departs"]})')
+        page.click('.bkt-r[data-key="xf:xf-train"] .bkt-pill'); page.click('.bk-pop .bkm-o:has-text("To book")'); page.wait_for_selector('.modal.ask'); page.click('.modal .btn.danger'); page.wait_for_timeout(1000)
+        xt = [x for x in fdb()['transfers'] if x['id'] == 'xf-train'][0]
+        ok(xt['status'] == 'to book' and not xt.get('ref') and not [x for x in fdb()['booking_private'] if x['booking_id'] == 'xf-train'], 'To book on a booked train clears it, its price too')
+        page.click('.bkt-r[data-key="xf:xf-train"] .bkt-ty.dd'); page.click('.bk-pop .bkm-o:has-text("Bus")'); page.wait_for_timeout(900)
+        ok([x for x in fdb()['transfers'] if x['id'] == 'xf-train'][0]['kind'] == 'bus', 'an unbooked transfer changes type from the dropdown')
+        page.screenshot(path=str(SHOTS / '15c-other.png'))
+        # a flight: the route's leg, booked from the table
+        bkgo('flights')
+        page.click('.bkt-r .bkt-pill'); page.click('.bk-pop .bkm-o:has-text("Mark as booked")'); page.wait_for_selector('.modal.bkm')
+        ok(not page.query_selector('.modal .bkm-via') and not page.query_selector('.modal >> text=Manage'), 'the flight form has no booked via, confirmation or manage link')
+        page.fill('.bkm-company', 'Air Manas'); page.fill('.bkm-ref', 'ZM 712'); page.fill('.bkm-fc', 'yzy'); page.fill('.bkm-tc', 'OSS')
+        page.click('.bkm-dep'); page.fill('.bkm-cal input[type=time] >> nth=0', '23:40'); page.fill('.bkm-cal input[type=time] >> nth=1', '01:25'); page.check('.bkm-nx input'); page.click('.bkm-cal .btn:has-text("Done")')
+        page.fill('.bkm-price', '210'); page.click('.bkm-save'); page.wait_for_timeout(1200)
+        fl = [x for x in fdb()['transfers'] if x.get('kind') == 'flight' and x['trip_id'] == T]
+        ok(fl and fl[0]['status'] == 'booked' and fl[0]['from_code'] == 'YZY' and fl[0]['arrive_days'] == 1 and fl[0]['from_route'], f'the flight is saved on the route’s leg ({fl})')
+        ok('YZY' in page.inner_text('.bkt') and '23:40 → 01:25 +1' in page.inner_text('.bkt') and 'CA$ 210' in page.inner_text('.bkt'), 'the table shows codes, times and +1')
+        # activities
+        bkgo('acts')
+        tx = page.inner_text('.bkt')
+        ok('Terracotta Army entry' in tx and 'Museum gate 1' in tx and 'Bring passport' in tx and 'Sulaiman-Too walk' in tx and 'Tickets' in tx and 'Tour' in tx, 'Activities: type, name, place and notes')
+        page.click('.bkt-addb'); page.wait_for_selector('.modal.bkm')
+        page.fill('.bka-name', 'Silk market food tour'); page.select_option('.bka-type', 'Restaurant'); page.select_option('.bka-day', 'd3'); page.click('.bka-go'); page.wait_for_timeout(900)
+        ac = [x for x in fdb()['activities'] if x.get('name') == 'Silk market food tour']
+        ok(ac and ac[0]['day_id'] == 'd3' and ac[0]['kind'] == 'Restaurant' and ac[0]['status'] == 'to book' and ac[0]['place'] == 'Zhangye', 'Add activity puts it on its day')
+        page.click('.bkt-r:has-text("Silk market") .bkt-pill'); page.click('.bk-pop .bkm-o.dk'); page.wait_for_timeout(900)
+        ok([x for x in fdb()['activities'] if x.get('name') == 'Silk market food tour'][0]['status'] == 'booked' and not page.query_selector('.modal'), 'an activity is booked straight away, no form')
+        page.click('.bkt-r:has-text("Terracotta") .bkt-pill'); page.click('.bk-pop .bkm-o:has-text("To book")'); page.wait_for_timeout(900)
+        a1 = [x for x in fdb()['activities'] if x['id'] == 'ac1'][0]
+        ok(a1['status'] == 'to book' and a1['name'] == 'Terracotta Army entry' and a1['location'] == 'Museum gate 1' and not page.query_selector('.modal'), 'an activity keeps its details when it goes back to to book')
+        page.click('.bkt-r:has-text("Terracotta") .bkt-ty.dd'); page.click('.bk-pop .bkm-o:has-text("Tour")'); page.wait_for_timeout(800)
+        page.click('.bkt-r:has-text("Terracotta") .bkf-dt'); page.click('.bk-pop .bkcal-d:has-text("3")'); page.fill('.bkdt-t1', '10:00'); page.click('.bkdt-save'); page.wait_for_timeout(900)
+        a1 = [x for x in fdb()['activities'] if x['id'] == 'ac1'][0]
+        ok(a1['kind'] == 'Tour' and a1['date'] == '2027-04-03' and a1['day_id'] == 'd2' and a1['starts'] == '10:00', f'an activity moves to another day from its date ({a1})')
+        page.screenshot(path=str(SHOTS / '15d-acts.png'))
+        page.click('.bkt-r:has-text("Silk market") .bkt-pill'); page.click('.bk-pop .bkm-o.red'); page.click('.modal .btn.danger'); page.wait_for_timeout(900)
+        ok(not [x for x in fdb()['activities'] if x.get('name') == 'Silk market food tour'], 'Remove activity')
+        # a trip with no dates
         page.evaluate("""T => { const db = JSON.parse(localStorage.getItem('fake:db')); const t = db.trips.find(x => x.id === T); t.start_date = null; t.end_date = null;
           db.stays = db.stays.filter(x => x.trip_id !== T || x.status !== 'booked'); db.transfers = db.transfers.filter(x => x.trip_id !== T || x.status !== 'booked'); localStorage.setItem('fake:db', JSON.stringify(db)); }""", T)
-        page.reload(); page.wait_for_selector('.bkc-grid')
-        ok(page.is_visible('.bkp-nod') and 'to book' in page.inner_text('.bkp-sum') and 'Day 1' not in page.inner_text('.bkp'), 'a trip with no dates: everything to book, and Add dates')
+        bkgo('')
+        ok(page.is_visible('.bkp-nod') and 'to book' in page.inner_text('.bkp-sum'), 'a trip with no dates: everything to book, and Add dates')
         page.click('.bkc:has-text("Stays")'); page.wait_for_selector('.bkt')
         ok('Day 3' in page.inner_text('.bkt') and 'Apr' not in page.inner_text('.bkt'), 'with no dates, days are numbered')
+        page.click('.bkt-r[data-key] .bkt-pill >> nth=0'); page.wait_for_selector('.bk-pop')
+        ok('Add trip dates' in page.inner_text('.bk-pop') and not page.query_selector('.bk-pop .bkm-o.dk'), 'no Mark as booked without dates')
         page.screenshot(path=str(SHOTS / '15b-nodates.png'))
 
         # narrow window
