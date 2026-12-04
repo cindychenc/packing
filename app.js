@@ -2438,11 +2438,11 @@
      drives are one rental car, picked up where the first starts and dropped where the last ends (the drives in between say
      "in your rental car"). Add a transfer → pick a type → Book ▾ (sites for the region, Mark as booked, Book on arrival).
      A route leg only becomes a row once you change it (from_route); removing one keeps it as 'cancelled' so it stays gone. */
-  let xChoose = null, xBk = null, xForm = null;   // the day picking a type · the transfer whose Book menu is open · the one being booked
+  let xChoose = null, xBk = null, xForm = null, xNew = null;   // the day picking a type · the transfer whose Book menu is open · the one being booked
   const XTYPES = [['bus', 'Bus'], ['car', 'Car rental'], ['train', 'Train'], ['flight', 'Flight'], ['boat', 'Ferry'], ['other', 'Other']];
   const MODE_WORD = { fly: 'Flight', train: 'Train', bus: 'Bus', drive: 'Drive', boat: 'Ferry', hike: 'Hike', any: 'Transfer' };
   const XICON = { bus: 'bus', car: 'drive', train: 'train', flight: 'fly', boat: 'boat', other: 'any', drive: 'drive' };
-  const XBOOK = { bus: 'Book bus ticket', train: 'Book train ticket', flight: 'Book flight', boat: 'Book ferry ticket', car: 'Book rental car', other: 'Find a way there' };
+  const XBOOK = { bus: 'Book a ticket', train: 'Book a ticket', flight: 'Book a ticket', boat: 'Book a ticket', car: 'Book a car', other: 'Book a ticket' };
   const kindOf = k => { const v = String(k || '').toLowerCase(); return XTYPES.some(t => t[0] === v) ? v : /bus|coach|marshrutka/.test(v) ? 'bus' : /train|rail/.test(v) ? 'train'
     : /fl(y|ight)|plane/.test(v) ? 'flight' : /ferry|boat/.test(v) ? 'boat' : /car|rental|4wd|drive/.test(v) ? 'car' : 'other'; };
   const LEG_KIND = { fly: 'flight', train: 'train', bus: 'bus', boat: 'boat', drive: 'car', hike: 'other', any: 'other' };
@@ -2550,8 +2550,8 @@
       const open = xBk === key, sites = LISTING.transferSites(k, country, x.from_place, x.to_place, dayDate(S.st + S.j));
       const rentLine = x.rental && x.arrive_days ? h('span', { class: 'dp-bd xf-sub' }, 'Pick up ' + selDayName(S.st + S.j) + ' · drop off ' + selDayName(S.st + S.j + x.arrive_days)) : null;
       // not booked yet: a "To book" line with the route, and the Book menu beside it. A missing end of the route is asked for in place.
-      const route = (x.from_place || '') + ' → ' + (x.to_place || '');
-      const ask = !x.from_place || !x.to_place ? h('div', { class: 'xf-od' }, place('xf-from', x.from_place, k === 'car' ? 'Pick up at' : 'Origin', 'from_place'), h('span', { class: 'muted', 'aria-hidden': 'true' }, '→'), place('xf-to', x.to_place, k === 'car' ? 'Drop off at' : 'Destination', 'to_place')) : null;
+      const route = (x.from_place || '?') + ' → ' + (x.to_place || '?');
+      const ask = null;   // where from and to are set when adding the transfer, or in Mark as booked
       return h('div', { class: 'dp-box dp-empty xf-b tk' },
         h('span', { class: 'dp-bh' }, h('span', { class: 'xf-ic none' }, svg(LEG_ICON[XICON[k]] || LEG_ICON.any)),
           h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp' }, 'To book'), h('b', { class: 'dp-bn', 'data-route': route }, label(x) + ' · ' + route), rentLine),
@@ -2565,12 +2565,23 @@
     };
     const last = items.filter(x => !x.covered).slice(-1)[0];
     const choosing = xChoose === row.id;
-    const chooser = choosing ? h('div', { class: 'dp-box dp-empty xf-ch' }, h('span', { class: 'dp-bh' }, h('b', { class: 'dp-bn' }, 'Choose a transfer'), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { xChoose = null; paintSel(); } }, '×')),
-      ...XTYPES.map(([k, t]) => h('button', { class: 'xf-opt', onclick: async () => { xChoose = null;
-        const into = !last && legInto(S);   // the route leg removed on a stop's first day: a new one is most likely that leg, into this stop
-        await saveTransfer({ day_id: row.id, kind: k, from_place: last ? last.to_place : into ? into.from : S.s.place, to_place: last ? null : into ? S.s.place : next }, {}); paintSel(); } }, ico(k), t))) : null;
+    // a new transfer, as its own sheet: where from and to, the type, then Add
+    if (choosing && (!xNew || xNew.day !== row.id)) { const into = !last && legInto(S);   // the route leg removed on a stop's first day: a new one is most likely that leg, into this stop
+      xNew = { day: row.id, kind: null, from: last ? last.to_place || '' : into ? into.from : S.s.place, to: last ? '' : into ? S.s.place : next || '' }; }
+    const nf = choosing ? xNew : null;
+    const nIn = (cls, k, ph, label) => { const el = h('input', { class: 'sf-in ' + cls, value: nf[k] || '', placeholder: ph, 'aria-label': label }); el.addEventListener('input', () => { nf[k] = el.value; }); return el; };
+    const chooser = choosing ? h('div', { class: 'dp-box sf xf-ch xf-new' },
+      h('span', { class: 'dp-bh' }, h('b', { class: 'dp-bn' }, 'Getting around'), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { xChoose = null; xNew = null; paintSel(); } }, '×')),
+      h('div', { class: 'fc-t' }, h('h3', null, 'New transfer'), h('div', { class: 'fc-s' }, 'Not booked yet')),
+      h('label', { class: 'sf-l' }, h('span', null, 'From'), nIn('xf-nfrom', 'from', 'Where from?', 'From')),
+      h('label', { class: 'sf-l' }, h('span', null, 'To'), nIn('xf-nto', 'to', 'Where to?', 'To')),
+      h('span', { class: 'xf-tl' }, 'Type'),
+      h('div', { class: 'xf-opts', role: 'radiogroup', 'aria-label': 'Type' }, ...XTYPES.map(([k, t]) => h('button', { class: 'xf-opt' + (nf.kind === k ? ' on' : ''), role: 'radio', 'aria-checked': String(nf.kind === k), onclick: () => { nf.kind = k; paintSel(); } }, ico(k), t))),
+      h('div', { class: 'sf-acts' }, h('button', { class: 'btn primary xf-go', disabled: nf.kind ? null : true, onclick: async () => {
+        if (!nf.kind) return; const v = { ...nf }; xChoose = null; xNew = null;
+        await saveTransfer({ day_id: row.id, kind: v.kind, from_place: (v.from || '').trim().slice(0, 120) || null, to_place: (v.to || '').trim().slice(0, 120) || null }, {}); paintSel(); } }, 'Add'))) : null;
     if (chooser) dpFlow = chooser;
-    const add = h('button', { class: 'xf-add' + (items.length ? ' more' : ''), onclick: () => { xChoose = choosing ? null : row.id; paintSel(); } }, h('span', { class: 'dp-bed' }, '+'), items.length ? 'Add another transfer' : 'Add a transfer');
+    const add = h('button', { class: 'xf-add' + (items.length ? ' more' : ''), onclick: () => { xChoose = choosing ? null : row.id; xNew = null; paintSel(); } }, h('span', { class: 'dp-bed' }, '+'), items.length ? 'Add another transfer' : 'Add a transfer');
     return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Getting around'), S.j === S.s.start ? legSuggest(S, row) : null, ...items.map(box), items.length ? add : h('div', { class: 'dp-box dp-empty' }, add));
   }
 
@@ -2679,13 +2690,13 @@
       const runN = x ? x.n : (() => { let k = o.off; const S = o.stays || []; while (k > 0 && !stayOn(S, k - 1)) k--; let e = o.off; while (e + 1 < (o.n || 0) && !stayOn(S, e + 1)) e++; return { k, n: e - k + 1 }; })();
       // a booking that leaves nights of the stop uncovered: its nights say the dates don't match, the others that there's no stay
       const G = tailGap(o.stays || [], o.n || 0);
-      const misN = G.n ? (x === G.booked ? 'cov' : !x && o.off >= G.first ? 'un' : '') : '';
+      const issue = x && isBooked(x) ? stayIssue(idx - o.off + x.off, o.place, x) : '';   // a booking that no longer lines up: every night of it says so, in red
+      const misN = issue ? 'cov' : G.n ? (x === G.booked ? 'cov' : !x && o.off >= G.first ? 'un' : '') : '';
       const lab = misN === 'cov' ? 'Dates don’t match' : misN === 'un' ? 'No stay this night'
         : first ? (x ? (x.status === 'booked' ? x.name || 'Booked' : 'Book on arrival') : 'Stay to book') : 'Night ' + (x ? o.off - x.off + 1 : o.off - runN.k + 1) + ' of ' + (x ? x.n : runN.n);
-      const issue = x && first && isBooked(x) ? stayIssue(idx - o.off + x.off, o.place, x) : '';
       const kind = misN ? ' todo mis' : !first ? ' cont' : x && x.status === 'booked' ? ' ok' : x ? ' arr' : ' todo';
       stay = h('span', { class: 'f-stay' + kind },
-        h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none'), title: issue || (misN ? lab + ' · open the day to fix it' : !first ? lab : x && x.status === 'booked' ? 'Stay · ' + lab : x ? 'Book on arrival' : 'No stay booked') }, first || misN ? bedI : null, warnIcon(issue), lab));
+        h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none'), title: issue || (misN ? lab + ' · open the day to fix it' : !first ? lab : x && x.status === 'booked' ? 'Stay · ' + lab : x ? 'Book on arrival' : 'No stay booked') }, first || misN ? bedI : null, lab));
     }
     const el = h('div', { class: rowCls + (sugg ? ' hass' : '') + (stay ? ' hasstay' : ''), 'data-day': d.id }, ...[box, col, stay].filter(Boolean));   // removing a day is in its panel
     // clicking a day opens it (its details beside, the map zoomed to its stop); clicking it again closes it

@@ -566,11 +566,11 @@ try:
         ok(page.is_visible('.dpan .xf-add:has-text("Add a transfer")'), 'a day without a transfer offers to add one')
         page.click('.dpan .xf-add'); page.wait_for_selector('.xf-opt')
         ok([e.inner_text().strip() for e in page.query_selector_all('.xf-opt')] == ['Bus', 'Car rental', 'Train', 'Flight', 'Ferry', 'Other'], 'pick a type of transfer')
-        page.click('.xf-opt:has-text("Bus")'); page.wait_for_selector('.dpan .xf-b:has-text("To book")')
+        page.click('.xf-opt:has-text("Bus")'); page.screenshot(path=str(SHOTS / 'v-xnew.png')); page.click('.xf-go'); page.wait_for_selector('.dpan .xf-b:has-text("To book")')
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(x['kind'] == 'bus' and x['day_id'] == pn[1] and x['status'] == 'to book' for x in db.get('transfers', [])), 'a transfer is added to the day, not booked yet')
         page.click('.dpan .xf-b .bk-b'); page.wait_for_selector('.dpan .xf-b .bk-m')
-        ok('Book bus ticket' in page.inner_text('.dpan .xf-b .bk-b') and 'Busbud' in page.inner_text('.dpan .xf-b .bk-m') and 'suggested for this trip' in page.inner_text('.dpan .xf-b .bk-m').lower(), 'Book bus ticket: sites for the region')
+        ok('Book a ticket' in page.inner_text('.dpan .xf-b .bk-b') and 'Busbud' in page.inner_text('.dpan .xf-b .bk-m') and 'suggested for this trip' in page.inner_text('.dpan .xf-b .bk-m').lower(), 'Book a ticket: sites for the region')
         page.evaluate("document.querySelector('.dpan .xf-b').scrollIntoView()"); page.screenshot(path=str(SHOTS / '13g-transfer-book.png'))
         page.click('.dpan .xf-b .bk-mark'); page.wait_for_selector('.xf-form')
         page.screenshot(path=str(SHOTS / 'v-xform.png'))
@@ -580,7 +580,7 @@ try:
         bx = [x for x in db.get('transfers', []) if x['day_id'] == pn[1] and x['kind'] == 'bus']
         ok(bx and bx[0]['status'] == 'booked' and bx[0]['company'] == 'Cruz del Sur' and bx[0]['arrive_days'] == 1 and '22:00 → 06:30 (+1) · Cruz del Sur' in page.inner_text('.dpan'), 'marking it booked saves the details')
         page.evaluate("document.querySelector('.dpan .xf-b').scrollIntoView()"); page.screenshot(path=str(SHOTS / '13h-transfer-booked.png'))
-        page.click('.dpan .xf-add'); page.click('.xf-opt:has-text("Flight")'); page.wait_for_function("document.querySelectorAll('.dpan .xf-b').length === 2")
+        page.click('.dpan .xf-add'); page.click('.xf-opt:has-text("Flight")'); page.click('.xf-go'); page.wait_for_function("document.querySelectorAll('.dpan .xf-b').length === 2")
         page.click('.dpan .xf-b >> nth=1 >> .bk-b'); page.click('.dpan .xf-b >> nth=1 >> .bk-mark'); page.wait_for_selector('.xf-form')
         ok(page.is_visible('.xf-form .xf-ref') and 'Airline' in page.text_content('.xf-form'), 'flights ask for the airline and flight number')
         page.click('.xf-form .sf-del'); page.wait_for_function("document.querySelectorAll('.dpan .xf-b').length === 1")
@@ -595,7 +595,7 @@ try:
         ok(any(x['day_id'] == pn[0] and x['from_route'] and x['status'] == 'cancelled' for x in db.get('transfers', [])) and not page.query_selector('.dpan .dp-row.fixed:has-text("from Pucón")'),
            'removing it keeps it gone, and its arrive row with it')
         ok(not page.query_selector(f'.f-row[data-day="{pn[0]}"] .f-xfer'), 'the day list drops the removed leg')
-        page.click('.dpan .xf-add'); page.click('.xf-opt:has-text("Bus")'); page.wait_for_selector(f'.f-row[data-day="{pn[0]}"] .f-xfer')
+        page.click('.dpan .xf-add'); page.click('.xf-opt:has-text("Bus")'); page.click('.xf-go'); page.wait_for_selector(f'.f-row[data-day="{pn[0]}"] .f-xfer')
         ok('Pucón → Puerto Natales' == page.get_attribute('.dpan .xf-b .dp-bn', 'data-route') and 'Pucón → Puerto Natales' == page.get_attribute(f'.f-row[data-day="{pn[0]}"] .f-xfer', 'data-route'),
            'a new transfer after removing the leg goes into this stop, and the day list shows it')
         page.click('.dpan .xf-b .bk-b'); page.click('.dpan .xf-b .bk-rm'); page.wait_for_selector('.dpan .xf-add:has-text("Add a transfer")')
@@ -662,8 +662,8 @@ try:
         ok(any(d['id'] == pn[2] for d in db['days']), 'Undo brings the day back')
         page.click(f'.f-row[data-day="{pn[2]}"]'); page.wait_for_selector('.dp-rm'); page.click('.dp-rm'); page.wait_for_selector('.modal.ask'); page.click('.modal.ask button:has-text("Remove day")'); page.wait_for_timeout(900)
         page.click(f'.f-row[data-day="{pn[0]}"]'); page.wait_for_selector('.dpan .bk-warn')
-        ok('Your plan has ' + str(len(pn) - 1) + ' nights here' in page.inner_text('.dpan .bk-warn') and page.inner_text('.dpan .dp-box.warn .dp-edit') == 'Update' and page.query_selector(f'.f-row[data-day="{pn[0]}"] .bk-wi'),
-           f'it says it no longer fits, Edit reads Update, and the list shows the icon ({page.inner_text(".dpan .bk-warn")!r})')
+        ok('Your plan has ' + str(len(pn) - 1) + ' nights here' in page.inner_text('.dpan .bk-warn') and page.inner_text('.dpan .dp-box.warn .dp-edit') == 'Update' and 'Dates don’t match' in page.text_content(f'.f-row[data-day="{pn[0]}"] .f-stay'),
+           f'it says it no longer fits, Edit reads Update, and the list says the dates don’t match ({page.inner_text(".dpan .bk-warn")!r})')
         page.click('.pmap-tag .dp-crumb'); page.click('.n-btn[aria-label^="Change nights in Porto"]')
         for _ in range(12):
             if page.query_selector('.modal.ask'): break

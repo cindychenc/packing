@@ -1587,3 +1587,31 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .planner.fs .f-stay-b, .planner.fs .f-stay-b.none { font-size: 12px; font-weight: 600; }
 .planner.fs .f-stay.cont .f-stay-b { font-weight: 500; }
 .planner.fs .f-col { gap: 3px; }
+/* a new transfer: From / To rows, the type as a set of choices, Add */
+.dpan .fcard .xf-new .fc-t + .sf-l { margin-top: 12px; border-top: 1px solid var(--ink2); }
+.dpan .fcard .xf-tl { display: block; padding: 16px 0 8px; font-family: 'Rubik', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); }
+.dpan .fcard .xf-opts { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-bottom: 14px; border-bottom: 1px solid var(--ink2); }
+.dpan .fcard .xf-opt { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 6px; border: 1px solid transparent; border-radius: 4px; background: none; font: inherit; font-size: 14px; color: #333; cursor: pointer; }
+.dpan .fcard .xf-opt .xf-ic { width: auto; min-height: 0; margin: 0; border: 0; color: var(--ink2); }
+.dpan .fcard .xf-opt .xf-ic svg { width: 15px; height: 15px; }
+.dpan .fcard .xf-opt:hover { border-color: color-mix(in srgb, var(--ink2) 40%, transparent); }
+.dpan .fcard .xf-opt.on { border-color: var(--ink2); background: var(--ink2); color: var(--pt, #fff); }
+.dpan .fcard .xf-opt.on .xf-ic { color: var(--pt, #fff); }
+.dpan .fcard .xf-new .sf-acts { margin-top: 14px; border-top: 0; padding-top: 0; }
+.dpan .fcard .xf-new .xf-go { width: 100%; height: 40px; justify-content: center; }
+.dpan .fcard .xf-new .xf-go:disabled { opacity: .45; cursor: default; }
+.dpan .fcard .xf-new { display: flex; flex-direction: column; }
+.dpan .fcard .xf-new > .dp-bh { display: flex; align-items: center; gap: 10px; }
+.dpan .fcard .xf-new > .dp-bh .sf-x { margin-left: auto; }
+/* the open day's date: a circle drawn behind the number, so nothing moves */
+.planner.fs .f-row.sel .f-day strong { display: block; width: auto; height: auto; margin: 0; background: none; position: relative; z-index: 0; }
+.planner.fs .f-row.sel .f-day strong::before { content: ''; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%); border-radius: 50%; background: color-mix(in srgb, var(--pc) 26%, #FCFBF8); z-index: -1; }
+.dpan .fcard .xf-new { flex-wrap: nowrap; gap: 0; }
+.dpan .fcard .xf-new .dp-bh { flex: none; }
+/* Edit stop: the places sit on the sheet, no white */
+.dpan .fcard .loc-list, .dpan .fcard .loc-r, .dpan .fcard .loc-r:hover { background: transparent; }
+.dpan .fcard .loc-r:hover { background: color-mix(in srgb, var(--ink2) 6%, transparent); }
+.dpan .fcard .loc-r.sel { background: color-mix(in srgb, var(--ink2) 12%, transparent); }
+/* Remove this day: a red underlined link, and what it does under it */
+.dpan .dp-foot { padding: 26px 0 24px; gap: 10px; font-size: 14px; color: #6E685E; }
+.dpan .dp-foot .dp-rm { justify-self: start; font-size: 15px; font-weight: 500; color: #C2401A; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0; }
