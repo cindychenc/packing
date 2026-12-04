@@ -532,6 +532,17 @@ try:
         ok('Binhe Grand Hotel' in page.inner_text('.dpan') and page.is_visible('.dp-edit') and page.is_visible('.dpan .dp-row.fixed:has-text("Check in · Binhe Grand Hotel")'),
            'booked: the name with Edit, and a fixed check-in row')
         ok('Binhe Grand Hotel' in page.inner_text(f'.f-row[data-day="{pn[1]}"] .f-stay'), 'the row shows where you sleep')
+        # a booking shorter than the stop: its nights say the dates don't match, the night after has no stay; the day card has a sticky note with the fixes
+        page.evaluate("""() => { const db = JSON.parse(localStorage.getItem('fake:db')); const s = db.stays.find(x => x.name === 'Binhe Grand Hotel'); s.nights = s.nights - 1; if (s.check_out_date) { const d = new Date(s.check_out_date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); s.check_out_date = d.toISOString().slice(0, 10); } localStorage.setItem('fake:db', JSON.stringify(db)); }""")
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{pn[-1]}"]')
+        ok('Dates don’t match' in page.text_content(f'.f-row[data-day="{pn[1]}"] .f-stay') and 'No stay this night' in page.text_content(f'.f-row[data-day="{pn[-1]}"] .f-stay'), 'a short booking: the list flags its nights and the night left over')
+        page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .dp-sticky')
+        ok('so 1 night has no stay' in page.text_content('.dpan .dp-sticky') and page.is_visible('.dpan .dp-fix:has-text("Make the stop")') and page.is_visible('.dpan .dp-fix:has-text("Find a stay for 1 night")'), 'the day card says the dates don’t match, with both fixes')
+        page.screenshot(path=str(SHOTS / 'v-mismatch.png'))
+        page.click('.dpan .dp-fix:has-text("Find a stay")'); page.wait_for_selector('.dpan .bk-m')
+        ok(page.get_attribute(f'.f-row[data-day="{pn[-1]}"]', 'aria-expanded') == 'true' and 'Tonight isn’t in your booking' in page.text_content('.dpan'), 'Find a stay opens the night left over with the Book menu')
+        page.evaluate("""() => { const db = JSON.parse(localStorage.getItem('fake:db')); const s = db.stays.find(x => x.name === 'Binhe Grand Hotel'); s.nights = s.nights + 1; if (s.check_out_date) { const d = new Date(s.check_out_date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); s.check_out_date = d.toISOString().slice(0, 10); } localStorage.setItem('fake:db', JSON.stringify(db)); }""")
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .dp-edit')
         page.click('.dp-edit'); page.wait_for_selector('.sf-name')
         ok(page.input_value('.sf-name') == 'Binhe Grand Hotel' and page.input_value('.sf-url').startswith('https://www.booking.com/'), 'Edit opens what was saved')
         page.fill('.sf-url', 'https://www.hostelworld.com/hostels/p/9/natales-backpackers'); page.click('.sf-go'); page.wait_for_function("document.querySelector('.sf-name') && document.querySelector('.sf-name').value === 'Natales Backpackers'")

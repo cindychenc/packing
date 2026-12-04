@@ -1545,3 +1545,12 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .dpan .fcard .sf > .sf-msg, .dpan .fcard .sf-rest > .sf-msg { display: block; padding: 8px 0; }
 .dpan .fcard .sf-msg + .sf-l, .dpan .fcard .sf-msg + .sf-rest > .sf-l:first-child { border-top: 1px solid var(--ink2); }
 .dpan .fcard .xf-form > .sf-l:first-of-type { margin-top: 0; border-top: 0; }
+/* dates don't match: a yellow sticky note on the stay, tilted, with the ways to fix it */
+.dpan .dp-box.bkd.mis::after { display: none; }
+.dpan .dp-sticky, .dpan .dp-box .bk-warn.dp-sticky { display: grid; gap: 4px; justify-self: start; max-width: 270px; margin: 10px 0 4px; padding: 10px 12px 12px; border: 0; border-radius: 0; background: #F7EDA7; color: #5C5317; font-family: 'Roboto Mono', ui-monospace, Menlo, monospace; font-size: 11.5px; font-weight: 400; line-height: 1.45; transform: rotate(2deg); box-shadow: 0 3px 8px rgba(0,0,0,.08); position: relative; z-index: 2; }
+.dpan .dp-sticky > b { font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #5C5317; }
+.dpan .dp-sticky .dp-fixes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.dpan .dp-fix { height: 30px; padding: 0 10px; border: 1px solid #5C5317; border-radius: 4px; background: transparent; color: #5C5317; font: 500 12px 'Inter', system-ui, sans-serif; cursor: pointer; }
+.dpan .dp-fix:hover { background: rgba(92, 83, 23, .08); }
+.dpan .dp-box.tk > .dp-sticky { margin-left: 60px; }
+.planner.fs .f-stay.mis .f-stay-b, .planner.fs .f-stay.mis .f-bed { color: #C2401A; }

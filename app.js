@@ -1848,6 +1848,17 @@
     return (tripData.stays || []).map(x => { const o = ids.indexOf(x.day_id); return o < 0 ? null : Object.assign({}, x, { off: o, n: Math.max(1, Math.min(x.nights || 1, ids.length - o)) }); })
       .filter(Boolean).sort((a, b) => a.off - b.off);
   }
+  /* nights of a stop that no stay covers, when the stop has a booked stay: how many, the first, whether they're all at the end, the booking */
+  function stayGap(S, stays) { return tailGap(stays, S.s.n); }
+  // the nights after the stop's last booked stay that nothing covers: the booking ends before the stop does
+  function tailGap(stays, n) {
+    const bk = stays.filter(isBooked); if (!bk.length) return { n: 0 };
+    const booked = bk[bk.length - 1], end = Math.max(...stays.map(x => x.off + x.n));
+    if (end >= n || booked.off + booked.n < end) return { n: 0 };   // covered to the end, or something after the booking already
+    return { n: n - end, first: end, atEnd: true, booked };
+  }
+  const gapRun = (stays, o, n) => { let e = o; while (e < n && !stayOn(stays, e)) e++; return Math.max(1, e - o); };
+  const sticky = (head, text, btns) => h('div', { class: 'dp-sticky bk-warn', role: 'note' }, h('b', null, head), h('span', null, text), (btns || []).filter(Boolean).length ? h('span', { class: 'dp-fixes' }, ...btns.filter(Boolean)) : null);
   const stayOn = (list, o) => list.find(x => o >= x.off && o < x.off + x.n) || null;
   const dayDate = idx => LAYOUT.dateAt(tripData.trip.start_date, idx);
   const privFor = id => (tripData.priv || []).find(x => x.booking_type === 'stay' && x.booking_id === id) || {};
@@ -2078,10 +2089,17 @@
     if (here && here.status === 'on arrival') return h('div', { class: 'dp-sec' }, sh, box('dp-empty arr tk', h('span', { class: 'dp-bh' }, bed(false),
       h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp arr' }, 'On arrival'), h('b', { class: 'dp-bn' }, 'Book on arrival'), h('span', { class: 'dp-bd' }, 'You’ll find a place when you get to ' + S.s.place)),
       h('button', { class: 'dp-edit', onclick: () => delStay(here.id, 'Back to no stay') }, 'Change'))));
+    // a booking that doesn't cover the whole stop: a sticky note on the stay, with the two ways to fix it
+    const gap = stayGap(S, stays), iP = S.L.phases.indexOf(S.p);
+    const fixes = () => [gap.atEnd ? h('button', { class: 'dp-fix', onclick: () => stopNights(iP, S.s, S.s.n - gap.n) }, 'Make the stop ' + plural(S.s.n - gap.n, 'night')) : null,
+      here ? h('button', { class: 'dp-fix', onclick: () => { const id = S.p.days[S.s.start + gap.first].id; if (selDay !== id) selectDay(id); bkMenu = true; paintSel(); } }, 'Find a stay for ' + plural(gap.n, 'night')) : null];
     if (here && here.status === 'booked') { const issue = stayIssue(S.st + S.s.start + here.off, S.s.place, here);
-      return h('div', { class: 'dp-sec' }, sh, box('bkd' + (issue ? ' warn' : ''), h('span', { class: 'dp-bh' }, bed(true), h('span', { class: 'dp-bt' }, h('b', { class: 'dp-bn' }, here.name || 'Booked'),
-        h('span', { class: 'dp-bd' }, rangeText(S, here.off, here.n)), here.check_in_time ? h('span', { class: 'muted' }, 'Check-in from ' + hm5(here.check_in_time)) : null),
-        h('button', { class: 'dp-edit', onclick: () => { stayForm = stayFormFor(S, stays, here); bkMenu = false; paintSel(); } }, issue ? 'Update' : 'Edit')), warnNote(issue))); }
+      const note = issue ? sticky('Dates don’t match', issue, [])
+        : gap.n ? sticky('Dates don’t match', 'Your stop runs to ' + md(dayDate(S.st + S.s.start + S.s.n)) + ', so ' + plural(gap.n, 'night') + (gap.n === 1 ? ' has' : ' have') + ' no stay.', fixes()) : null;
+      return h('div', { class: 'dp-sec' }, sh, box('bkd' + (note ? ' mis' : '') + (issue ? ' warn' : ''), h('span', { class: 'dp-bh' }, bed(true), h('span', { class: 'dp-bt' }, h('b', { class: 'dp-bn' }, here.name || 'Booked'),
+        h('span', { class: 'dp-bd' }, (note ? 'Booked ' : '') + rangeText(S, here.off, here.n)), !note && here.check_in_time ? h('span', { class: 'muted' }, 'Check-in from ' + hm5(here.check_in_time)) : null, note),
+        h('button', { class: 'dp-edit', onclick: () => { stayForm = stayFormFor(S, stays, here); bkMenu = false; paintSel(); } }, issue ? 'Update' : 'Edit')))); }
+    const gapNote = !here && gap.n && gap.booked ? sticky('Not in your booking', 'Tonight isn’t in your booking at ' + (gap.booked.name || 'your stay') + ' (' + rangeText(S, gap.booked.off, gap.booked.n) + ').', gap.atEnd ? [fixes()[0]] : []) : null;
     // nothing booked for this night
     const first = S.st + S.s.start, ci = dayDate(first + o), co = dayDate(first + S.s.n);
     const menu = bkMenu ? h('div', { class: 'bk-m', role: 'menu' },
@@ -2090,8 +2108,8 @@
         tripData.trip.start_date ? h('button', { class: 'bk-mark', onclick: () => { bkMenu = false; stayForm = stayFormFor(S, stays, null); paintSel(); } }, 'Mark as booked') : needDates(),
         h('button', { class: 'bk-arr', onclick: () => { bkMenu = false; onArrival(S, stays); } }, 'Book on arrival'))) : null;
     return h('div', { class: 'dp-sec' }, sh, box('dp-empty tk', h('span', { class: 'dp-bh' }, bed(false),
-      h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp' }, 'To book'), h('b', { class: 'dp-bn' }, 'No stay booked'), h('span', { class: 'dp-bd' }, rangeText(S, o, S.s.n - o))),
-      h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(bkMenu), onclick: () => { bkMenu = !bkMenu; paintSel(); } }, h('span', null, 'Book a stay'), h('span', { class: 'bk-chev', 'aria-hidden': 'true', html: CHEV })), menu))));
+      h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp' }, 'To book'), h('b', { class: 'dp-bn' }, 'No stay booked'), h('span', { class: 'dp-bd' }, gapNote ? rangeText(S, o, gapRun(stays, o, S.s.n)) : rangeText(S, o, S.s.n - o))),
+      h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(bkMenu), onclick: () => { bkMenu = !bkMenu; paintSel(); } }, h('span', null, 'Book a stay'), h('span', { class: 'bk-chev', 'aria-hidden': 'true', html: CHEV })), menu)), gapNote));
   }
 
   // A new stay starts from this day to the end of the stop; an existing one opens with what was saved.
@@ -2658,11 +2676,15 @@
       // the stay's name (or "Stay to book") on its first night; "Night 2 of 3" on the nights after
       const first = x ? x.off === o.off : (o.off === 0 || !!prev);
       const runN = x ? x.n : (() => { let k = o.off; const S = o.stays || []; while (k > 0 && !stayOn(S, k - 1)) k--; let e = o.off; while (e + 1 < (o.n || 0) && !stayOn(S, e + 1)) e++; return { k, n: e - k + 1 }; })();
-      const lab = first ? (x ? (x.status === 'booked' ? x.name || 'Booked' : 'Book on arrival') : 'Stay to book') : 'Night ' + (x ? o.off - x.off + 1 : o.off - runN.k + 1) + ' of ' + (x ? x.n : runN.n);
+      // a booking that leaves nights of the stop uncovered: its nights say the dates don't match, the others that there's no stay
+      const G = tailGap(o.stays || [], o.n || 0);
+      const misN = G.n ? (x === G.booked ? 'cov' : !x && o.off >= G.first ? 'un' : '') : '';
+      const lab = misN === 'cov' ? 'Dates don’t match' : misN === 'un' ? 'No stay this night'
+        : first ? (x ? (x.status === 'booked' ? x.name || 'Booked' : 'Book on arrival') : 'Stay to book') : 'Night ' + (x ? o.off - x.off + 1 : o.off - runN.k + 1) + ' of ' + (x ? x.n : runN.n);
       const issue = x && first && isBooked(x) ? stayIssue(idx - o.off + x.off, o.place, x) : '';
-      const kind = !first ? ' cont' : x && x.status === 'booked' ? ' ok' : x ? ' arr' : ' todo';
+      const kind = misN ? ' todo mis' : !first ? ' cont' : x && x.status === 'booked' ? ' ok' : x ? ' arr' : ' todo';
       stay = h('span', { class: 'f-stay' + kind },
-        h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none') + (x && !first ? '' : ''), title: issue || (!first ? lab : x && x.status === 'booked' ? 'Stay · ' + lab : x ? 'Book on arrival' : 'No stay booked') }, first ? bedI : null, warnIcon(issue), lab));
+        h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none'), title: issue || (misN ? lab + ' · open the day to fix it' : !first ? lab : x && x.status === 'booked' ? 'Stay · ' + lab : x ? 'Book on arrival' : 'No stay booked') }, first || misN ? bedI : null, warnIcon(issue), lab));
     }
     const el = h('div', { class: rowCls + (sugg ? ' hass' : '') + (stay ? ' hasstay' : ''), 'data-day': d.id }, ...[box, col, stay].filter(Boolean));   // removing a day is in its panel
     // clicking a day opens it (its details beside, the map zoomed to its stop); clicking it again closes it
