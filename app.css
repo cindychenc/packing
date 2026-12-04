@@ -1429,3 +1429,119 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .planner.fs .f-stay.arr .f-bed { color: #9A948A; }
 .planner.fs .f-stay.cont .f-stay-b { color: #9A948A; }
 .planner.fs .f-row.hasstay { grid-template-columns: 44px minmax(0, 1fr) auto; }
+/* a stay or transfer to book: "To book" stamp, what it is, its dates, and the Book menu on the right */
+.dpan .dp-box.tk { padding: 12px 0; }
+.dpan .dp-box.tk > .dp-bh { display: flex; align-items: center; gap: 14px; }
+.dpan .dp-box.tk .dp-bed, .dpan .dp-box.tk .xf-ic { flex: none; width: 46px; margin: -12px 0; align-self: stretch; border-right: 1px solid var(--ink2); }
+.dpan .dp-box.tk .dp-bt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.dpan .dp-box.tk .dp-bt .dp-bn, .dpan .dp-empty.tk .dp-bt b { font-size: 16px; font-weight: 500; letter-spacing: -.01em; color: var(--ink2); }
+.dpan .dp-box.tk .dp-bd { font-family: 'Rubik', sans-serif; font-size: 11px; font-weight: 500; color: var(--ink2); }
+.dpan .dp-stamp { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; font-family: 'Rubik', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; color: #C2401A; }
+.dpan .dp-stamp::before { content: ''; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
+.dpan .dp-stamp.arr { color: #6E685E; }
+.dpan .dp-box.tk .bk-dd { flex: none; position: relative; align-self: center; }
+.dpan .bk-b { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--ink2); color: var(--pt, #FCFBF8); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.dpan .bk-chev { display: inline-flex; }
+.dpan .dp-box.tk .bk-m { top: calc(100% + 6px); right: 0; }
+.dpan .bk-rm { font: inherit; font-size: 13px; color: #6E685E; background: none; border: 0; padding: 8px 0 0; cursor: pointer; text-align: left; }
+.dpan .dp-box.tk .xf-od { margin-top: 10px; }
+.dpan .xf-add.more { margin-left: auto; }
+/* too many tabs for the list's width: the closed ones show just their number */
+.planner.fs .tl { min-width: 0; }
+.planner.fs .tl.short { gap: 22px; }
+.planner.fs .tl.short .ftab:not(.on) b { display: none; }
+.planner.fs .tl.short .ftab:not(.on) { padding: 0 6px 0 12px; }
+.planner.fs .tl.short .ftab:not(.on) small { font-size: 11px; }
+/* the second sheet: outlined and lifted like the design's, not tilted */
+.dpan .fcard { left: 14px; right: -14px; top: 10px; bottom: 0; transform: none; filter: drop-shadow(1px 0 0 #D9D3C7) drop-shadow(-1px 0 0 #D9D3C7) drop-shadow(0 1px 0 #D9D3C7) drop-shadow(0 -1px 0 #D9D3C7) drop-shadow(0 2px 3px rgba(51,51,51,.10)) drop-shadow(0 8px 18px rgba(51,51,51,.08)); }
+/* forms are one ruled table: label | value, boxed on every side */
+.dpan .fcard .sf-l { grid-template-columns: 96px minmax(0, 1fr); min-height: 40px; border: 1px solid var(--ink2); border-top: 0; }
+.dpan .fcard .sf-l > span:first-child { padding: 0 10px; line-height: 1.2; }
+.dpan .fcard :is(.sf-pick, .sf-msg, .sf-hint, p, .muted) + .sf-l, .dpan .fcard .sf-rest > .sf-l:first-child, .dpan .fcard .sf-two:first-child > .sf-l { border-top: 1px solid var(--ink2); }
+.dpan .fcard .sf-two { grid-template-columns: 1fr 1fr; }
+.dpan .fcard .sf-two > .sf-l + .sf-l { border-left: 0; }
+.dpan .fcard .sf-two > .sf-l { grid-template-columns: 82px minmax(0, 1fr); }
+.dpan .fcard .sf-two > .sf-l > span:first-child { font-size: 9px; }
+.dpan .fcard .sf-in { width: 100%; min-width: 0; box-sizing: border-box; }
+.dpan .fcard textarea.sf-in { resize: none; }
+/* the dates row: the range and its note in the value cell; the calendar opens under the row, full width */
+.dpan .fcard .sf-dates { grid-template-columns: 96px minmax(0, 1fr); }
+.dpan .fcard .sf-dv { display: grid; gap: 1px; align-content: center; padding: 6px 12px; min-width: 0; }
+.dpan .fcard .sf-rng { border: 0; background: none; padding: 0; font-family: 'Rubik', sans-serif; font-size: 12.5px; font-weight: 500; color: #333; width: 100%; }
+.dpan .fcard .sf-rng .sf-rn { margin-left: auto; color: var(--ink2); }
+.dpan .fcard .sf-hint { font-family: 'Rubik', sans-serif; font-size: 10px; font-weight: 500; color: var(--ink2); }
+.dpan .fcard .sf-cal { grid-column: 1 / -1; margin: 0; border: 0; border-top: 1px solid var(--ink2); border-radius: 0; padding: 12px; background: color-mix(in srgb, var(--ink2) 5%, transparent); }
+.dpan .fcard .sf-calh b { font-family: 'Rubik', sans-serif; font-size: 13px; color: #333; }
+.dpan .fcard .sf-calh .muted { font-family: 'Rubik', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+.dpan .fcard .sf-grid .rw { font-family: 'Rubik', sans-serif; color: var(--ink2); }
+.dpan .fcard .rc { color: #333; font-family: 'Rubik', sans-serif; }
+.dpan .fcard .rc.dis { color: #C9C3B8; }
+.dpan .fcard .rc.in { background: color-mix(in srgb, var(--ink2) 16%, transparent); }
+.dpan .fcard .rc.st, .dpan .fcard .rc.en, .dpan .fcard .rc.pend { background: var(--ink2); color: var(--pt, #fff); }
+/* times fit their half row */
+.dpan .fcard .sf-two .sf-in { padding: 8px 6px 8px 10px; font-family: 'Rubik', sans-serif; font-size: 13px; }
+/* a flow's title under its eyebrow, as on the day's card */
+.dpan .fcard .fc-t { padding: 16px 0 12px; border-bottom: 1px solid var(--ink2); }
+.dpan .fcard .fc-t h3 { margin: 0; font-family: 'Rubik', sans-serif; font-size: 24px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #333; line-height: 1.1; overflow-wrap: anywhere; }
+.dpan .fcard .fc-s { margin-top: 5px; font-family: 'Rubik', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
+.dpan .fcard .dp-bh { margin-bottom: 0; }
+.dpan .fcard .sf > .sf-l:first-of-type, .dpan .fcard .fc-t + .sf-l, .dpan .fcard .fc-t + .sf-two > .sf-l, .dpan .fcard .fc-t + .sf-pick { margin-top: 12px; border-top: 1px solid var(--ink2); }
+/* the transfer form: one field a row, all lined up */
+.dpan .fcard .xf-form .sf-two, .dpan .fcard .xf-form .xf-od { display: contents; }
+.dpan .fcard .xf-form .xf-od > .muted { display: none; }
+.dpan .fcard .xf-form .sf-two > .sf-l, .dpan .fcard .xf-form .sf-two > .sf-l + .sf-l { grid-template-columns: 96px minmax(0, 1fr); border-left: 1px solid var(--ink2); }
+.dpan .fcard .xf-form .sf-two > .sf-l > span:first-child { font-size: 9.5px; }
+.dpan .fcard .xf-form .sf-two .sf-in { padding: 8px 12px; font-family: inherit; font-size: 14px; }
+.dpan .fcard .xf-form > .sf-l, .dpan .fcard .xf-form .sf-l { margin: 0; }
+.dpan .fcard .xf-form .fc-t + .sf-two > .sf-l:first-child { margin-top: 12px; border-top: 1px solid var(--ink2); }
+.dpan .fcard .xf-form .fc-t + .sf-two > .sf-l + .sf-l { margin-top: 0; border-top: 0; }
+.dpan .dp-notes { font-size: 16px; line-height: 1.5; color: #333; resize: none; overflow: hidden; min-height: 64px; }
+/* flows fill the sheet: the actions sit at its foot */
+.dpan .fc-in { display: flex; flex-direction: column; }
+.dpan .fc-in > * { flex: none; }
+.dpan .fc-in > .fc-body, .dpan .fc-in > .sf, .dpan .fc-in > .pmi { flex: 1 0 auto; display: flex; flex-direction: column; }
+.dpan .fcard .sf-acts { margin-top: auto; }
+.dpan .fcard .fc-body > .loc-box { display: grid; gap: 0; }
+.dpan .fcard .fc-body > .sf-acts { margin-top: auto; padding-bottom: 18px; }
+/* Edit stop: eyebrow and ×, the stop, a PLACE row to search, the places as a ruled table */
+.dpan .fcard .loc-top .dp-bh { display: flex; align-items: center; gap: 10px; }
+.dpan .fcard .loc-top .sf-x { margin-left: auto; }
+.dpan .fcard .loc-lab { display: block; padding: 16px 0 7px; border-bottom: 1px solid var(--ink2); }
+.dpan .fcard .loc-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); border: 1px solid var(--ink2); border-top: 0; min-height: 40px; }
+.dpan .fcard .loc-row > span:first-child { display: flex; align-items: center; padding: 0 10px; border-right: 1px solid var(--ink2); font-family: 'Rubik', sans-serif; font-size: 9.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
+.dpan .fcard .loc-row .loc-srch { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink2); min-width: 0; }
+.dpan .fcard .loc-row .loc-q, .dpan .fcard .loc-row > input.loc-q { flex: 1; min-width: 0; border: 0; outline: 0; background: none; padding: 8px 12px 8px 0; font: inherit; font-size: 14px; color: #333; box-shadow: none; }
+.dpan .fcard .loc-row > input.loc-q { padding-left: 12px; }
+.dpan .fcard .loc-row:focus-within { background: color-mix(in srgb, var(--ink2) 6%, transparent); }
+.dpan .fcard .loc-list { display: grid; gap: 0; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.dpan .fcard .loc-r { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: stretch; gap: 0; min-height: 50px; padding: 0 10px 0 0; text-align: left; color: #333; }
+.dpan .fcard .loc-r .loc-ic { display: grid; place-items: center; width: auto; height: auto; border: 0; border-right: 1px solid var(--ink2); border-radius: 0; background: none; color: var(--ink2); }
+.dpan .fcard .loc-r .loc-t { display: grid; align-content: center; gap: 1px; padding: 8px 12px; font-size: 14px; font-weight: 500; }
+.dpan .fcard .loc-r .loc-t .muted { font-size: 12px; font-weight: 400; color: #6E685E; }
+.dpan .fcard .loc-r .loc-now, .dpan .fcard .loc-r .loc-chev { align-self: center; font-family: 'Rubik', sans-serif; font-size: 9px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
+.dpan .fcard .loc-hint { display: block; padding-top: 10px; font-size: 11px; line-height: 1.4; color: #6E685E; }
+/* Ideas: eyebrow and ×, the stop, a ruled table of ideas */
+.dpan .fcard .pmi { padding: 0; }
+.dpan .fcard .pmi-h { display: flex; align-items: center; gap: 8px; padding: 16px 0 10px; }
+.dpan .fcard .pmi-h .pmi-ht { flex: 1; min-width: 0; }
+.dpan .fcard .pmi-h .pmi-back { font-family: 'Rubik', sans-serif; font-size: 12px; letter-spacing: .08em; color: var(--ink2); background: none; border: 0; padding: 0; cursor: pointer; flex: 1; text-align: left; }
+.dpan .fcard .pmi-x { margin-left: auto; flex: none; display: grid; place-items: center; }
+.dpan .fcard .pmi-sec { font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.dpan .fcard .pmi-sec span { font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #6E685E; margin-left: 6px; }
+.dpan .fcard .pmi-tbl { display: grid; }
+.dpan .fcard .pmi-r { display: grid; align-items: stretch; gap: 0; padding: 0 10px 0 0; min-height: 52px; background: none; box-shadow: none; cursor: pointer; }
+.dpan .fcard .pmi-r:hover { background: color-mix(in srgb, var(--ink2) 6%, transparent); }
+.dpan .fcard .pmi-r > .pmi-l { align-self: center; }
+.dpan .fcard .pmi-r::before { content: none; }
+.dpan .fcard .pmi-r { background-image: linear-gradient(var(--ink2), var(--ink2)); background-size: 1px 100%; background-position: 44px 0; background-repeat: no-repeat; }
+.dpan .fcard .pmi-c { align-self: center; padding: 9px 12px; display: grid; gap: 2px; min-width: 0; }
+.dpan .fcard .pmi-t { font-size: 14px; font-weight: 600; color: #333; }
+.dpan .fcard .pmi-w { font-size: 12px; color: #4A453D; }
+.dpan .fcard .pmi-r .f-use { align-self: center; height: 30px; padding: 0 12px; font-size: 12px; font-weight: 600; }
+.dpan .fcard .pmi-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 12px; }
+.dpan .fcard .pmi-card { min-height: 84px; display: grid; align-content: end; gap: 3px; padding: 12px; text-align: left; }
+.dpan .fcard .fc-t + .pmi-sec { margin-top: 0; }
+.dpan .fcard .sf, .dpan .fcard .sf-rest, .dpan .fcard .xf-form { gap: 0; }
+.dpan .fcard .sf > .sf-msg, .dpan .fcard .sf-rest > .sf-msg { display: block; padding: 8px 0; }
+.dpan .fcard .sf-msg + .sf-l, .dpan .fcard .sf-msg + .sf-rest > .sf-l:first-child { border-top: 1px solid var(--ink2); }
+.dpan .fcard .xf-form > .sf-l:first-of-type { margin-top: 0; border-top: 0; }

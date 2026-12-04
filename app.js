@@ -1350,7 +1350,8 @@
       }),
       L.free.length ? h('button', { class: 'tl-free ftab' + (blankOn ? ' on' : ''), role: 'tab', 'aria-selected': String(blankOn),
         onclick: () => { if (!n) return; lastPhase = curPhase; curPhase = n - 1; addingPhase = true; renderTrip('planner'); } },
-        h('small', null, '+'), plural(L.free.length, 'day') + ' to plan') : null);
+        h('small', null, '+'), h('b', null, plural(L.free.length, 'day') + ' to plan')) : null);
+    fitTabs(tl);
 
     /* the open phase on a sheet in the folder; the map takes the rest of the screen, the open day's card sits on it */
     const main = blankOn ? startCard(L, fmt) : phaseCard(L, curPhase, fmt, true);
@@ -1413,6 +1414,12 @@
     if (live) flow.append(stopRow({ placeholder: p.days.length ? 'Add next stop' : 'Where does ' + LAYOUT.nameOf(L, i) + ' start?', ghostFrom: st + p.days.length, fmt, lastPhase: i === L.phases.length - 1,
       onAdd: (place, pk, nn) => addStopTo(i, place, pk, nn) }));
     return h('section', { class: 'pcard' + (live ? ' live' : ''), 'data-phase': p.id, inert: live ? null : true }, head, h('div', { class: 'pc-body' }, flow));
+  }
+  /* tabs wider than the list: the ones not open show only their number (the name stays in the tooltip) */
+  function fitTabs(tl) {
+    const fit = () => { if (!tl.isConnected) return; tl.classList.remove('short'); if (tl.scrollWidth > tl.clientWidth + 1) tl.classList.add('short'); };
+    requestAnimationFrame(fit);
+    if (!fitTabs.on) { fitTabs.on = true; window.addEventListener('resize', () => { const t = document.querySelector('.planner.fs .tl'); if (t) { t.classList.remove('short'); if (t.scrollWidth > t.clientWidth + 1) t.classList.add('short'); } }); }
   }
   const span3 = (fmt, st, len) => fmt.span(st, st + len - 1) + ' · ' + plural(len, 'day');
 
@@ -1729,34 +1736,38 @@
       const mk = x => h('span', { class: 'pmi-l ' + x.st, 'aria-hidden': 'true' }, x.here ? '✓' : x.letter);
       const open = x => { selIdea = x.id; paintSel(); };
       const tag = x => x.reason ? h('span', { class: 'pmi-rs' }, h('span', { 'aria-hidden': 'true' }, '✦ '), x.reason) : null;
-      const list = xs => xs.map(x => h('div', { class: 'pmi-r' + (x.here ? ' in' : ''), role: 'button', tabindex: '0', title: 'Details', onclick: () => open(x), onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) open(x); } },
+      const shut = h('button', { class: 'sf-x pmi-x', 'aria-label': 'Close ideas', onclick: () => { ideasOpen = false; selIdea = null; selCat = null; paintSel(); } }, '×');
+      const top = (txt, ic) => [h('div', { class: 'pmi-h' }, h('span', { class: 'f-sgi', 'aria-hidden': 'true' }, ic || '✦'), h('span', { class: 'pmi-ht' }, txt), shut),
+        h('div', { class: 'fc-t' }, h('h3', null, S.s.place), h('div', { class: 'fc-s' }, plural(S.s.n, 'night') + ' in ' + S.s.place))];
+      const tbl = xs => h('div', { class: 'pmi-tbl' }, ...list(xs));
+      const list = xs => xs.map(x => h('div', { class: 'pmi-r' + (x.here ? ' in' : ''), role: 'button', tabindex: '0', onclick: () => open(x), onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) open(x); } },
         mk(x), h('span', { class: 'pmi-c' }, ...[h('span', { class: 'pmi-t' }, x.title), tag(x), h('span', { class: 'pmi-w' }, x.status ? h('b', null, x.status) : null, x.status && (x.why || x.len) ? ' · ' : '', x.why || x.len)].filter(Boolean)),
         h('button', { class: 'f-use', 'aria-label': (x.here ? 'Remove ' : 'Add ') + x.title + (x.here ? ' from ' : ' to ') + dn, onclick: e => { e.stopPropagation(); if (x.here) remove(x); else add(x); } }, x.here ? 'Remove' : 'Add')));
       const cur = rows.concat(more).find(x => x.id === selIdea);
       let kids;
       if (cur) kids = [
-        h('button', { class: 'pmi-back', onclick: () => { selIdea = null; paintSel(); } }, selCat ? '‹ ' + CATS[selCat].label : '‹ All ideas'),
+        h('div', { class: 'pmi-h' }, h('button', { class: 'pmi-back', onclick: () => { selIdea = null; paintSel(); } }, selCat ? '‹ ' + CATS[selCat].label : '‹ All ideas'), shut),
         h('div', { class: 'pmi-dt' }, mk(cur), h('strong', null, cur.title)), tag(cur),
         cur.why ? h('p', { class: 'pmi-why' }, cur.why) : null,
         cur.len || cur.status ? h('span', { class: 'pmi-w' }, cur.len ? 'Takes ' + cur.len : '', cur.len && cur.status ? ' · ' : '', cur.status ? h('b', null, cur.status) : null) : null,
         h('div', null, cur.here ? h('button', { class: 'btn small', onclick: () => remove(cur) }, 'Remove from ' + dn)
           : h('button', { class: 'btn small primary', onclick: () => add(cur) }, cur.other.length ? 'Add to ' + dn + ' too' : 'Add to ' + dn))];
       else if (selCat === 'you' && !prefLabels().length) kids = [h('button', { class: 'pmi-back', onclick: () => { selCat = null; paintSel(); } }, '‹ Back'),
-        h('div', { class: 'pmi-h' }, h('span', { class: 'f-sgi', 'aria-hidden': 'true' }, '✦'), 'What do you like?'), ...prefPicker()];
+        ...top('What do you like?'), ...prefPicker()];
       else if (selCat) {
         const k = S.s.place + '|' + selCat, busy = moreBusy[k], err = moreErr[k];
         if (!more.length && !busy && !err) setTimeout(() => findMore(S, selCat), 0);   // first time this list is opened for this stop
         kids = [h('button', { class: 'pmi-back', onclick: () => { selCat = null; paintSel(); } }, '‹ Back'),
-          h('div', { class: 'pmi-h' }, h('span', { class: 'f-sgi', 'aria-hidden': 'true' }, CATS[selCat].icon), CATS[selCat].label + ' in ' + S.s.place),
-          ...list(more),
+          ...top(CATS[selCat].label + ' in ' + S.s.place, CATS[selCat].icon),
+          more.length ? tbl(more) : null,
           busy || (!more.length && !err) ? h('p', { class: 'pmi-why muted', role: 'status' }, 'Finding ideas…') : null,
           err ? h('p', { class: 'pmi-why', role: 'alert' }, err + ' ', h('button', { class: 'pmi-back', onclick: () => { delete moreErr[k]; findMore(S, selCat); } }, 'Try again')) : null];
       } else {
         const fk = S.s.place + '|top', fBusy = fill && moreBusy[fk], fErr = fill && moreErr[fk];
         if (fill && !more.length && !fBusy && !fErr) setTimeout(() => findMore(S, 'top'), 0);
-        kids = [h('div', { class: 'pmi-h' }, h('span', { class: 'f-sgi', 'aria-hidden': 'true' }, '✦'), 'Ideas for ' + dn + ' · ' + S.s.place),
+        kids = [...top('Ideas for ' + dn + ' · ' + S.s.place),
         rows.length ? h('div', { class: 'pmi-sec' }, 'Recommended ', h('span', null, 'from your route')) : h('div', { class: 'pmi-sec' }, 'Recommended ', h('span', null, 'most visited here')),
-        ...list(rows.length ? rows : more),
+        (rows.length ? rows : more).length ? tbl(rows.length ? rows : more) : null,
         !rows.length && (fBusy || (!more.length && !fErr)) ? h('p', { class: 'pmi-why muted', role: 'status' }, 'Finding ideas…') : null,
         !rows.length && fErr ? h('p', { class: 'pmi-why', role: 'alert' }, fErr + ' ', h('button', { class: 'pmi-back', onclick: () => { delete moreErr[fk]; findMore(S, 'top'); } }, 'Try again')) : null,
         h('div', { class: 'pmi-sec' }, 'Find more'),
@@ -1941,24 +1952,24 @@
     const pickName = x => x.coords ? S.s.place : x.name;   // typed coordinates keep the stop's name
     const sel = L0.sel != null && L0.list ? L0.list[L0.sel] : null;
     const done = () => sel ? moveStop(S, sel, [sel.name, sel.label].filter(Boolean).join(', '), pickName(sel)) : cancel();
-    const head = h('div', { class: 'dp-head' }, h('div', { class: 'dp-t' },   // no way back to the whole phase mid-edit: Done or Pin it here first
-      h('b', null, 'Edit stop location'), h('span', { class: 'dp-sub' }, S.s.place + ' · ' + pmap.phaseTag),
-),
-      L0.drop ? null : h('button', { class: 'btn primary loc-done', onclick: done }, 'Done'));   // picking on the map has its own Pin it here / Back to search
+    // as the other flows: an eyebrow with ×, the stop's name, the rows, and Done at the foot
+    const head = h('div', { class: 'loc-top' }, h('span', { class: 'dp-bh' }, h('b', { class: 'dp-bn' }, 'Edit stop location'), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: cancel }, '×')),
+      h('div', { class: 'fc-t' }, h('h3', null, S.s.place), h('div', { class: 'fc-s' }, pmap.phaseTag)));
+    const foot = L0.drop ? null : h('div', { class: 'sf-acts loc-acts' }, h('span'), h('button', { class: 'btn primary loc-done', onclick: done }, 'Done'));
     if (pmap.box) { const was = pmap.box.classList.contains('tall'); pmap.box.classList.add('tall'); pmap.box.classList.toggle('drop', !!L0.drop);
       if (!was) setTimeout(() => { if (pmap.gl) { pmap.gl.resize(); if (pl && pl.lat != null) pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 8) }); } }, 0); }   // a taller map while editing
     setTimeout(() => locPreview(L0.drop ? null : sel, pl), 0);
     if (L0.drop) {
       setTimeout(() => { if (pmap.gl && pl && pl.lat != null && !L0.centred) { L0.centred = true; pmap.gl.resize(); pmap.gl.jumpTo({ center: [pl.lng, pl.lat], zoom: Math.max(pmap.gl.getZoom(), 10) }); } }, 0);
-      const dropHead = h('div', { class: 'dp-head' },
-        h('button', { class: 'dp-ib loc-back', 'aria-label': 'Back to search', onclick: () => { L0.drop = false; L0.centred = false; paintSel(); } }, '‹'),
-        h('div', { class: 'dp-t' }, h('b', null, 'Pin on the map'), h('span', { class: 'dp-sub' }, 'Move the map to adjust')),
-        h('button', { class: 'btn primary loc-done', onclick: () => { const c = pmap.gl && pmap.gl.getCenter(); if (c) moveStop(S, { lat: c.lat, lng: c.lng }, 'Dropped pin', L0.dropName); } }, 'Pin here'));
+      const dropHead = h('div', { class: 'loc-top' }, h('span', { class: 'dp-bh' }, h('button', { class: 'dp-ib loc-back', 'aria-label': 'Back to search', onclick: () => { L0.drop = false; L0.centred = false; paintSel(); } }, '‹'),
+          h('b', { class: 'dp-bn' }, 'Pin on the map'), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: cancel }, '×')),
+        h('div', { class: 'fc-t' }, h('h3', null, S.s.place), h('div', { class: 'fc-s' }, 'Move the map to adjust')));
+      const pinFoot = h('div', { class: 'sf-acts loc-acts' }, h('span'), h('button', { class: 'btn primary loc-done', onclick: () => { const c = pmap.gl && pmap.gl.getCenter(); if (c) moveStop(S, { lat: c.lat, lng: c.lng }, 'Dropped pin', L0.dropName); } }, 'Pin here'));
       if (L0.dropName == null) L0.dropName = S.s.place;
       const nm = h('input', { class: 'loc-q', value: L0.dropName, 'aria-label': 'Stop name', placeholder: 'Name this stop', maxlength: 120, oninput: e => { L0.dropName = e.target.value; } });
       return h('div', { class: 'fc-body', 'aria-label': 'Pin on the map' }, dropHead,
-        h('div', { class: 'dp-box loc-box' }, h('label', { class: 'loc-lab' }, 'Stop name'), h('span', { class: 'loc-srch' }, nm),
-          h('span', { class: 'muted loc-hint' }, 'Keep it, or give the spot your own name, like “Yurt camp, north shore”.')));
+        h('div', { class: 'dp-box loc-box' }, h('span', { class: 'loc-lab' }, 'Name the stop'), h('label', { class: 'sf-l loc-row' }, h('span', null, 'Stop name'), nm),
+          h('span', { class: 'muted loc-hint' }, 'Keep it, or give the spot your own name, like “Yurt camp, north shore”.')), pinFoot);
     }
     const q = h('input', { class: 'loc-q', value: L0.q, 'aria-label': 'Search for the place', placeholder: 'A town, lake, trailhead or coordinates' });
     let t = null; q.addEventListener('input', () => { L0.q = q.value; clearTimeout(t); t = setTimeout(() => runLoc(pl), 350); });
@@ -1972,8 +1983,8 @@
       h('span', { class: 'loc-t' }, h('span', null, x.name), h('span', { class: 'muted' }, x.label)), near(x) ? h('span', { class: 'muted loc-now' }, 'Current location') : null));
     const box = h('div', { class: 'dp-box loc-box' },
       pl && pl.approx ? h('div', { class: 'loc-apx' }, 'Location is approximate: the map didn’t find this exact name, so the pin may be off.') : null,
-      h('label', { class: 'loc-lab' }, 'Search for the place'),
-      h('span', { class: 'loc-srch' }, svg(LI('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5')), q),
+      h('span', { class: 'loc-lab' }, 'Search for the place'),
+      h('label', { class: 'sf-l loc-row' }, h('span', null, 'Place'), h('span', { class: 'loc-srch' }, svg(LI('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5')), q)),
       L0.busy && !L0.list ? h('span', { class: 'muted' }, 'Searching…') : (L0.list && !L0.list.length ? h('span', { class: 'muted' }, 'Nothing found. Try a nearby town, or pick it on the map.') : null),
       h('span', { class: 'loc-lab' }, 'Pick one'),
       h('div', { class: 'loc-list' }, ...items,
@@ -1981,7 +1992,7 @@
       h('span', { class: 'muted loc-hint' }, !sel ? 'The stop takes the name and pin of the place you pick. Its days and plans stay.'
         : pickName(sel) !== S.s.place ? 'The stop will be renamed to ' + pickName(sel) + ' and its pin moves. Its days and plans stay.' : 'Its pin moves. Its days and plans stay.'));
     setTimeout(() => { if (document.activeElement !== q && !L0.focused) { L0.focused = true; q.focus(); q.select(); } }, 30);
-    return h('div', { class: 'fc-body', 'aria-label': 'Edit stop location' }, head, box);
+    return h('div', { class: 'fc-body', 'aria-label': 'Edit stop location' }, head, box, foot);
   }
 
   let dpFlow = null;   // a form for the open day (stay, transfer, choosing a transfer), shown as a card laid over the day's card
@@ -2064,8 +2075,8 @@
     const box = (cls, ...kids) => h('div', { class: 'dp-box ' + cls }, ...kids);
     const bed = on => h('span', { class: 'dp-bed' + (on ? ' on' : '') }, svg(BED));
     if (stayForm && stayForm.day === selDay) dpFlow = stayFormBox(S, stays);
-    if (here && here.status === 'on arrival') return h('div', { class: 'dp-sec' }, sh, box('dp-empty arr', h('span', { class: 'dp-bh' }, bed(false),
-      h('span', { class: 'dp-bt' }, h('b', null, 'Book on arrival'), h('span', { class: 'muted' }, 'You’ll find a place when you get to ' + S.s.place)),
+    if (here && here.status === 'on arrival') return h('div', { class: 'dp-sec' }, sh, box('dp-empty arr tk', h('span', { class: 'dp-bh' }, bed(false),
+      h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp arr' }, 'On arrival'), h('b', { class: 'dp-bn' }, 'Book on arrival'), h('span', { class: 'dp-bd' }, 'You’ll find a place when you get to ' + S.s.place)),
       h('button', { class: 'dp-edit', onclick: () => delStay(here.id, 'Back to no stay') }, 'Change'))));
     if (here && here.status === 'booked') { const issue = stayIssue(S.st + S.s.start + here.off, S.s.place, here);
       return h('div', { class: 'dp-sec' }, sh, box('bkd' + (issue ? ' warn' : ''), h('span', { class: 'dp-bh' }, bed(true), h('span', { class: 'dp-bt' }, h('b', { class: 'dp-bn' }, here.name || 'Booked'),
@@ -2078,8 +2089,9 @@
       h('div', { class: 'bk-f' },
         tripData.trip.start_date ? h('button', { class: 'bk-mark', onclick: () => { bkMenu = false; stayForm = stayFormFor(S, stays, null); paintSel(); } }, 'Mark as booked') : needDates(),
         h('button', { class: 'bk-arr', onclick: () => { bkMenu = false; onArrival(S, stays); } }, 'Book on arrival'))) : null;
-    return h('div', { class: 'dp-sec' }, sh, box('dp-empty', h('span', { class: 'dp-bh' }, bed(false), h('b', null, 'No stay booked')),
-      h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(bkMenu), onclick: () => { bkMenu = !bkMenu; paintSel(); } }, h('span', null, 'Book a stay'), h('span', { 'aria-hidden': 'true' }, '▾')), menu)));
+    return h('div', { class: 'dp-sec' }, sh, box('dp-empty tk', h('span', { class: 'dp-bh' }, bed(false),
+      h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp' }, 'To book'), h('b', { class: 'dp-bn' }, 'No stay booked'), h('span', { class: 'dp-bd' }, rangeText(S, o, S.s.n - o))),
+      h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(bkMenu), onclick: () => { bkMenu = !bkMenu; paintSel(); } }, h('span', null, 'Book a stay'), h('span', { class: 'bk-chev', 'aria-hidden': 'true', html: CHEV })), menu))));
   }
 
   // A new stay starts from this day to the end of the stop; an existing one opens with what was saved.
@@ -2097,7 +2109,7 @@
   }
   const rerender = () => { keepForm(); paintSel(); };
   function stayFormBox(S, stays) {
-    const f = stayForm, K = f.kind, link = K === 'site' || K === 'rental', open = !link || f.open;
+    const f = stayForm, K = f.kind, link = K === 'site' || K === 'rental', open = true;   // every field shows; no Hide details toggle
     const sel = (cls, opts, cur, onch, label) => { const el = h('select', { class: 'sf-in ' + cls, 'aria-label': label }, ...opts.map(([v, t]) => h('option', { value: v, selected: v === cur ? true : null }, t)));
       el.addEventListener('change', () => onch(el.value)); return el; };
     const field = (label, el) => h('label', { class: 'sf-l' }, h('span', null, label), el);
@@ -2110,8 +2122,7 @@
     const note = f.msg ? h('span', { class: 'sf-msg' + (f.msgBad ? ' bad' : ''), role: f.msgBad ? 'alert' : 'status' }, f.msg) : null;
     const ld = f.linkDates ? h('span', { class: 'sf-msg' }, 'Link says ' + rangeText(S, f.linkDates.start, f.linkDates.n) + ' ',
       h('button', { class: 'link-btn', onclick: () => { keepForm(); f.start = f.linkDates.start; f.n = f.linkDates.n; f.linkDates = null; paintSel(); } }, 'Use these')) : null;
-    const tog = link ? h('button', { class: 'sf-tog', 'aria-expanded': String(open), onclick: () => { keepForm(); f.open = !open; paintSel(); } },
-      h('span', null, open ? 'Hide details' : 'Or enter details manually'), h('span', { 'aria-hidden': 'true' }, open ? '▴' : '▾')) : null;
+    const tog = null;
     const nameLbl = K === 'camping' ? 'Campground name' : K === 'rental' ? 'Listing name' : 'Stay name';
     const rest = open ? h('div', { class: 'sf-rest' },
       field(nameLbl, inp('sf-name', f.name, K === 'camping' ? 'e.g. Pine Lake campground' : K === 'rental' ? 'e.g. Courtyard loft near the old town' : 'e.g. Zhangye Binhe Hotel', nameLbl)),
@@ -2125,12 +2136,14 @@
       K === 'camping' || K === 'other' ? field('Notes', h('textarea', { class: 'sf-in sf-notes', rows: 2, placeholder: K === 'camping' ? 'Site or pitch number, permits, what to bring…' : 'Anything useful', 'aria-label': 'Notes' }, f.notes || '')) : null) : null;
     return h('div', { class: 'dp-box sf', oninput: keepForm },
       h('span', { class: 'dp-bh' }, h('span', { class: 'dp-bed on' }, svg(BED)), h('b', { class: 'dp-bn' }, 'Your stay'), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { stayForm = null; rngOpen = false; paintSel(); } }, '×')),
+      h('div', { class: 'fc-t' }, h('h3', null, S.s.place), h('div', { class: 'fc-s' }, rangeText(S, f.start, f.n))),
       field('Booked on', kindSel), datesField(S), urlRow, note, ld, tog, rest,
       h('div', { class: 'sf-acts' }, h('button', { class: 'sf-del', onclick: () => { if (f.edit) delStay(f.edit, 'Booking deleted'); else { stayForm = null; paintSel(); } } }, 'Delete booking'),
         h('button', { class: 'btn small primary', onclick: () => saveStayForm(S, stays) }, 'Confirm')));
   }
   const dayLabel = idx => (tripData.trip.start_date ? md(dayDate(idx)) : 'Day ' + (idx + 1));
-  const rangeText = (S, a, n) => { const first = S.st + S.s.start; return dayLabel(first + a) + ' – ' + dayLabel(first + a + n) + ' (' + plural(n, 'night') + ')'; };
+  const CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const rangeText = (S, a, n) => { const first = S.st + S.s.start; return dayLabel(first + a) + ' – ' + dayLabel(first + a + n) + ' · ' + plural(n, 'night'); };
 
   /* Dates: one field that opens a picker — a month calendar when the trip has dates, the stop's days when it doesn't.
      Only the stop's nights can be picked; click check-in, then check-out. */
@@ -2165,7 +2178,7 @@
       picker = h('div', { class: 'sf-cal' + (tripData.trip.start_date ? '' : ' days') }, h('div', { class: 'sf-calh' }, h('b', null, headTxt), h('span', { class: 'muted' }, rngPick === null ? 'Pick check-in' : 'Now pick check-out')),
         h('div', { class: 'sf-grid' }, ...cells));
     }
-    return h('div', { class: 'sf-l' }, h('span', null, 'Dates'), btn, picker, h('span', { class: 'sf-hint' }, plural(f.n, 'night') + ' booked · stop has ' + N));
+    return h('div', { class: 'sf-l sf-dates' }, h('span', null, 'Dates'), h('span', { class: 'sf-dv' }, btn, h('span', { class: 'sf-hint' }, plural(f.n, 'night') + ' booked · stop has ' + N)), picker);
   }
 
   /* Auto fill: what the link says (site, dates, a name), then what its page says (parse-listing: name, address, times). */
@@ -2510,22 +2523,26 @@
         return h('div', { class: 'dp-box xf-b bkd' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'muted' }, sum)),
           h('button', { class: 'dp-edit', onclick: () => { xForm = xFormFor(x, key); xBk = null; paintSel(); } }, issue ? 'Update' : 'Edit')), warnNote(issue));
       }
-      if (x.status === 'on arrival') return h('div', { class: 'dp-box dp-empty arr xf-b' }, h('span', { class: 'dp-bh' }, ico(k), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · book on arrival'), h('span', { class: 'muted' }, (x.from_place || '') + ' → ' + (x.to_place || ''))),
+      if (x.status === 'on arrival') return h('div', { class: 'dp-box dp-empty arr xf-b tk' }, h('span', { class: 'dp-bh' }, ico(k), h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp arr' }, 'On arrival'), h('b', { class: 'dp-bn' }, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'dp-bd' }, 'Book on arrival')),
         h('button', { class: 'dp-edit', onclick: async () => { await saveTransfer(x, { status: 'to book' }); paintSel(); } }, 'Change')));
       // not booked yet
       const place = (cls, v, ph, field) => { const el = h('input', { class: 'sf-in ' + cls, value: v || '', placeholder: ph, 'aria-label': ph });
         el.addEventListener('change', async () => { await saveTransfer(x, { [field]: el.value.trim().slice(0, 120) || null }); paintSel(); }); return el; };
       const open = xBk === key, sites = LISTING.transferSites(k, country, x.from_place, x.to_place, dayDate(S.st + S.j));
-      const rentLine = x.rental && x.arrive_days ? h('span', { class: 'muted xf-sub' }, 'Pick up ' + selDayName(S.st + S.j) + ' · drop off ' + selDayName(S.st + S.j + x.arrive_days)) : null;
-      return h('div', { class: 'dp-box dp-empty xf-b' },   // not booked yet: dashed, like No stay booked
-        h('span', { class: 'dp-bh' }, h('span', { class: 'xf-ic none' }, svg(LEG_ICON[XICON[k]] || LEG_ICON.any)), h('b', { class: 'dp-bn' }, label(x), h('span', { class: 'xf-nb' }, ' · not booked yet')), h('button', { class: 'sf-x', 'aria-label': 'Remove transfer', onclick: () => removeTransfer(x) }, '×')),
-        rentLine,
-        h('div', { class: 'xf-od' }, place('xf-from', x.from_place, k === 'car' ? 'Pick up at' : 'Origin', 'from_place'), h('span', { class: 'muted', 'aria-hidden': 'true' }, '→'), place('xf-to', x.to_place, k === 'car' ? 'Drop off at' : 'Destination', 'to_place')),
-        h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(open), onclick: () => { xBk = open ? null : key; paintSel(); } }, h('span', null, XBOOK[k] || 'Book'), h('span', { 'aria-hidden': 'true' }, '▾')),
+      const rentLine = x.rental && x.arrive_days ? h('span', { class: 'dp-bd xf-sub' }, 'Pick up ' + selDayName(S.st + S.j) + ' · drop off ' + selDayName(S.st + S.j + x.arrive_days)) : null;
+      // not booked yet: a "To book" line with the route, and the Book menu beside it. A missing end of the route is asked for in place.
+      const route = (x.from_place || '') + ' → ' + (x.to_place || '');
+      const ask = !x.from_place || !x.to_place ? h('div', { class: 'xf-od' }, place('xf-from', x.from_place, k === 'car' ? 'Pick up at' : 'Origin', 'from_place'), h('span', { class: 'muted', 'aria-hidden': 'true' }, '→'), place('xf-to', x.to_place, k === 'car' ? 'Drop off at' : 'Destination', 'to_place')) : null;
+      return h('div', { class: 'dp-box dp-empty xf-b tk' },
+        h('span', { class: 'dp-bh' }, h('span', { class: 'xf-ic none' }, svg(LEG_ICON[XICON[k]] || LEG_ICON.any)),
+          h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp' }, 'To book'), h('b', { class: 'dp-bn', 'data-route': route }, label(x) + ' · ' + route), rentLine),
+          h('div', { class: 'bk-dd' }, h('button', { class: 'bk-b', 'aria-haspopup': 'menu', 'aria-expanded': String(open), onclick: () => { xBk = open ? null : key; paintSel(); } }, h('span', null, XBOOK[k] || 'Book'), h('span', { class: 'bk-chev', 'aria-hidden': 'true', html: CHEV })),
           open ? h('div', { class: 'bk-m', role: 'menu' }, h('span', { class: 'bk-reg' }, 'Suggested for ' + sites.region),
             ...sites.sites.map(o => h('a', { class: 'bk-o', role: 'menuitem', href: o.href, target: '_blank', rel: 'noopener' }, h('span', { class: 'dp-bt' }, h('span', null, o.name), h('span', { class: 'bk-sub' }, o.sub)), h('span', { class: 'bk-x', 'aria-hidden': 'true' }, '↗'))),
             h('div', { class: 'bk-f' }, tripData.trip.start_date ? h('button', { class: 'bk-mark', onclick: () => { xBk = null; xForm = xFormFor(x, key); paintSel(); } }, 'Mark as booked') : needDates(),
-              h('button', { class: 'bk-arr', onclick: async () => { xBk = null; await saveTransfer(x, { status: 'on arrival' }); paintSel(); } }, 'Book on arrival'))) : null));
+              h('button', { class: 'bk-arr', onclick: async () => { xBk = null; await saveTransfer(x, { status: 'on arrival' }); paintSel(); } }, 'Book on arrival'),
+              h('button', { class: 'bk-rm', onclick: () => { xBk = null; removeTransfer(x); } }, 'Remove transfer'))) : null)),
+        ask);
     };
     const last = items.filter(x => !x.covered).slice(-1)[0];
     const choosing = xChoose === row.id;
@@ -2568,7 +2585,8 @@
       await reloadBookings(); xForm = null; renderTrip('planner'); };
     const label0 = (XTYPES.find(t => t[0] === k) || [0, 'Transfer'])[1];
     return h('div', { class: 'dp-box sf xf-form', oninput: keepXForm, onchange: keepXForm },   // what's typed survives a re-render (ideas arriving)
-      h('span', { class: 'dp-bh' }, h('span', { class: 'xf-ic' }, svg(LEG_ICON[XICON[k]] || LEG_ICON.any)), h('b', { class: 'dp-bn' }, label0), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { xForm = null; paintSel(); } }, '×')),
+      h('span', { class: 'dp-bh' }, h('span', { class: 'xf-ic' }, svg(LEG_ICON[XICON[k]] || LEG_ICON.any)), h('b', { class: 'dp-bn' }, label0 + ' · ' + (isBooked(x) ? 'Booked' : 'Mark as booked')), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { xForm = null; paintSel(); } }, '×')),
+      h('div', { class: 'fc-t' }, h('h3', null, label0), h('div', { class: 'fc-s' }, [f.from, f.to].filter(Boolean).join(' → ') + (tripData.trip.start_date ? ' · ' + selDayName(S.st + S.j) : ''))),
       fl ? h('div', { class: 'sf-two' }, field('Airline', inp('xf-co', f.company, 'e.g. Air China', 'Airline')), field('Flight number', inp('xf-ref', f.ref, 'e.g. CA1234', 'Flight number')))
         : car ? field('Rental company', inp('xf-co', f.company, 'e.g. Hertz', 'Rental company'))
         : h('div', { class: 'sf-two' }, field('Company', inp('xf-co', f.company, 'e.g. FlixBus', 'Company')), field('Number', inp('xf-ref', f.ref, k === 'train' ? 'e.g. D2741' : 'Ticket or service', 'Train, bus or ferry number'))),
@@ -2584,8 +2602,10 @@
   }
 
   function notesSec(row) {
-    const ta = h('textarea', { class: 'sf-in dp-notes', rows: 3, placeholder: 'Anything to remember for this day', 'aria-label': 'Notes for this day' }, row.notes || '');
-    ta.addEventListener('input', () => { row.notes = ta.value || null; clearTimeout(row._tnotes); row._tnotes = setTimeout(() => saveDayField(row.id, { notes: row.notes }), 600); });
+    const ta = h('textarea', { class: 'sf-in dp-notes', rows: 2, placeholder: 'Anything to remember for this day', 'aria-label': 'Notes for this day' }, row.notes || '');
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };   // the box grows with the text
+    requestAnimationFrame(grow);
+    ta.addEventListener('input', () => { grow(); row.notes = ta.value || null; clearTimeout(row._tnotes); row._tnotes = setTimeout(() => saveDayField(row.id, { notes: row.notes }), 600); });
     return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Notes'), ta);
   }
 

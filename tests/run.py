@@ -450,6 +450,7 @@ try:
         dd = [d for d in db['days'] if d['id'] == pn[0]][0]
         ok(dd['plan'] == 'Fly from Pucón · Grey Glacier boat' and dd['plan_auto'] is False, f"an idea is added to the day's plan ({dd['plan']!r})")
         ok('In ' in page.inner_text('.pmi-r:has-text("Grey Glacier boat")') and page.is_visible('.pmi-r:has-text("Grey Glacier boat") .pmi-l.here'), 'the idea shows it is in this day')
+        page.screenshot(path=str(SHOTS / 'v-ideas.png'))
         page.click('.pmi-r:has-text("Milodon Cave")'); page.wait_for_selector('.pmi-back')
         ok(page.is_visible('.pmi button:has-text("Add to")'), 'an idea opens its details')
         page.click('.pmi button:has-text("Add to")'); page.wait_for_timeout(400)
@@ -514,11 +515,11 @@ try:
         page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{pn[1]}"]')
         page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .bk-b'); page.click('.bk-b')
         page.click('.bk-mark'); page.wait_for_selector('.sf')
-        ok(page.input_value('.sf-kind') == 'site' and page.is_visible('.sf-url') and not page.query_selector('.sf-name'), 'Mark as booked: dates, a link to auto fill, the rest folded')
+        ok(page.input_value('.sf-kind') == 'site' and page.is_visible('.sf-url') and page.is_visible('.sf-name') and not page.query_selector('.sf-tog'), 'Mark as booked: dates, a link to auto fill, and every field showing')
         ok('nights booked' in page.inner_text('.sf-hint'), 'the dates say how many nights')
         page.fill('.sf-url', 'nope'); page.click('.sf-go'); page.wait_for_timeout(100)
         ok('doesn’t look like a link' in page.inner_text('.sf'), 'a bad link says so')
-        page.fill('.sf-url', 'https://www.booking.com/hotel/cl/binhe-grand.html'); page.click('.sf-go'); page.wait_for_selector('.sf-name')
+        page.fill('.sf-url', 'https://www.booking.com/hotel/cl/binhe-grand.html'); page.click('.sf-go'); page.wait_for_function("document.querySelector('.sf-addr') && document.querySelector('.sf-addr').value")
         ok(page.input_value('.sf-name') == 'Binhe Grand Hotel' and '88 Binhe Road' in page.input_value('.sf-addr') and page.input_value('.sf-cin') == '15:00'
            and page.evaluate('window.__lastInvoke')['name'] == 'parse-listing', 'Auto fill reads the link and the listing page')
         page.evaluate("document.querySelector('.pmap.wp').scrollTop = 0"); page.screenshot(path=str(SHOTS / '13f-stay-form.png'))
@@ -539,7 +540,7 @@ try:
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(not [x for x in db.get('stays', []) if x['name'] == 'Binhe Grand Hotel'] and page.is_visible('.bk-b'), 'Delete booking goes back to no stay')
         page.click('.bk-b'); page.click('.bk-mark'); page.wait_for_selector('.sf')
-        page.fill('.sf-url', 'https://www.hostelworld.com/hostels/p/555/costa-australis'); page.click('.sf-go'); page.wait_for_selector('.sf-name')
+        page.fill('.sf-url', 'https://www.hostelworld.com/hostels/p/555/costa-australis'); page.click('.sf-go'); page.wait_for_function("document.querySelector('.sf-addr') && document.querySelector('.sf-addr').value")
         ok(page.input_value('.sf-name') == 'Costa Australis' and 'Pedro Montt' in page.input_value('.sf-addr') and 'from the map' in page.inner_text('.sf'),
            f"a page that can't be read: the address is looked up on the map ({page.input_value('.sf-addr')!r})")
         page.click('.sf-x'); page.wait_for_selector('.bk-b')
@@ -551,13 +552,14 @@ try:
         ok(page.is_visible('.dpan .xf-add:has-text("Add a transfer")'), 'a day without a transfer offers to add one')
         page.click('.dpan .xf-add'); page.wait_for_selector('.xf-opt')
         ok([e.inner_text().strip() for e in page.query_selector_all('.xf-opt')] == ['Bus', 'Car rental', 'Train', 'Flight', 'Ferry', 'Other'], 'pick a type of transfer')
-        page.click('.xf-opt:has-text("Bus")'); page.wait_for_selector('.dpan .xf-b:has-text("not booked yet")')
+        page.click('.xf-opt:has-text("Bus")'); page.wait_for_selector('.dpan .xf-b:has-text("To book")')
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(x['kind'] == 'bus' and x['day_id'] == pn[1] and x['status'] == 'to book' for x in db.get('transfers', [])), 'a transfer is added to the day, not booked yet')
         page.click('.dpan .xf-b .bk-b'); page.wait_for_selector('.dpan .xf-b .bk-m')
         ok('Book bus ticket' in page.inner_text('.dpan .xf-b .bk-b') and 'Busbud' in page.inner_text('.dpan .xf-b .bk-m') and 'suggested for this trip' in page.inner_text('.dpan .xf-b .bk-m').lower(), 'Book bus ticket: sites for the region')
         page.evaluate("document.querySelector('.dpan .xf-b').scrollIntoView()"); page.screenshot(path=str(SHOTS / '13g-transfer-book.png'))
         page.click('.dpan .xf-b .bk-mark'); page.wait_for_selector('.xf-form')
+        page.screenshot(path=str(SHOTS / 'v-xform.png'))
         page.fill('.xf-co', 'Cruz del Sur'); page.fill('.xf-dep', '22:00'); page.fill('.xf-arr', '06:30'); page.select_option('.xf-days', '1')
         page.click('.xf-form .btn.primary'); page.wait_for_function("!document.querySelector('.xf-form')")
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
@@ -573,16 +575,16 @@ try:
         ok(not [x for x in db.get('transfers', []) if x['day_id'] == pn[1]], 'Delete transfer removes it')
         # the route's leg into a stop: not booked yet until you book it; removing it keeps it gone
         page.click('.dp-crumb'); page.click(f'.f-row[data-day="{pn[0]}"]'); page.wait_for_selector('.dpan .xf-b')
-        ok('Flight · not booked yet' in page.inner_text('.dpan .xf-b') and 'Pucón' in page.input_value('.dpan .xf-b .xf-from'), "the route's leg is a transfer to book")
-        page.click('.dpan .xf-b .sf-x'); page.wait_for_selector('.dpan .xf-add:has-text("Add a transfer")')
+        ok('Flight · Pucón' in page.inner_text('.dpan .xf-b') and 'To book' in page.text_content('.dpan .xf-b'), "the route's leg is a transfer to book")
+        page.click('.dpan .xf-b .bk-b'); page.click('.dpan .xf-b .bk-rm'); page.wait_for_selector('.dpan .xf-add:has-text("Add a transfer")')
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(x['day_id'] == pn[0] and x['from_route'] and x['status'] == 'cancelled' for x in db.get('transfers', [])) and not page.query_selector('.dpan .dp-row.fixed:has-text("from Pucón")'),
            'removing it keeps it gone, and its arrive row with it')
         ok(not page.query_selector(f'.f-row[data-day="{pn[0]}"] .f-xfer'), 'the day list drops the removed leg')
         page.click('.dpan .xf-add'); page.click('.xf-opt:has-text("Bus")'); page.wait_for_selector(f'.f-row[data-day="{pn[0]}"] .f-xfer')
-        ok('Pucón' in page.input_value('.dpan .xf-b .xf-from') and 'Puerto Natales' in page.input_value('.dpan .xf-b .xf-to') and 'Pucón → Puerto Natales' == page.get_attribute(f'.f-row[data-day="{pn[0]}"] .f-xfer', 'data-route'),
+        ok('Pucón → Puerto Natales' == page.get_attribute('.dpan .xf-b .dp-bn', 'data-route') and 'Pucón → Puerto Natales' == page.get_attribute(f'.f-row[data-day="{pn[0]}"] .f-xfer', 'data-route'),
            'a new transfer after removing the leg goes into this stop, and the day list shows it')
-        page.click('.dpan .xf-b .sf-x'); page.wait_for_selector('.dpan .xf-add:has-text("Add a transfer")')
+        page.click('.dpan .xf-b .bk-b'); page.click('.dpan .xf-b .bk-rm'); page.wait_for_selector('.dpan .xf-add:has-text("Add a transfer")')
         page.click('.dp-crumb'); page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dp-notes')
         page.fill('.dp-notes', 'Bring cash for the bus'); page.wait_for_timeout(900)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
@@ -602,8 +604,9 @@ try:
         ok('Edit stop location' in tx and 'Location is approximate' in tx and page.input_value('.dpan .loc-q') == 'Puerto Natales' and not page.query_selector('.dpan .dp-nav') and 'Getting around' not in tx,
            f'Edit stop location: only the search, the stop name filled in ({tx[:160]!r})')
         page.fill('.dpan .loc-q', 'natales'); page.wait_for_selector('.dpan .loc-r')
+        page.wait_for_timeout(300); page.screenshot(path=str(SHOTS / 'v-loc.png'))
         page.click('.dpan .loc-drop'); page.wait_for_selector('.pmap.drop')
-        ok('Pin on the map' in page.text_content('.dpan .fcard .dp-head') and page.is_visible('.dpan .fcard .dp-head button:has-text("Pin here")') and page.input_value('.dpan .loc-q') == 'Puerto Natales',
+        ok('Pin on the map' in page.text_content('.dpan .fcard .loc-top') and page.is_visible('.dpan .fcard .loc-done:has-text("Pin here")') and page.input_value('.dpan .loc-q') == 'Puerto Natales',
            'Not in the list? Pin on the map, with Pin here in the header and the stop name to keep or change')
         page.click('.dpan .loc-back'); page.wait_for_selector('.dpan .loc-q')
         page.fill('.dpan .loc-q', 'natales'); page.wait_for_selector('.dpan .loc-r'); page.click('.dpan .loc-r >> nth=0'); page.wait_for_selector('.dpan .loc-r.sel')
