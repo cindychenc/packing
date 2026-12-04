@@ -1633,3 +1633,6 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .dpan .fcard { transform: rotate(.3deg); }
 /* booked and to-book titles in the day card are the same size */
 .dpan .dp-box .dp-bt > b, .dpan .dp-box .dp-bt .dp-bn, .dpan .dp-box.tk .dp-bt .dp-bn, .dpan .dp-empty.tk .dp-bt b { font-size: 15px; }
+/* hovering a day: the paper's light grey */
+.planner.fs .pcard.live .f-row:hover { background: #F1EDE6; }
+.planner.fs .pcard.live .f-row.sel .f-plan.muted { font-weight: 400; }
