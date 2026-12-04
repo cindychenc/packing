@@ -1681,3 +1681,73 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* the day's card is 490px wide on large screens */
 @media (min-width: 1200px) { .planner.fs { --pw: 490px; } }
 .dpan .dp-t { align-items: center; }
+/* ---- All: the whole trip as one itinerary, the folder the full width ---- */
+.planner.fs.all { --fw: calc(100vw - 48px); }
+.planner.fs .tl-all { color: #333; font-weight: 600; }
+.planner.fs .tl-all.on { box-shadow: inset 0 4px 0 #4A453D; }
+.planner.fs .tl-all.on::after { background: linear-gradient(#4A453D 0 4px, #E6E1D5 4px); }
+.planner.fs.all .fpaper { padding: 0; }
+.all-head { flex: none; padding: 28px 300px 18px 24px; border-bottom: 1px solid #E6E1D6; }
+.all-t { margin: 0; font-family: 'Rubik', 'Inter', sans-serif; font-size: 32px; line-height: 1.05; font-weight: 800; letter-spacing: -.04em; color: #4A453D; }
+.all-meta { margin-top: 8px; font-family: 'Rubik', sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: #4A453D; }
+.all-desc { margin: 12px 0 0; max-width: 720px; font-size: 15px; line-height: 1.5; color: #333; }
+.all-note { margin: 10px 0 0; font-size: 13px; color: #6E685E; }
+.itw { flex: 1; min-height: 0; overflow: auto; margin: 0 12px 10px; padding: 0 0 14px; }
+.itg { width: 100%; min-width: 1500px; border-collapse: collapse; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 400; color: #333; }
+.itg th { position: sticky; top: 0; z-index: 1; background: #FCFBF8; text-align: left; font-family: 'Rubik', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #6E685E; padding: 14px 12px 10px; border-bottom: 1.5px solid #F1EDE6; white-space: nowrap; }
+.itg td { padding: 12px; border-bottom: 1px solid #F1EDE6; vertical-align: top; line-height: 1.45; background: #FCFBF8; }
+.itg tbody tr { cursor: pointer; }
+.itg tbody tr:hover td, .itg tbody tr:focus-visible td { background: #F1EDE6; }
+.itg tbody tr:focus-visible { outline: 0; }
+.itg tr.phs td { border-top: 2px solid var(--pc); }
+.itg .n { width: 44px; }
+.itg .idt { width: 96px; white-space: nowrap; }
+.itg .iwd { display: inline-block; width: 36px; }
+.itg .n, .itg .idt { position: sticky; z-index: 1; }
+.itg .n { left: 0; }
+.itg .idt { left: 68px; }
+.itg th.n, .itg th.idt { z-index: 2; }
+.itg .phc { display: inline-flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--pc) 72%, #2B2722); white-space: nowrap; }
+.itg .phc i { width: 10px; height: 10px; border-radius: 2px; background: var(--pc); }
+.itg .none { color: #B8B1A4; }
+.itg .tg { display: block; }
+.itg .tg.todo { color: #C2401A; }
+.itg .tg.cont { color: #9A948A; }
+.itg .adr { display: block; font-size: 12px; color: #9A948A; margin-top: 2px; }
+.itg .nte { max-width: 240px; color: #4A453D; white-space: pre-line; }
+.itg .ktm { min-width: 150px; }
+.itg .ktm > span:not(.none) { display: block; }
+.itg .pln { min-width: 220px; }
+/* the trip's route: a small square map clipped to the folder's top edge; opened, it lies over the sheet */
+.tr-mini { position: absolute; right: 28px; top: 26px; width: 225px; height: 225px; padding: 0; border: 1px solid #D8D2C5; border-radius: 4px; background: #F1EDE6; box-shadow: 0 1px 2px rgba(51,51,51,.08), 0 6px 16px rgba(51,51,51,.10); transform: rotate(2deg); cursor: zoom-in; z-index: 5; overflow: visible; }
+.tr-mini .tr-svg { display: block; width: 100%; height: 100%; }
+.tr-lab { position: absolute; left: 8px; bottom: 8px; background: #FCFBF8; border: 1px solid #E2DDD1; border-radius: 4px; padding: 3px 6px; font-family: 'Rubik', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #4A453D; }
+.tr-clip { position: absolute; right: 30px; top: -24px; width: 20px; height: 52px; pointer-events: none; }
+.tr-big { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); width: min(900px, calc(100% - 60px)); z-index: 6; background: #FCFBF8; border: 1px solid #D8D2C5; border-radius: 6px; box-shadow: 0 10px 40px rgba(51,51,51,.22); display: flex; flex-direction: column; }
+.tr-bh { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #E6E1D6; }
+.tr-bh b { font-family: 'Rubik', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #4A453D; flex: none; }
+.tr-bh .muted { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-x { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid #4A453D; background: none; font-size: 20px; color: #4A453D; cursor: pointer; }
+.tr-bm { background: #F1EDE6; }
+.tr-bm .tr-svg { display: block; width: 100%; height: auto; }
+@media (max-width: 719px) { .tr-mini { display: none; } .all-head { padding-right: 16px; } }
+/* the map's box starts level with the day's card */
+@media (min-width: 720px) {
+  .planner.fs .pmap .pmap-in, .planner.fs .pmap.wp .pmap-in { top: calc(var(--ptop) + 10px); }
+  .planner.fs .pmap .pmap-tag, .planner.fs .pmap.wp .pmap-tag:not(.back), .planner.fs .pmap.wp .pmap-tag.back, .planner.fs.dayopen .pmap .pmap-tag, .planner.fs.dayopen .pmap .pmap-tag.back { top: calc(var(--ptop) + 26px); }
+}
+.tr-mini .tr-img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+.tr-gl { width: 100%; height: min(560px, calc(100vh - 260px)); }
+.tr-pin { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #FCFBF8; border: 1.5px solid #333; font: 700 9px 'Rubik', sans-serif; color: #333; }
+.itg .n { box-sizing: border-box; width: 56px; min-width: 56px; }
+.itg .idt { left: 56px; box-sizing: border-box; min-width: 120px; }
+.itg .phc i { display: block; flex: none; }
+/* the day's header stays put while the card scrolls; its previous, next and close buttons are 40px circles */
+.dpan .dp-card > .dp-head { position: sticky; top: 0; z-index: 4; background: var(--pt, #FCFBF8); }
+.dpan .dp-ib { width: 40px; height: 40px; border-radius: 50%; font-size: 20px; display: inline-grid; place-items: center; padding: 0; }
+.dpan .dp-ib svg { width: 18px; height: 18px; }
+/* the second sheet's heading row too, with a round close */
+.dpan .fcard .fc-in { position: relative; }
+.dpan .fcard .fc-in > * > .dp-bh:first-child, .dpan .fcard .fc-in > * > .loc-top:first-child, .dpan .fcard .fc-in > .fc-body > .loc-top { position: sticky; top: 0; z-index: 4; background: var(--pt, #FCFBF8); }
+.dpan .fcard .sf-x, .dpan .fcard .pmi-x { width: 40px; height: 40px; border-radius: 50%; font-size: 20px; display: inline-grid; place-items: center; padding: 0; }
+.dpan .fcard .pmi > .pmi-h:first-child { position: sticky; top: 0; z-index: 4; background: var(--pt, #FCFBF8); }

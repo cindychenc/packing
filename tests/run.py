@@ -103,7 +103,7 @@ try:
         page.wait_for_selector('.planner .pcard.start'); page.mouse.move(5, 5)
         tt = page.text_content('.pcard.start'); ok("Let's get started." in tt and '14 days to plan' in tt, f'new trip opens on the Planner, empty ({tt[:60]!r})')
         ok(page.is_visible('.fnav .fn.on:has-text("Planner")') and page.is_visible('.fnav a.fn:has-text("Bookings")') and page.is_visible('.fnav .fn.off:has-text("Checklist")'), 'bottom nav: Planner on, Bookings, Checklist soon')
-        page.click('.fnav a:has-text("Itinerary")'); page.wait_for_selector('.itin-empty')
+        page.evaluate("location.hash = location.hash.replace(/\\/(itinerary|bookings).*$/, '') + '/itinerary'"); page.wait_for_selector('.itin-empty')
         ok('Nothing on the itinerary yet' in page.inner_text('.itin-empty'), 'empty itinerary')
         ok('Mon, Apr 5 – Sun, Apr 18, 2027 · 14 days' in page.inner_text('.trip-head .meta'), f"header meta ({page.inner_text('.trip-head .meta')!r})")
         page.click('.itin-empty a:has-text("Start planning")'); page.wait_for_selector('.pcard.start')
@@ -118,7 +118,7 @@ try:
         page.wait_for_function("document.querySelector('.tl-ph b') && document.querySelector('.tl-ph b').textContent === 'Lisbon & Sintra'")
 
         # 4. Itinerary grouped by phase: type a location, autosave
-        page.click('.fnav a:has-text("Itinerary")'); page.wait_for_selector('table.itin.grouped')
+        page.evaluate("location.hash = location.hash.replace(/\\/(itinerary|bookings).*$/, '') + '/itinerary'"); page.wait_for_selector('table.itin.grouped')
         ok(page.input_value('.ghead .gname') == 'Lisbon & Sintra' and 'Apr 5 – Apr 9 · 5 days' in page.inner_text('.ghead'), 'phase header row')
         ok(len(page.query_selector_all('table.itin tbody tr[data-id]')) == 5, '5 day rows under the phase')
         ok('9 more days to plan' in page.inner_text('.freebox') and 'Apr 10 – Apr 18' in page.inner_text('.freebox'), 'days to plan folded into one box')
@@ -165,7 +165,7 @@ try:
         page.screenshot(path=str(SHOTS / '06-planner.png'), full_page=True)
 
         # 8a. Edit dates: move the start date — the whole trip moves, plans stay on their day of the trip
-        page.click('.fnav a:has-text("Itinerary")'); page.wait_for_selector('table.itin')
+        page.evaluate("location.hash = location.hash.replace(/\\/(itinerary|bookings).*$/, '') + '/itinerary'"); page.wait_for_selector('table.itin')
         page.click('.trip-head .link-btn:has-text("Edit dates")')
         page.screenshot(path=str(SHOTS / '06b-edit-dates.png'))
         page.fill('.dates-editor input[type=date]', '2027-04-08'); page.dispatch_event('.dates-editor input[type=date]', 'change')
@@ -220,7 +220,7 @@ try:
         page.click('.trip-card:has-text("Tokyo")'); page.wait_for_selector('.planner')
         page.click('#firststop')
         ok(page.is_visible('.f-row.gh .f-day:has-text("DAY")') and len(page.query_selector_all('.f-row.gh')) == 2, 'undated trip: days are DAY 1, DAY 2…')
-        page.click('.fnav a:has-text("Itinerary")'); page.wait_for_selector('.itin-empty')
+        page.evaluate("location.hash = location.hash.replace(/\\/(itinerary|bookings).*$/, '') + '/itinerary'"); page.wait_for_selector('.itin-empty')
         ok('14 days · no dates yet' in page.inner_text('.itin-empty'), 'undated empty itinerary')
         page.click('a.crumb'); page.wait_for_selector('.trip-card')
 
@@ -286,6 +286,18 @@ try:
         page.wait_for_timeout(300); page.focus('.dpan .dp-row[data-i="1"] .dp-grip'); page.keyboard.press('Space'); page.keyboard.press('ArrowUp'); page.keyboard.press('Space'); page.wait_for_timeout(500)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(d['plan'] == 'Arrive · ceviche' for d in db['days']) and 'Moved' in page.inner_text('#toast'), 'the keyboard moves a plan line too (Space, arrows, Space), with Undo')
+        # All: the whole trip as one itinerary, view only; a row opens its day in its phase; the route map opens and closes
+        ok(not page.query_selector('.fnav a:has-text("Itinerary")'), 'the top bar has no Itinerary')
+        was = page.get_attribute('.pcard.live .f-row.sel', 'data-day'); phase_was = page.inner_text('.tl-ph.on b')
+        page.click('.tl-all'); page.wait_for_selector('.planner.fs.all .itg')
+        nrows = len(page.query_selector_all('.itg tbody tr')); tot = page.evaluate("JSON.parse(localStorage.getItem('fake:db')).trips.find(t => location.hash.includes(t.id)).length_days")
+        ok(nrows > 5 and not page.query_selector('.planner.fs.all .pmap') and 'This table is view only' in page.inner_text('.all-head') and page.is_visible('.tr-mini'), f'All: a row a day ({nrows}), no map, the view-only note and the route map')
+        page.screenshot(path=str(SHOTS / 'v-all.png'))
+        page.click('.tr-mini'); page.wait_for_selector('.tr-big'); page.screenshot(path=str(SHOTS / 'v-all-route.png')); page.click('.tr-x'); page.wait_for_selector('.tr-mini')
+        ok(not page.query_selector('.tr-big'), 'the route map opens and closes')
+        first = page.inner_text('.itg tbody tr >> nth=1'); page.click('.itg tbody tr >> nth=1'); page.wait_for_selector('.dpan')
+        ok(not page.query_selector('.planner.fs.all') and page.query_selector('.pcard.live .f-row.sel'), 'a row opens its day in its phase')
+        page.click(f'.tl-ph:has-text("{phase_was}")'); page.wait_for_selector(f'.f-row[data-day="{was}"]'); page.click(f'.f-row[data-day="{was}"]'); page.wait_for_selector('.dpan')
         page.click('.pcard.live .f-row[data-day] >> nth=0'); page.wait_for_timeout(100)
         ok(not page.query_selector('.dpan') and not page.query_selector('.pmap.wp'), 'clicking the open day again closes it')
         ok(not page.query_selector('.pcard.live .f-row[data-day] .dx'), 'no × on day rows')

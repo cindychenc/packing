@@ -1317,6 +1317,7 @@
   const PLACES = window.SuitcasePlaces;
   const LISTING = window.LISTING;
   let curPhase = 0;          // index of the phase card in focus
+  let allOn = false, allBig = false;   // the All tab: the whole trip as one itinerary; its route map opened
   let lastPhase = 0;         // for the slide-in direction
   let addingPhase = false;   // the blank "Add a phase" card is in focus
   let nightsOpen = null;
@@ -1338,22 +1339,26 @@
     if (curPhase > n - 1) curPhase = Math.max(0, n - 1);
     if (!L.free.length) addingPhase = false;
     const blankOn = !n || addingPhase;
-    const pick = i => { lastPhase = curPhase; curPhase = i; selDay = null; selIdea = null; addingPhase = false; openMenu = null; renderTrip('planner'); };
+    const pick = i => { allOn = false; allBig = false; lastPhase = curPhase; curPhase = i; selDay = null; selIdea = null; addingPhase = false; openMenu = null; renderTrip('planner'); };
 
     /* the phases as folder tabs: a number and the name, in the phase's colour */
     const pc = i => LAYOUT.pairOf(L.phases[i] && L.phases[i].colour);
+    if (!n) allOn = false;
     const tl = h('div', { class: 'tl', role: 'tablist', 'aria-label': 'Phases' },
+      n ? h('button', { class: 'tl-all ftab' + (allOn ? ' on' : ''), role: 'tab', 'aria-selected': String(allOn), title: 'The whole trip as one itinerary',
+        onclick: () => { if (allOn) return; allOn = true; allBig = false; selDay = null; selIdea = null; addingPhase = false; openMenu = null; renderTrip('planner'); } }, h('b', null, 'All')) : null,
       L.phases.map((p, i) => {
-        const st = LAYOUT.startIdx(L, i), on = i === curPhase && !blankOn, c = pc(i);
+        const st = LAYOUT.startIdx(L, i), on = i === curPhase && !blankOn && !allOn, c = pc(i);
         return h('button', { class: 'tl-ph ftab' + (on ? ' on' : ''), role: 'tab', style: { '--tc': c.dark, '--tl': c.light },
           title: LAYOUT.nameOf(L, i) + ' · ' + (p.days.length ? span(st, st + p.days.length - 1) : 'no days yet'), 'aria-selected': String(on), onclick: () => pick(i) },
           h('small', null, String(i + 1).padStart(2, '0')), h('b', null, LAYOUT.nameOf(L, i)), h('span', { class: 'vh' }, plural(p.days.length, 'day')));
       }),
-      L.free.length ? h('button', { class: 'tl-free ftab' + (blankOn ? ' on' : ''), role: 'tab', 'aria-selected': String(blankOn),
-        onclick: () => { if (!n) return; lastPhase = curPhase; curPhase = n - 1; addingPhase = true; renderTrip('planner'); } },
+      L.free.length ? h('button', { class: 'tl-free ftab' + (blankOn && !allOn ? ' on' : ''), role: 'tab', 'aria-selected': String(blankOn && !allOn),
+        onclick: () => { if (!n) return; allOn = false; lastPhase = curPhase; curPhase = n - 1; addingPhase = true; renderTrip('planner'); } },
         h('small', null, '+'), h('b', null, plural(L.free.length, 'day') + ' to plan')) : null);
     fitTabs(tl);
 
+    if (allOn) return allView(L, fmt, tl);
     /* the open phase on a sheet in the folder; the map takes the rest of the screen, the open day's card sits on it */
     const main = blankOn ? startCard(L, fmt) : phaseCard(L, curPhase, fmt, true);
     lastPhase = blankOn ? n : curPhase;
@@ -1362,6 +1367,114 @@
       h('div', { class: 'pfold' }, tl,
         h('div', { class: 'fpage' }, h('div', { class: 'fpaper' }, h('div', { class: 'planner-meta' }, unplacedLine()), main))),
       phaseMap(blankOn ? null : L.phases[curPhase], blankOn ? [] : LAYOUT.stopsOf(L.phases[curPhase]).filter(s => s.place)));
+  }
+
+  /* All: the whole trip as one itinerary. The folder takes the full width, a sheet-like grid holds a row a day, view only;
+     clicking a day opens it in its phase. A small route map is clipped to the folder; it opens to the whole trip's route. */
+  function allView(L, fmt, tl) {
+    const t = tripData.trip, total = LAYOUT.total(L) - L.free.length, rowsOf = [];
+    const stopsN = L.phases.reduce((a, p) => a + LAYOUT.stopsOf(p).filter(x => x.place).length, 0);
+    const keyT = {};   // day index → its key times (check-out, departures, check-in)
+    const addK = (k, txt) => { (keyT[k] = keyT[k] || []).push(txt); };
+    let prev = null;
+    L.phases.forEach((p, i) => {
+      const st = LAYOUT.startIdx(L, i), c = LAYOUT.pairOf(p.colour).dark;
+      LAYOUT.stopsOf(p).forEach(s0 => {
+        let leg = null;
+        if (s0.place) { if (prev && prev !== s0.place) leg = { from: prev, to: s0.place }; prev = s0.place; }
+        const stays = s0.place ? stopStays({ p, s: s0 }) : [], G = tailGap(stays, s0.n);
+        stays.filter(isBooked).forEach(x => { addK(st + s0.start + x.off, 'Check-in ' + (hm5(x.check_in_time) || '14:00') + (x.name ? ' · ' + x.name : ''));
+          addK(st + s0.start + x.off + x.n, 'Check-out ' + (hm5(x.check_out_time) || '11:00') + (x.name ? ' · ' + x.name : '')); });
+        for (let j = s0.start; j < s0.start + s0.n; j++) {
+          const d = p.days[j], idx = st + j, row = tripData.days.find(r => r.id === d.id) || {}, off = j - s0.start, date = fmt.dateAt(idx);
+          (tripData.transfers || []).filter(x => x.day_id === d.id && isBooked(x) && x.departs).forEach(x => addK(idx, 'Departs ' + hm5(x.departs) + (x.from_place ? ' · ' + x.from_place : '')));
+          // where you sleep: the stay on its first night (and its address), then ↳ on the nights after
+          let stay = '-', scls = 'none', adr = '';
+          if (s0.place) {
+            const x = stayOn(stays, off), issue = x && isBooked(x) ? stayIssue(st + s0.start + x.off, s0.place, x) : '';
+            if (issue || (G.n && x === G.booked)) { stay = 'Dates don’t match'; scls = 'todo'; }
+            else if (G.n && !x && off >= G.first) { stay = 'No stay this night'; scls = 'todo'; }
+            else if (x && isBooked(x)) { stay = (x.off === off ? '' : '↳ ') + (x.name || 'Booked'); scls = x.off === off ? '' : 'cont'; adr = x.off === off && x.address ? x.address : ''; }
+            else if (x) { stay = x.off === off ? 'Book on arrival' : '↳ Night ' + (off - x.off + 1) + ' of ' + x.n; scls = 'cont'; }
+            else { let k = off; while (k > 0 && !stayOn(stays, k - 1)) k--; let e = off; while (e + 1 < s0.n && !stayOn(stays, e + 1)) e++;
+              stay = k === off ? 'Book a stay' : '↳ Night ' + (off - k + 1) + ' of ' + (e - k + 1); scls = k === off ? 'todo' : 'cont'; }
+          }
+          // getting there: booked, on arrival, or to book (in red, as its Book button says)
+          const xs = xfersOf(L, i, j, d, j === s0.start ? leg : null, true);
+          const xt = xs.map(x => { const bk = x.status === 'booked', arr = x.status === 'on arrival', mode = MODE_WORD[x.icon] || 'Transfer';
+            return x.issue ? { t: mode + (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route'), c: 'todo' }
+              : bk ? { t: mode + ' booked', c: '' } : arr ? { t: mode + ' · book on arrival', c: 'cont' } : { t: x.icon === 'drive' ? 'Book a car' : 'Book a transfer', c: 'todo' }; });
+          rowsOf.push({ idx, i, d, c, phase: LAYOUT.nameOf(L, i), place: s0.place, date, plan: d.plan, notes: row.notes, stay, scls, adr, xt, phs: rowsOf.length && rowsOf[rowsOf.length - 1].i !== i });
+        }
+      });
+    });
+    const open = r => { allOn = false; allBig = false; curPhase = r.i; locEdit = null; selDay = r.d.id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null; renderTrip('planner'); };
+    const dash = v => v ? v : h('span', { class: 'none' }, '-');
+    const body = h('tbody', null, ...rowsOf.map(r => {
+      const tr = h('tr', { class: r.phs ? 'phs' : '', style: { '--pc': r.c }, tabindex: '0', 'aria-label': 'Open ' + (r.date ? md(r.date) : 'day ' + (r.idx + 1)) + ' in ' + r.phase, onclick: () => open(r),
+          onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } } },
+        h('td', { class: 'n' }, String(r.idx + 1)),
+        h('td', { class: 'idt' }, r.date ? [h('span', { class: 'iwd' }, wd(r.date)), md(r.date)] : dash('')),
+        h('td', null, h('span', { class: 'phc' }, h('i', { 'aria-hidden': 'true' }), r.phase)),
+        h('td', { class: 'loc' }, dash(r.place)),
+        h('td', { class: 'pln' }, dash(r.plan)),
+        h('td', { class: 'sty' }, h('span', { class: 'tg ' + r.scls }, r.stay), r.adr ? h('span', { class: 'adr' }, r.adr) : null),
+        h('td', { class: 'xfr' }, r.xt.length ? r.xt.map(x => h('span', { class: 'tg ' + x.c }, x.t)) : dash('')),
+        h('td', { class: 'nte' }, dash(r.notes)),
+        h('td', { class: 'ktm' }, keyT[r.idx] ? keyT[r.idx].map(k => h('span', null, k)) : dash('')));
+      return tr; }));
+    const table = h('div', { class: 'itw' }, h('table', { class: 'itg' },
+      h('thead', null, h('tr', null, ...['Day', 'Date', 'Phase', 'Stop', 'Plan', 'Stay', 'Getting there', 'Notes', 'Key times'].map((x, k) => h('th', { class: k === 0 ? 'n' : k === 1 ? 'idt' : '', scope: 'col' }, x)))), body));
+    const meta = (t.start_date ? md(fmt.dateAt(0)) + ' – ' + md(fmt.dateAt(Math.max(0, total - 1))) + ' · ' : '') + plural(total, 'day') + ' · ' + plural(stopsN, 'stop');
+    const head = h('div', { class: 'all-head' }, h('h1', { class: 'all-t' }, t.name || 'Trip'), h('div', { class: 'all-meta' }, meta),
+      t.subtitle ? h('p', { class: 'all-desc' }, t.subtitle) : null,
+      h('p', { class: 'all-note' }, 'This table is view only. Click a day to open it in its phase, where you can change it.'));
+    return h('section', { class: 'planner fs all' + (allBig ? ' bigmap' : ''), style: { '--pc': '#4A453D', '--pl': '#ECE8DF', '--pt': '#F6F3EC' } },
+      h('div', { class: 'pfold' }, tl, h('div', { class: 'fpage' }, h('div', { class: 'fpaper' }, head, table)), tripRoute(L)));
+  }
+
+  /* The whole trip's route: a small square map clipped to the folder; clicked, it opens over the sheet; × closes it. */
+  function tripRoute(L) {
+    const at = placeAt(), legs = [];
+    let last = null;
+    L.phases.forEach((p, i) => { const c = LAYOUT.pairOf(p.colour).dark; LAYOUT.stopsOf(p).forEach(s0 => { const x = s0.place && at[s0.place]; if (!x) return;
+      if (!last || last.place !== s0.place) { legs.push({ c, lat: x.lat, lng: x.lng, place: s0.place, from: last }); last = { place: s0.place, lat: x.lat, lng: x.lng }; } }); });
+    if (!legs.length) return null;
+    const lo = Math.min(...legs.map(x => x.lng)), hi = Math.max(...legs.map(x => x.lng)), la = Math.min(...legs.map(x => x.lat)), lb = Math.max(...legs.map(x => x.lat));
+    const sketch = (W, H, pad, big) => {   // the route drawn to fit, longitude across and latitude up
+      const sx = (hi - lo) || 1, sy = (lb - la) || 1, k = Math.min((W - 2 * pad) / sx, (H - 2 * pad) / sy), ox = (W - sx * k) / 2, oy = (H - sy * k) / 2;
+      const P = x => [ox + (x.lng - lo) * k, H - oy - (x.lat - la) * k];
+      const NS = 'http://www.w3.org/2000/svg', el = (n, a) => { const e = document.createElementNS(NS, n); Object.entries(a).forEach(([q, v]) => e.setAttribute(q, v)); return e; };
+      const g = el('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'tr-svg', 'aria-hidden': 'true' });
+      legs.forEach(x => { if (!x.from) return; const a = P(x.from), b = P(x); g.append(el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: x.c, 'stroke-width': big ? 4 : 2.5, 'stroke-linecap': 'round' })); });
+      legs.forEach((x, n) => { const a = P(x); g.append(el('circle', { cx: a[0], cy: a[1], r: big ? 9 : 3.5, fill: '#FCFBF8', stroke: '#333', 'stroke-width': big ? 1.6 : 1.2 }));
+        if (big) { const tx = el('text', { x: a[0], y: a[1] + 3.5, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#333', 'font-family': 'Rubik, sans-serif' }); tx.textContent = String(n + 1).padStart(2, '0'); g.append(tx); } });
+      return g; };
+    const clip = h('span', { class: 'tr-clip', 'aria-hidden': 'true', html: '<svg viewBox="0 0 18 46" width="20" height="52" fill="none" stroke="#8E887D" stroke-width="2" stroke-linecap="round"><path d="M12 16V7a3.5 3.5 0 0 0-7 0v30a5.5 5.5 0 0 0 11 0V11"/></svg>' });
+    if (allBig) {
+      // the real map when Mapbox loads (each phase's legs in its colour, numbered stops); the sketch until then, or without it
+      const bm = h('div', { class: 'tr-bm' }, sketch(860, 520, 50, true));
+      if (CFG.mapboxToken) loadGL().then(mb => {
+        if (!bm.isConnected) return;
+        mb.accessToken = CFG.mapboxToken;
+        const el = h('div', { class: 'tr-gl' }); bm.replaceChildren(el);
+        const m = new mb.Map({ container: el, style: 'mapbox://styles/mapbox/light-v11', bounds: [[lo, la], [hi, lb]], fitBoundsOptions: { padding: 60, maxZoom: 8 }, dragRotate: false, attributionControl: false });
+        m.addControl(new mb.NavigationControl({ showCompass: false }), 'top-right'); m.addControl(new mb.AttributionControl({ compact: true }), 'bottom-right');
+        m.on('load', () => { warmMap(m);
+          legs.forEach((x, k) => { if (!x.from) return; m.addSource('leg' + k, { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: PLACES.curved([x.from, x]).map(c => [c[1], c[0]]) } } });
+            m.addLayer({ id: 'leg' + k, type: 'line', source: 'leg' + k, paint: { 'line-color': x.c, 'line-width': 4 }, layout: { 'line-cap': 'round' } }); });
+          legs.forEach((x, k) => new mb.Marker({ element: h('span', { class: 'tr-pin', title: x.place }, String(k + 1).padStart(2, '0')) }).setLngLat([x.lng, x.lat]).addTo(m)); });
+      }).catch(() => {});
+      return h('div', { class: 'tr-big', role: 'dialog', 'aria-label': 'The whole trip’s route' },
+        h('div', { class: 'tr-bh' }, h('b', null, 'Trip route'), h('span', { class: 'muted' }, legs.map(x => x.place).join(' → ')),
+          h('button', { class: 'tr-x', 'aria-label': 'Close the route', onclick: () => { allBig = false; renderTrip('planner'); } }, '×')), bm);
+    }
+    // small: a still of the route when Mapbox can draw one, else the sketch
+    const url = PLACES.staticMap(legs.map(x => ({ lat: x.lat, lng: x.lng, colour: x.c })), 225, 225, { curve: true });
+    const pic = url ? h('img', { class: 'tr-img', src: url, alt: '' }) : sketch(225, 225, 22, false);
+    if (url) pic.addEventListener('error', () => pic.replaceWith(sketch(225, 225, 22, false)));
+    return h('button', { class: 'tr-mini', 'aria-label': 'Show the whole trip’s route', title: 'Show the whole trip’s route', onclick: () => { allBig = true; renderTrip('planner'); } },
+      pic, h('span', { class: 'tr-lab' }, 'Trip route'), clip);
   }
 
   /* A phase card. live = the one in focus (editable); the side cards are read-only previews. */
@@ -2142,7 +2255,7 @@
     const bed = on => h('span', { class: 'dp-bed' + (on ? ' on' : '') }, svg(BED));
     if (stayForm && stayForm.day === selDay) dpFlow = stayFormBox(S, stays);
     if (here && here.status === 'on arrival') return h('div', { class: 'dp-sec' }, sh, box('dp-empty arr tk', h('span', { class: 'dp-bh' }, bed(false),
-      h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp arr' }, 'On arrival'), h('b', { class: 'dp-bn' }, 'Book on arrival'), h('span', { class: 'dp-bd' }, 'You’ll find a place when you get to ' + S.s.place)),
+      h('span', { class: 'dp-bt' }, h('b', { class: 'dp-bn' }, 'Book on arrival'), h('span', { class: 'dp-bd' }, 'You’ll find a place when you get to ' + S.s.place)),
       h('button', { class: 'dp-edit', onclick: () => delStay(here.id, 'Back to no stay') }, 'Change'))));
     // a booking that doesn't cover the whole stop: a sticky note on the stay, with the two ways to fix it
     const gap = stayGap(S, stays), iP = S.L.phases.indexOf(S.p);
@@ -2600,7 +2713,7 @@
         return h('div', { class: 'dp-box xf-b bkd' + (issue ? ' warn mis' : '') }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'muted' }, sum), warnNote(issue)),
           h('button', { class: 'dp-edit', onclick: () => { xForm = xFormFor(x, key); xBk = null; paintSel(); } }, issue ? 'Update' : 'Edit')));
       }
-      if (x.status === 'on arrival') return h('div', { class: 'dp-box dp-empty arr xf-b tk' }, h('span', { class: 'dp-bh' }, ico(k), h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp arr' }, 'On arrival'), h('b', { class: 'dp-bn' }, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'dp-bd' }, 'Book on arrival')),
+      if (x.status === 'on arrival') return h('div', { class: 'dp-box dp-empty arr xf-b tk' }, h('span', { class: 'dp-bh' }, ico(k), h('span', { class: 'dp-bt' }, h('b', { class: 'dp-bn' }, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'dp-bd' }, 'Book on arrival')),
         h('button', { class: 'dp-edit', onclick: async () => { await saveTransfer(x, { status: 'to book' }); paintSel(); } }, 'Change')));
       // not booked yet
       const place = (cls, v, ph, field) => { const el = h('input', { class: 'sf-in ' + cls, value: v || '', placeholder: ph, 'aria-label': ph });
@@ -2698,6 +2811,21 @@
   }
 
   const AUTO_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.9zM19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>';
+  /* The transfers on a day, as the list and the itinerary show them: the route leg into a new stop (or what the day panel made of it)
+     and your own. A booked one that no longer lines up carries its issue. */
+  function xfersOf(L, i, j, d, leg, live) {
+    const xrows = (tripData.transfers || []).filter(x => x.day_id === d.id), xroute = xrows.find(x => x.from_route);
+    const xs = [];
+    // a booked transfer that no longer lines up with the plan gets the warning icon (the panel says what's off)
+    const S0 = live && xrows.some(isBooked) ? (() => { const p0 = L.phases[i], s0 = LAYOUT.stopsOf(p0).find(t => j >= t.start && j < t.start + t.n); return s0 && s0.place ? { L, p: p0, s: s0, j, st: LAYOUT.startIdx(L, i) } : null; })() : null;
+    const issueOf = r => { if (!S0 || !isBooked(r)) return ''; return xferIssue(S0, dayTransfers(S0).find(t => t.id === r.id) || r); };
+    if (leg) { if (!xroute) xs.push({ icon: legMode(d.plan), from: leg.from, to: leg.to, status: 'to book' });
+      else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: xroute.status, issue: issueOf(xroute) }); }
+    // a route transfer whose leg isn't in the plan anymore (the stops around it changed) still shows, like the day panel shows it
+    else if (xroute && xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || '', to: xroute.to_place || '', status: xroute.status, issue: issueOf(xroute) });
+    xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status, issue: issueOf(x) }));
+    return xs;
+  }
   function flowDay(L, i, j, idx, fmt, live, free, leg, o) {
     o = o || {};
     const d = L.phases[i].days[j], row = tripData.days.find(x => x.id === d.id), date = fmt.dateAt(idx);
@@ -2715,16 +2843,7 @@
     const mark = auto ? h('span', { class: 'f-auto', title: 'Filled in from your route · edit it to make it yours', 'aria-label': 'Filled in from your route', role: 'img' }, svg(AUTO_ICON)) : null;
     // the transfer shows on the day it happens: the first day at a new stop. Its mode is read from that day's plan, if it says.
     // What the day panel's Getting around holds wins: a route leg you removed goes, one you changed shows its new type, and your own transfers are listed too.
-    const xrows = (tripData.transfers || []).filter(x => x.day_id === d.id), xroute = xrows.find(x => x.from_route);
-    const xs = [];
-    // a booked transfer that no longer lines up with the plan gets the warning icon (the panel says what's off)
-    const S0 = live && xrows.some(isBooked) ? (() => { const p0 = L.phases[i], s0 = LAYOUT.stopsOf(p0).find(t => j >= t.start && j < t.start + t.n); return s0 && s0.place ? { L, p: p0, s: s0, j, st: LAYOUT.startIdx(L, i) } : null; })() : null;
-    const issueOf = r => { if (!S0 || !isBooked(r)) return ''; return xferIssue(S0, dayTransfers(S0).find(t => t.id === r.id) || r); };
-    if (leg) { if (!xroute) xs.push({ icon: legMode(d.plan), from: leg.from, to: leg.to, status: 'to book' });
-      else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: xroute.status, issue: issueOf(xroute) }); }
-    // a route transfer whose leg isn't in the plan anymore (the stops around it changed) still shows, like the day panel shows it
-    else if (xroute && xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || '', to: xroute.to_place || '', status: xroute.status, issue: issueOf(xroute) });
-    xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status, issue: issueOf(x) }));
+    const xs = xfersOf(L, i, j, d, leg, live);
     // as in the design: the mode and whether it's booked ("Train booked", "Bus to book"); the route is in the tooltip
     const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', arr = x.status === 'on arrival', route = [x.from, x.to].filter(Boolean).join(' → ');
       const mode = MODE_WORD[x.icon] || 'Transfer', tag = x.issue ? (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route') : bk ? ' booked' : arr ? ' · book on arrival' : '';   // a booking that no longer fits: in red, its reason in the tooltip
@@ -3738,7 +3857,6 @@
   function bottomNav(trip, tab) {
     return h('nav', { class: 'fnav', 'aria-label': 'Trip sections' },
       h('a', { class: 'fn' + (tab === 'planner' ? ' on' : ''), href: '#/trip/' + trip.id, 'aria-current': tab === 'planner' ? 'page' : null }, 'Planner'),
-      h('a', { class: 'fn' + (tab === 'itinerary' ? ' on' : ''), href: '#/trip/' + trip.id + '/itinerary', 'aria-current': tab === 'itinerary' ? 'page' : null }, 'Itinerary'),
       h('a', { class: 'fn' + (tab === 'bookings' ? ' on' : ''), href: '#/trip/' + trip.id + '/bookings', 'aria-current': tab === 'bookings' ? 'page' : null }, 'Bookings'),
       ['Checklist', 'Share'].map(n => h('span', { class: 'fn off', title: 'Coming soon' }, n, h('span', { class: 'soon-tag' }, 'Soon'))));
   }
