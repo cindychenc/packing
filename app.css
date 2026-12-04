@@ -1757,3 +1757,12 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .planner.fs .pcard.live .f-row.sel:hover { background-color: #F1EDE6; }
 /* the day card's footer: 30px clear of Notes, its rule the list's light phase colour */
 .dpan .dp-foot { margin-top: 30px; border-top: 1px solid var(--tint, var(--pl)); }
+/* a new transfer's type: the chosen one circled in ink, like Booked on (no fill, no outline) */
+.dpan .fcard .xf-opt, .dpan .fcard .xf-opt:hover, .dpan .fcard .xf-opt:focus-visible, .dpan .fcard .xf-opt.on { position: relative; border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; color: #333; padding: 0 6px; height: 34px; }
+.dpan .fcard .xf-opt.on { font-weight: 600; }
+.dpan .fcard .xf-opt.on .xf-ic { color: var(--ink2); }
+.dpan .fcard .xf-opt:hover > span:not(.xf-ic) { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--ink2) 50%, transparent); }
+.dpan .fcard .xf-opt:focus-visible { outline: 2px solid var(--ink2); outline-offset: 2px; }
+.dpan .fcard .xf-opt .sf-ring { position: absolute; left: -10px; top: -4px; width: calc(100% + 20px); height: calc(100% + 8px); overflow: visible; pointer-events: none; }
+.dpan .fcard .xf-opt .sf-ring path { fill: none; stroke: #2B2722; stroke-width: 1.3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dpan .fcard .xf-opts { gap: 10px 22px; padding-left: 8px; }
