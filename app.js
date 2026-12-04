@@ -1412,7 +1412,9 @@
     });
     if (!p.days.length) flow.append(h('div', { class: 'ph-empty' }, h('b', null, 'No days in ' + LAYOUT.nameOf(L, i) + ' yet'),
       h('span', { class: 'muted' }, live ? 'Add where it starts. Each stop’s nights become the phase’s days.' : 'No stops yet')));
-    if (live) flow.append(stopRow({ placeholder: p.days.length ? 'Add next stop' : 'Where does ' + LAYOUT.nameOf(L, i) + ' start?', ghostFrom: st + p.days.length, fmt, lastPhase: i === L.phases.length - 1,
+    const lastPl = (stops.filter(x => x.place).slice(-1)[0] || {}).place, fromD = fmt.dateAt(st + p.days.length);
+    if (live) flow.append(stopRow({ placeholder: p.days.length ? 'Search a place, e.g. ' + (lastPl === 'Almaty' ? 'Bishkek' : 'Almaty') : 'Where does ' + LAYOUT.nameOf(L, i) + ' start?', ghostFrom: st + p.days.length, fmt, lastPhase: i === L.phases.length - 1,
+      fold: p.days.length > 0, lab: 'Next stop', hint: lastPl ? 'After ' + lastPl + (fromD ? ' · from ' + md(fromD) : '') + '. Press Enter to add.' : null,
       onAdd: (place, pk, nn) => addStopTo(i, place, pk, nn) }));
     return h('section', { class: 'pcard' + (live ? ' live' : ''), 'data-phase': p.id, inert: live ? null : true }, head, h('div', { class: 'pc-body' }, flow));
   }
@@ -2722,7 +2724,10 @@
 
   /* The place input with autocomplete, nights, an Add button once a place is typed,
      and faded "Free day" rows for the days it will add (only while the input is in use). */
+  let nextOpen = false;   // the phase's "Add next stop" is open as a form (it opens again after a stop is added, for the next one)
   function stopRow(o) {
+    if (o.fold && !nextOpen && !draft.text.trim())
+      return h('div', { class: 'stop-add folded' }, h('button', { class: 'addb', onclick: () => { nextOpen = true; renderTrip('planner'); focusAdd(); } }, '+ Add next stop'));
     const inp = h('input', { class: 'f-in stop-in', placeholder: o.placeholder, value: draft.text, autocomplete: 'off', role: 'combobox',
       'aria-expanded': 'false', 'aria-autocomplete': 'list', 'aria-label': o.placeholder, id: o.id || null });
     const list = h('div', { class: 'ac hidden', role: 'listbox' });
@@ -2772,6 +2777,14 @@
     inp.addEventListener('focus', () => { focused = true; paintGhosts(); paintList(); });
     inp.addEventListener('blur', () => setTimeout(() => { focused = false; items = items; paintList(); paintGhosts(); }, 150));
     paintGhosts();
+    if (o.fold) {   // the open form, as designed: Next stop, the place and its nights, where it goes, Add and Cancel
+      add.classList.remove('hidden');
+      return h('div', { class: 'stop-add open' }, h('span', { class: 'stop-lab' }, o.lab || 'Next stop'),
+        h('div', { class: 'f-stop add' }, h('span', { class: 'ac-wrap' }, inp, list), h('span', { class: 'nights nbox' }, minus, nb, plus)),
+        o.hint ? h('span', { class: 'stop-hint' }, o.hint) : null,
+        h('div', { class: 'stop-acts' }, add, h('button', { class: 'stop-cancel', onclick: () => { nextOpen = false; resetDraft(); renderTrip('planner'); } }, 'Cancel')),
+        ghosts);
+    }
     return h('div', { class: 'stop-add' },
       h('div', { class: 'f-stop add' }, h('span', { class: 'f-ico' }, svg(PIN_ADD)),
         h('span', { class: 'ac-wrap' }, inp, list),
@@ -2843,7 +2856,7 @@
     sb.from('places').upsert({ trip_id: tripData.trip.id, name: pk.name, lat: pk.lat, lng: pk.lng, country: pk.country, found_as: pk.label || null },
       { onConflict: 'trip_id,name' }).then(r => { if (r && r.error) console.warn('place not saved', r.error.message); });
   }
-  const focusAdd = () => setTimeout(() => { const el = document.querySelector('.pcard.live .stop-in'); if (el) el.focus(); }, 30);
+  const focusAdd = () => { if (!nextOpen) { nextOpen = true; if (document.querySelector('.pcard.live .stop-add.folded')) renderTrip('planner'); } setTimeout(() => { const el = document.querySelector('.pcard.live .stop-in'); if (el) el.focus(); }, 30); };
 
   function addStopTo(i, place, pk, nn) {
     const L = currentLayout(), res = LAYOUT.addStop(L, i, place, nn);

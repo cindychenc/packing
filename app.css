@@ -1635,3 +1635,21 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 /* hovering a day: the paper's light grey */
 .planner.fs .pcard.live .f-row:hover { background: #F1EDE6; }
 .planner.fs .pcard.live .f-row.sel .f-plan.muted { font-weight: 400; }
+/* Add next stop: a quiet button; open, a small form */
+.planner.fs .stop-add.folded { padding: 16px 0 20px; }
+.planner.fs .addb { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: #E2E0DB; color: #333; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.planner.fs .addb:hover { background: #D8D5CE; }
+.planner.fs .stop-add.open { display: grid; gap: 10px; padding: 16px 0 20px; }
+.planner.fs .stop-lab { font-family: 'Rubik', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--pc) 72%, #2B2722); }
+.planner.fs .stop-add.open .f-stop.add { display: flex; align-items: stretch; gap: 10px; min-height: 0; padding: 0; border: 0; }
+.planner.fs .stop-add.open .ac-wrap { flex: 1; min-width: 0; position: relative; }
+.planner.fs .stop-add.open .stop-in { width: 100%; box-sizing: border-box; height: 44px; padding: 0 14px; border: 1.5px solid #E2E0DB; border-radius: 8px; background: #FCFBF8; font: inherit; font-size: 15px; color: #333; }
+.planner.fs .stop-add.open .stop-in:focus { outline: 0; border-color: #B8B1A4; }
+.planner.fs .stop-add.open .nbox { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px; border: 1.5px solid #E2E0DB; border-radius: 8px; }
+.planner.fs .stop-add.open .nbox b { font-family: 'Rubik', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #333; white-space: nowrap; }
+.planner.fs .stop-add.open .nbox .mini { width: 26px; height: 26px; border-radius: 50%; border: 1px solid #E2E0DB; background: none; display: grid; place-items: center; padding: 0; font-size: 14px; color: #333; }
+.planner.fs .stop-hint { font-size: 12px; font-weight: 500; color: #6E685E; }
+.planner.fs .stop-acts { display: flex; align-items: center; gap: 18px; }
+.planner.fs .stop-acts .btn.primary { height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: #E2E0DB; color: #333; font-size: 14px; font-weight: 600; }
+.planner.fs .stop-cancel { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 500; color: #6E685E; cursor: pointer; }
+.planner.fs .stop-add.open .stop-hint { padding: 0; margin: 0; }
