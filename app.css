@@ -1668,3 +1668,16 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .dpan .dp-foot { padding: 18px 0 26px; }
 .dpan .dp-foot .dp-rm { display: inline-flex; align-items: center; gap: 10px; height: 44px; margin: 0; padding: 0 18px; border: 1.5px solid var(--ink2); border-radius: 8px; background: none; color: var(--ink2); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .dpan .dp-foot .dp-rm:hover { background: color-mix(in srgb, var(--ink2) 8%, transparent); }
+/* dragging a plan line: grab cursors; the row lifts and follows the pointer; a dashed placeholder where it was; the others slide aside */
+.dpan .dp-grip { cursor: grab; touch-action: none; user-select: none; background: none; border: 0; border-right: 1px solid var(--ink2); font: inherit; color: var(--ink2); padding: 0; }
+.dpan .dp-grip:hover { background: color-mix(in srgb, var(--ink2) 8%, transparent); }
+.dpan .dp-grip:focus-visible { outline: 2px solid var(--ink2); outline-offset: -3px; }
+body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select: none; }
+.dpan .dp-list .dp-row[data-i] { transition: transform .15s ease; }
+.dpan .dp-row.dp-ph { border-style: dashed; background: color-mix(in srgb, var(--ink2) 6%, transparent); transition: none; }
+.dpan .dp-row.dp-ph > * { visibility: hidden; }
+.dp-lift { background: var(--pt, #FCFBF8); border: 1px solid var(--ink2); box-shadow: 0 10px 24px rgba(51,51,51,.18), 0 2px 6px rgba(51,51,51,.10); pointer-events: none; display: flex; align-items: center; box-sizing: border-box; }
+.dpan .dp-row.dp-held { position: relative; z-index: 2; background: var(--pt, #FCFBF8); box-shadow: 0 6px 16px rgba(51,51,51,.16); outline: 2px solid var(--ink2); outline-offset: -2px; }
+/* the day's card is 490px wide on large screens */
+@media (min-width: 1200px) { .planner.fs { --pw: 490px; } }
+.dpan .dp-t { align-items: center; }

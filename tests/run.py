@@ -283,6 +283,9 @@ try:
         page.mouse.move(g['x'] + 5, g['y'] + 5); page.mouse.down(); page.mouse.move(tgt['x'] + 40, tgt['y'] + 10, steps=5); page.mouse.up(); page.wait_for_timeout(500)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(d['plan'] == 'ceviche · Arrive' for d in db['days']), 'dragging the grip reorders the plan')
+        page.wait_for_timeout(300); page.focus('.dpan .dp-row[data-i="1"] .dp-grip'); page.keyboard.press('Space'); page.keyboard.press('ArrowUp'); page.keyboard.press('Space'); page.wait_for_timeout(500)
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        ok(any(d['plan'] == 'Arrive · ceviche' for d in db['days']) and 'Moved' in page.inner_text('#toast'), 'the keyboard moves a plan line too (Space, arrows, Space), with Undo')
         page.click('.pcard.live .f-row[data-day] >> nth=0'); page.wait_for_timeout(100)
         ok(not page.query_selector('.dpan') and not page.query_selector('.pmap.wp'), 'clicking the open day again closes it')
         ok(not page.query_selector('.pcard.live .f-row[data-day] .dx'), 'no × on day rows')
@@ -465,7 +468,7 @@ try:
         tp = [t for t in db['trips'] if t['name'] == 'Patagonia'][0]
         ok(tp.get('prefs', {}).get('loves') == ['outdoor adventure', 'markets'], f"the trip keeps what they said they like ({tp.get('prefs')!r})")
         ok(page.is_visible('.pmi-card.you') and page.is_visible('.pmi-card.top') and 'recommended' in page.inner_text('.pmi').lower(), 'the card shows Recommended, then For you and Top visited')
-        ok(page.query_selector('.f-row[data-day] .f-stay-b') is not None and 'Stay to book' in page.text_content('.f-stay-b >> nth=0'), 'each stop shows where you sleep: To book until booked')
+        ok(page.query_selector('.f-row[data-day] .f-stay-b') is not None and 'Book a stay' in page.text_content('.f-stay-b >> nth=0'), 'each stop shows where you sleep: To book until booked')
         page.click('.pmi-card.you'); page.wait_for_selector('.pmi-r:has-text("Puerto Natales market")')
         inv = page.evaluate('window.__lastInvoke')
         ok(inv['name'] == 'stop-ideas' and inv['body']['kind'] == 'you' and inv['body']['place'] == 'Puerto Natales' and inv['body']['prefs'] == ['outdoor adventure', 'markets', 'multi-day treks']

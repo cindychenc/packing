@@ -2046,6 +2046,62 @@
 
   /* Plan: what's fixed by a booking (check out, arrive, check in) can't be moved; your own lines can be edited,
      dragged into a new order or removed. */
+  /* Reordering the plan, following drag-and-drop good practice: a handle with grab cursors; the row lifts (shadow, a slight tilt)
+     and follows the pointer at once, leaving a dashed placeholder; the other rows slide aside as the dragged row's middle crosses theirs;
+     the drop settles in 100ms; Undo in the toast; and the same moves from the keyboard, said aloud through a live region. */
+  const say = t => { let r = document.getElementById('sr-live'); if (!r) { r = h('div', { id: 'sr-live', class: 'vh', 'aria-live': 'assertive', role: 'status' }); document.body.append(r); } r.textContent = ''; setTimeout(() => { r.textContent = t; }, 30); };
+  function reorderPlan(parts, from, to, save) {
+    if (from === to) return;
+    const next = parts.slice(), [m] = next.splice(from, 1); next.splice(to, 0, m); save(next);
+    toast('Moved “' + m + '”', false, () => save(parts));
+  }
+  function planDrag(e, el, i, parts, save) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    const rows = [...el.parentNode.querySelectorAll('.dp-row[data-i]')], rects = rows.map(r => r.getBoundingClientRect()), me = rects[i];
+    const x0 = e.clientX, y0 = e.clientY; let started = false, to = i, ghost = null;
+    const start = () => {
+      started = true;
+      ghost = el.cloneNode(true); ghost.classList.add('dp-lift'); ghost.removeAttribute('data-i');
+      Object.assign(ghost.style, { position: 'fixed', left: me.left + 'px', top: me.top + 'px', width: me.width + 'px', height: me.height + 'px', margin: 0, zIndex: 100 });
+      const pan = el.closest('.dpan') || document.body; pan.append(ghost);
+      el.classList.add('dp-ph'); document.body.classList.add('dp-grabbing'); say('Picked up ' + parts[i] + '.');
+    };
+    const move = ev => {
+      const dx = ev.clientX - x0, dy = ev.clientY - y0;
+      if (!started) { if (Math.abs(dx) + Math.abs(dy) < 4) return; start(); }
+      ghost.style.transform = 'translate(' + (dx * .15) + 'px,' + dy + 'px) rotate(-1.2deg)';
+      // the dragged row's middle against the others' middles (as laid out when the drag began)
+      // going up, a row is passed once the dragged row's top edge crosses its middle; going down, once the bottom edge does
+      const top = me.top + dy, bot = top + me.height; let k = 0;
+      rects.forEach((r, q) => { const c = r.top + r.height / 2; if (q < i ? top >= c : q > i && bot > c) k++; });
+      if (k !== to) { to = k; rows.forEach((r, q) => { if (q === i) return; const shift = q > i && q <= to ? -me.height : q < i && q >= to ? me.height : 0; r.style.transform = shift ? 'translateY(' + shift + 'px)' : ''; });
+        el.style.transform = to !== i ? 'translateY(' + (rects[to].top - me.top + (to > i ? rects[to].height - me.height : 0)) + 'px)' : ''; }
+    };
+    const end = ok => {
+      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel);
+      document.body.classList.remove('dp-grabbing');
+      if (!started) return;
+      const done = () => { if (ghost) ghost.remove(); rows.forEach(r => { r.style.transform = ''; }); el.classList.remove('dp-ph');
+        if (ok && to !== i) { say('Dropped ' + parts[i] + ' at position ' + (to + 1) + ' of ' + parts.length + '.'); reorderPlan(parts, i, to, save); } else say('Move cancelled.'); };
+      if (ok && ghost) { const t = el.getBoundingClientRect(); ghost.style.transition = 'transform .1s ease-out'; ghost.style.transform = 'translate(0,' + (t.top - me.top) + 'px)'; setTimeout(done, 110); } else done();
+    };
+    const up = () => end(true), cancel = () => end(false);
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);
+  }
+  let planHeld = null;   // keyboard: { from, at } while a plan line is picked up
+  function planKey(e, i, parts, save) {
+    const n = parts.length, focusAt = k => setTimeout(() => { const g = document.querySelector('.dpan .dp-row[data-i="' + k + '"] .dp-grip'); if (g) g.focus(); }, 30);
+    const show = () => { document.querySelectorAll('.dpan .dp-row[data-i]').forEach(r => { const q = +r.dataset.i; r.classList.toggle('dp-held', planHeld && q === planHeld.from);
+      r.style.transform = !planHeld ? '' : q === planHeld.from ? 'translateY(' + ((planHeld.at - planHeld.from) * r.offsetHeight) + 'px)'
+        : q > planHeld.from && q <= planHeld.at ? 'translateY(-' + r.offsetHeight + 'px)' : q < planHeld.from && q >= planHeld.at ? 'translateY(' + r.offsetHeight + 'px)' : ''; }); };
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault();
+      if (!planHeld) { planHeld = { from: i, at: i }; show(); say('Picked up ' + parts[i] + ', position ' + (i + 1) + ' of ' + n + '. Use the arrow keys to move it, Space to drop, Escape to cancel.'); }
+      else { const h0 = planHeld; planHeld = null; show(); if (h0.at !== h0.from) { say('Dropped ' + parts[h0.from] + ' at position ' + (h0.at + 1) + ' of ' + n + '.'); reorderPlan(parts, h0.from, h0.at, save); focusAt(h0.at); } else say(parts[h0.from] + ' dropped where it was.'); } }
+    else if (planHeld && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault();
+      planHeld.at = Math.max(0, Math.min(n - 1, planHeld.at + (e.key === 'ArrowUp' ? -1 : 1))); show(); say(parts[planHeld.from] + ', position ' + (planHeld.at + 1) + ' of ' + n + '.'); }
+    else if (planHeld && (e.key === 'Escape' || e.key === 'Tab')) { if (e.key === 'Escape') e.preventDefault(); planHeld = null; show(); say('Move cancelled.'); }
+  }
   function planSec(S, row, stays, o) {
     const fixed = [], late = [];
     const prevStay = o > 0 ? stayOn(stays, o - 1) : null, nowStay = stayOn(stays, o);
@@ -2060,19 +2116,13 @@
       const inp = h('input', { class: 'dp-in', value: t, 'aria-label': 'Plan item ' + (i + 1) });
       inp.addEventListener('change', () => { const v = inp.value.trim(), next = parts.slice(); if (v) next[i] = v; else next.splice(i, 1); save(next); });
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
-      const grip = h('span', { class: 'dp-grip', title: 'Drag to reorder', 'aria-hidden': 'true' }, '⋮⋮');
+      // the handle: drag it with a mouse, finger or pen, or focus it and use the keyboard (Space to pick up, arrows to move, Space to drop, Esc to cancel)
+      const grip = h('button', { type: 'button', class: 'dp-grip', title: 'Drag to reorder', 'aria-label': 'Move “' + t + '”', 'aria-describedby': 'dp-move-help' }, '⋮⋮');
       const el = h('div', { class: 'dp-row', 'data-i': String(i) }, grip, inp,
         row.plan_auto && i === 0 ? h('span', { class: 'f-auto', title: 'Filled in from your route', role: 'img', 'aria-label': 'Filled in from your route' }, svg(AUTO_ICON)) : null,
         h('button', { class: 'dp-x', 'aria-label': 'Remove ' + t, onclick: () => save(parts.filter((_, q) => q !== i)) }, '×'));
-      // drag the grip with a mouse, a finger or a pen (pointer events, so it works on touch screens too)
-      let over = null;
-      const mark = k => { document.querySelectorAll('.dpan .dp-row.over').forEach(x => x.classList.remove('over')); over = k; if (k !== null && k !== i) { const x = document.querySelector('.dpan .dp-row[data-i="' + k + '"]'); if (x) x.classList.add('over'); } };
-      grip.addEventListener('pointerdown', e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); el.classList.add('dragging'); over = i; });
-      grip.addEventListener('pointermove', e => { if (!el.classList.contains('dragging')) return;
-        const hit = document.elementFromPoint(e.clientX, e.clientY), r = hit && hit.closest('.dpan .dp-row[data-i]'); if (r) mark(+r.dataset.i); });
-      const end = ok => { if (!el.classList.contains('dragging')) return; el.classList.remove('dragging'); const to = over; mark(null);
-        if (ok && to !== null && to !== i) { const next = parts.slice(), [m] = next.splice(i, 1); next.splice(to, 0, m); save(next); } };
-      grip.addEventListener('pointerup', () => end(true)); grip.addEventListener('pointercancel', () => end(false));
+      grip.addEventListener('pointerdown', e => planDrag(e, el, i, parts, save));
+      grip.addEventListener('keydown', e => planKey(e, i, parts, save));
       return el;
     });
     const add = h('input', { class: 'dp-in', placeholder: 'Add to the plan…', 'aria-label': 'Add to the plan for ' + selDayName(S.st + S.j) });
@@ -2081,6 +2131,7 @@
     const see = h('button', { class: 'dp-see', 'aria-expanded': String(ideasOpen || !!selIdea), onclick: () => { ideasOpen = !(ideasOpen || selIdea); selIdea = null; selCat = null; paintSel(); } },
       h('span', { class: 'f-sgi', 'aria-hidden': 'true' }, '✦'), ' ' + (ideasOpen || selIdea ? 'Hide ideas' : 'See ideas'));
     return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Plan', h('span', null, parts.length > 1 ? 'Drag ⋮⋮ to reorder' : '')),
+      h('span', { id: 'dp-move-help', class: 'vh' }, 'Press Space to pick up, the arrow keys to move, Space again to drop, Escape to cancel.'),
       h('div', { class: 'dp-list' }, ...fixed.map(lock), ...lines, ...late.map(lock), h('div', { class: 'dp-row dp-add' }, h('span', { class: 'dp-grip', 'aria-hidden': 'true' }, '+'), add, nIdeas || S.s.place ? see : null)));
   }
 
@@ -2676,9 +2727,9 @@
     xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status, issue: issueOf(x) }));
     // as in the design: the mode and whether it's booked ("Train booked", "Bus to book"); the route is in the tooltip
     const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', arr = x.status === 'on arrival', route = [x.from, x.to].filter(Boolean).join(' → ');
-      const mode = MODE_WORD[x.icon] || 'Transfer', tag = x.issue ? (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route') : bk ? ' booked' : arr ? ' · book on arrival' : ' to book';   // a booking that no longer fits: in red, its reason in the tooltip
+      const mode = MODE_WORD[x.icon] || 'Transfer', tag = x.issue ? (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route') : bk ? ' booked' : arr ? ' · book on arrival' : '';   // a booking that no longer fits: in red, its reason in the tooltip
       return h('span', { class: 'f-xfer' + (x.issue ? ' none mis' : bk ? ' ok' : arr ? ' arr' : ' none'), title: x.issue || ((route ? route + ' · ' : '') + (bk ? 'Booked' : arr ? 'Book on arrival' : 'To book')), 'data-route': route },
-        h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', { class: 'f-xt' }, mode + tag)); })) : null;
+        h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', { class: 'f-xt' }, !x.issue && !bk && !arr ? (x.icon === 'drive' ? 'Book a car' : 'Book a ticket') : mode + tag)); })) : null;   // to book: the same words as its Book button
     const rowCls = 'f-row' + (xfer ? ' hasx' : '') + (live && selDay === d.id ? ' sel' : '');
     if (!live) return h('div', { class: rowCls }, box, h('span', { class: 'f-col' }, h('span', { class: 'f-plan' + (d.plan ? '' : ' muted') }, d.plan || 'No plan yet', mark), xfer));
     // the plan is edited in the day's panel; the row shows it and opens the day
@@ -2700,7 +2751,7 @@
       const issue = x && isBooked(x) ? stayIssue(idx - o.off + x.off, o.place, x) : '';   // a booking that no longer lines up: every night of it says so, in red
       const misN = issue ? 'cov' : G.n ? (x === G.booked ? 'cov' : !x && o.off >= G.first ? 'un' : '') : '';
       const lab = misN === 'cov' ? 'Dates don’t match' : misN === 'un' ? 'No stay this night'
-        : first ? (x ? (x.status === 'booked' ? x.name || 'Booked' : 'Book on arrival') : 'Stay to book') : 'Night ' + (x ? o.off - x.off + 1 : o.off - runN.k + 1) + ' of ' + (x ? x.n : runN.n);
+        : first ? (x ? (x.status === 'booked' ? x.name || 'Booked' : 'Book on arrival') : 'Book a stay') : 'Night ' + (x ? o.off - x.off + 1 : o.off - runN.k + 1) + ' of ' + (x ? x.n : runN.n);
       const kind = misN ? ' todo mis' : !first ? ' cont' : x && x.status === 'booked' ? ' ok' : x ? ' arr' : ' todo';
       stay = h('span', { class: 'f-stay' + kind },
         h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none'), title: issue || (misN ? lab + ' · open the day to fix it' : !first ? lab : x && x.status === 'booked' ? 'Stay · ' + lab : x ? 'Book on arrival' : 'No stay booked') }, first || misN ? bedI : null, lab));
