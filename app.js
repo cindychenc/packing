@@ -2665,8 +2665,8 @@
     // the plan is edited in the day's panel; the row shows it and opens the day
     const plan = h('span', { class: 'f-plan' + (d.plan ? '' : ' muted') }, d.plan || (o.place ? 'Nothing planned yet' : 'Add a plan'));
     const field = mark ? h('span', { class: 'f-pw' }, plan, mark) : plan;
-    const sugg = o.sugg ? h('span', { class: 'f-sugg', title: 'Suggested in your route' }, h('span', { class: 'f-sgi', 'aria-hidden': 'true' }, '✦'), h('b', null, ideaParts(o.sugg.text).title),
-      h('button', { class: 'f-use', 'aria-label': 'Use “' + o.sugg.text + '” for ' + fmt.shortDay(idx), onclick: e => { e.stopPropagation(); setDayPlan(d.id, o.sugg.text); } }, 'Use')) : null;
+    // an empty day at a stop: See ideas opens the day with its ideas
+    const sugg = live && o.place && !d.plan ? h('button', { class: 'f-see', onclick: e => { e.stopPropagation(); if (selDay !== d.id) selectDay(d.id); ideasOpen = true; selIdea = null; selCat = null; paintSel(); } }, 'See ideas') : null;
     const col = xfer || sugg ? h('span', { class: 'f-col' }, field, sugg, xfer) : field;
     // Where you sleep, from the stop's stays: the name on a stay's first night, a line on the nights after; "To book" where there's none.
     let stay = null;

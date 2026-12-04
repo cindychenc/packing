@@ -433,7 +433,7 @@ try:
         pn = page.evaluate('''() => { const out = []; let on = false; for (const el of document.querySelectorAll('.pcard.live .flow > *')) {
           if (el.classList.contains('f-stop')) on = el.textContent.includes('Puerto Natales'); else if (on && el.dataset.day) out.push(el.dataset.day); } return out; }''')
         ok(not page.is_visible('.pmi'), 'no ideas card until a day is picked')
-        sugg = page.inner_text('.pcard.live .f-sugg') if page.query_selector('.pcard.live .f-sugg') else ''
+        sugg = ''.join(page.inner_text(f'.f-row[data-day="{d}"] .f-see') for d in pn if page.query_selector(f'.f-row[data-day="{d}"] .f-see'))
         page.click(f'.f-row[data-day="{pn[0]}"]'); page.wait_for_selector('.dpan')
         ok(not page.is_visible('.pmi') and page.is_visible('.dp-see'), 'ideas wait behind See ideas')
         ok(page.is_visible('.dpan .dp-row.fixed:has-text("Flight from Pucón")'), 'arriving from the last stop is a fixed row')
@@ -497,10 +497,12 @@ try:
         page.click(f'.f-row[data-day="{pn[2]}"]'); page.wait_for_selector('.dpan')
         while page.query_selector('.dpan .dp-list .dp-x'): page.click('.dpan .dp-list .dp-x >> nth=0'); page.wait_for_timeout(250)
         page.click('.dp-crumb'); page.wait_for_timeout(300); page.click('.tl-ph:has-text("Central Chile")'); page.click('.tl-ph:has-text("Patagonia")')
-        ok(page.inner_text(f'.f-row[data-day="{pn[2]}"] .f-sugg').startswith('✦') and 'Grey Glacier boat' in page.inner_text(f'.f-row[data-day="{pn[2]}"] .f-sugg'), 'an empty day suggests an idea not yet planned')
-        page.click(f'.f-row[data-day="{pn[2]}"] .f-use'); page.wait_for_timeout(400)
+        ok(page.inner_text(f'.f-row[data-day="{pn[2]}"] .f-see') == 'See ideas', 'an empty day offers See ideas')
+        page.click(f'.f-row[data-day="{pn[2]}"] .f-see'); page.wait_for_selector('.pmi-r:has-text("Grey Glacier boat")')
+        ok(page.get_attribute(f'.f-row[data-day="{pn[2]}"]', 'aria-expanded') == 'true', 'See ideas opens the day with its ideas')
+        page.click('.pmi-r:has-text("Grey Glacier boat") .f-use'); page.wait_for_timeout(400)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
-        ok([d for d in db['days'] if d['id'] == pn[2]][0]['plan'] == 'Grey Glacier boat' and not any(page.query_selector(f'.f-row[data-day="{d}"] .f-sugg') for d in pn), 'use puts it on the day')
+        ok([d for d in db['days'] if d['id'] == pn[2]][0]['plan'] == 'Grey Glacier boat' and not any(page.query_selector(f'.f-row[data-day="{d}"] .f-see') for d in pn), 'adding the idea puts it on the day')
 
         # where you sleep: book a stay from a day (search sites, mark booked with a link, auto fill), edit, delete; book on arrival
         page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan')

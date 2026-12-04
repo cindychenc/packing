@@ -1554,3 +1554,6 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .dpan .dp-fix:hover { background: rgba(92, 83, 23, .08); }
 .dpan .dp-box.tk > .dp-sticky { margin-left: 60px; }
 .planner.fs .f-stay.mis .f-stay-b, .planner.fs .f-stay.mis .f-bed { color: #C2401A; }
+/* an empty day: See ideas, under "Nothing planned yet" */
+.planner.fs .f-see { justify-self: start; border: 0; background: none; padding: 2px 0 0; font: inherit; font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--pc) 72%, #2B2722); cursor: pointer; white-space: nowrap; }
+.planner.fs .f-see:hover { text-decoration: underline; text-underline-offset: 3px; }
