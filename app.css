@@ -1776,3 +1776,5 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .planner.fs .tl.short .tl-all:not(.on) b { display: inline; }
 .planner.fs .tl.short .tl-all:not(.on) { padding: 0 10px 0 14px; }
 .planner.fs .f-day strong { font-weight: 700; }
+/* with a day open, the map's box meets the day's card square on its left */
+@media (min-width: 720px) { .planner.fs.dayopen .pmap .pmap-in { border-top-left-radius: 0; border-bottom-left-radius: 0; } }
