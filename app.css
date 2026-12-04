@@ -1772,3 +1772,6 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .planner.fs .tl-all.on { border-top-color: #D8D2C5; box-shadow: none; }
 .planner.fs .tl-all.on::after { background: #E6E1D5; }
 .planner.fs .tl-all.on::before { background: #D8D2C5; }
+/* crowded tabs keep the word on the All tab (it has no number) */
+.planner.fs .tl.short .tl-all:not(.on) b { display: inline; }
+.planner.fs .tl.short .tl-all:not(.on) { padding: 0 10px 0 14px; }
