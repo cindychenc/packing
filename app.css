@@ -1557,3 +1557,9 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 /* an empty day: See ideas, under "Nothing planned yet" */
 .planner.fs .f-see { justify-self: start; border: 0; background: none; padding: 2px 0 0; font: inherit; font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--pc) 72%, #2B2722); cursor: pointer; white-space: nowrap; }
 .planner.fs .f-see:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* names as typed: the phase title and the day's (and each flow's) title keep their case */
+.planner.fs .pc-name { text-transform: none; }
+.dpan .dp-t b, .dpan .fcard .fc-t h3 { font-size: 26px; font-weight: 600; letter-spacing: -.01em; text-transform: none; }
+/* the sticky note hangs 10px past the bottom of the stay row */
+.dpan .dp-sticky, .dpan .dp-box .bk-warn.dp-sticky { transform: rotate(3deg); margin: 8px 0 -22px; max-width: 260px; }
+.dpan .dp-box:has(> .dp-bh .dp-sticky), .dpan .dp-box:has(> .dp-sticky) { position: relative; z-index: 3; }
