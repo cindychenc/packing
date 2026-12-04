@@ -556,6 +556,14 @@ try:
         page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .dp-sticky')
         ok('so 1 night has no stay' in page.text_content('.dpan .dp-sticky') and page.is_visible('.dpan .dp-fix:has-text("Make the stop")') and page.is_visible('.dpan .dp-fix:has-text("Find a stay for 1 night")'), 'the day card says the dates don’t match, with both fixes')
         page.screenshot(path=str(SHOTS / 'v-mismatch.png'))
+        # drives in a row are one rental car: the first drive says Book a car, the later ones are in your rental car
+        xd = page.evaluate("[...document.querySelectorAll('.f-row[data-day]')].filter(r => r.querySelector('.f-xfer')).map(r => r.dataset.day)")
+        old = page.evaluate("ids => { const db = JSON.parse(localStorage.getItem('fake:db')); const o = ids.map(i => db.days.find(d => d.id === i).plan); ids.forEach(i => { db.days.find(d => d.id === i).plan = 'Drive from the last stop'; }); localStorage.setItem('fake:db', JSON.stringify(db)); return o; }", xd)
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{xd[-1]}"]')
+        xt = [page.text_content(f'.f-row[data-day="{i}"] .f-xfers') for i in xd]
+        ok(len(xd) >= 2 and 'Book a car' in xt[0] and all('In your rental car' in t for t in xt[1:]), f'a rental covers the drives after it ({xt})')
+        page.evaluate("([ids, o]) => { const db = JSON.parse(localStorage.getItem('fake:db')); ids.forEach((i, k) => { db.days.find(d => d.id === i).plan = o[k]; }); localStorage.setItem('fake:db', JSON.stringify(db)); }", [xd, old])
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .dp-sticky')
         page.click('.dpan .dp-fix:has-text("Find a stay")'); page.wait_for_selector('.dpan .bk-m')
         ok(page.get_attribute(f'.f-row[data-day="{pn[-1]}"]', 'aria-expanded') == 'true' and 'Tonight isn’t in your booking' in page.text_content('.dpan'), 'Find a stay opens the night left over with the Book menu')
         page.evaluate("""() => { const db = JSON.parse(localStorage.getItem('fake:db')); const s = db.stays.find(x => x.name === 'Binhe Grand Hotel'); s.nights = s.nights + 1; if (s.check_out_date) { const d = new Date(s.check_out_date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); s.check_out_date = d.toISOString().slice(0, 10); } localStorage.setItem('fake:db', JSON.stringify(db)); }""")

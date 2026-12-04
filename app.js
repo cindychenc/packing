@@ -1401,7 +1401,7 @@
           }
           // getting there: booked, on arrival, or to book (in red, as its Book button says)
           const xs = xfersOf(L, i, j, d, j === s0.start ? leg : null, true);
-          const xt = xs.map(x => { const bk = x.status === 'booked', arr = x.status === 'on arrival', mode = MODE_WORD[x.icon] || 'Transfer';
+          const xt = xs.map(x => { if (x.status === 'covered') return { t: 'In your rental car', c: 'cont' }; const bk = x.status === 'booked', arr = x.status === 'on arrival', mode = MODE_WORD[x.icon] || 'Transfer';
             return x.issue ? { t: mode + (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route'), c: 'todo' }
               : bk ? { t: mode + ' booked', c: '' } : arr ? { t: mode + ' · book on arrival', c: 'cont' } : { t: x.icon === 'drive' ? 'Book a car' : 'Book a transfer', c: 'todo' }; });
           rowsOf.push({ idx, i, d, c, phase: LAYOUT.nameOf(L, i), place: s0.place, date, plan: d.plan, notes: row.notes, stay, scls, adr, xt, phs: rowsOf.length && rowsOf[rowsOf.length - 1].i !== i });
@@ -2819,8 +2819,12 @@
     // a booked transfer that no longer lines up with the plan gets the warning icon (the panel says what's off)
     const S0 = live && xrows.some(isBooked) ? (() => { const p0 = L.phases[i], s0 = LAYOUT.stopsOf(p0).find(t => j >= t.start && j < t.start + t.n); return s0 && s0.place ? { L, p: p0, s: s0, j, st: LAYOUT.startIdx(L, i) } : null; })() : null;
     const issueOf = r => { if (!S0 || !isBooked(r)) return ''; return xferIssue(S0, dayTransfers(S0).find(t => t.id === r.id) || r); };
-    if (leg) { if (!xroute) xs.push({ icon: legMode(d.plan), from: leg.from, to: leg.to, status: 'to book' });
-      else if (xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: xroute.status, issue: issueOf(xroute) }); }
+    // drives in a row are one rental car, as in the day panel: booked on the first drive, the later drives are "in your rental car"
+    const stops = leg && live ? tripStops() : [], k = stops.findIndex(t => t.first === d.id), rent = k >= 0 ? rentalOf(stops, k) : null, cov = !!(rent && !rent.first);
+    if (leg) { if (!xroute) xs.push(cov ? { icon: 'drive', from: leg.from, to: leg.to, status: 'covered' }
+        : rent ? { icon: 'drive', from: rent.pick, to: rent.drop, status: 'to book' } : { icon: legMode(d.plan), from: leg.from, to: leg.to, status: 'to book' });
+      else if (xroute.status !== 'cancelled') { const iss = issueOf(xroute);
+        xs.push({ icon: cov ? 'drive' : XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: cov && !iss ? 'covered' : xroute.status, issue: iss }); } }
     // a route transfer whose leg isn't in the plan anymore (the stops around it changed) still shows, like the day panel shows it
     else if (xroute && xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || '', to: xroute.to_place || '', status: xroute.status, issue: issueOf(xroute) });
     xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status, issue: issueOf(x) }));
@@ -2846,6 +2850,7 @@
     const xs = xfersOf(L, i, j, d, leg, live);
     // as in the design: the mode and whether it's booked ("Train booked", "Bus to book"); the route is in the tooltip
     const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', arr = x.status === 'on arrival', route = [x.from, x.to].filter(Boolean).join(' → ');
+      if (x.status === 'covered') return h('span', { class: 'f-xfer ok cov', title: route + ' · in your rental car', 'data-route': route }, h('span', { class: 'f-xic' }, svg(LEG_ICON.drive)), h('span', { class: 'f-xt' }, 'In your rental car'));
       const mode = MODE_WORD[x.icon] || 'Transfer', tag = x.issue ? (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route') : bk ? ' booked' : arr ? ' · book on arrival' : '';   // a booking that no longer fits: in red, its reason in the tooltip
       return h('span', { class: 'f-xfer' + (x.issue ? ' none mis' : bk ? ' ok' : arr ? ' arr' : ' none'), title: x.issue || ((route ? route + ' · ' : '') + (bk ? 'Booked' : arr ? 'Book on arrival' : 'To book')), 'data-route': route },
         h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', { class: 'f-xt' }, !x.issue && !bk && !arr ? (x.icon === 'drive' ? 'Book a car' : 'Book a transfer') : mode + tag)); })) : null;   // to book: the same words as its Book button
