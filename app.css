@@ -1781,3 +1781,4 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* the itinerary: no coloured rule between phases; hovering a day the list's light grey */
 .itg tr.phs td { border-top: 0; }
 .itg tbody tr:hover td, .itg tbody tr:focus-visible td { background: #f2f1ef7a; }
+.itg tbody tr:hover td.n, .itg tbody tr:hover td.idt, .itg tbody tr:focus-visible td.n, .itg tbody tr:focus-visible td.idt { background: #F7F6F3; }   /* the pinned columns stay solid: the same shade, opaque */
