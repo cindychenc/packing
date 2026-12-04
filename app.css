@@ -1353,3 +1353,29 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
   .tbar .fn { font-size: 10px; letter-spacing: .08em; }
   .tb-word { font-size: 19px; }
 }
+/* the open tab: its shoulder in the board's colour (the old tab rule made it 3px tall), a strip of the phase's colour along the top */
+.planner.fs .ftab.on::after { left: auto; height: auto; bottom: 0; background: linear-gradient(var(--tc, var(--pc)) 0 4px, #E6E1D5 4px); }
+.planner.fs .ftab.on { box-shadow: inset 0 4px 0 var(--tc, var(--pc)); }
+.planner.fs .tl-free.on { box-shadow: inset 0 4px 0 #B8B1A4; }
+.planner.fs .tl-free.on::after { background: linear-gradient(#B8B1A4 0 4px, #E6E1D5 4px); }
+/* the list is wide when no day is open; an open day's card lies over its right side (over the nights), the list keeps its width */
+.planner.fs { --fw: clamp(520px, 46vw, 760px); --ov: 170px; }
+.planner.fs .pmap-panel { left: calc(24px + var(--fw) - var(--ov)); }
+.planner.fs .pmap .pmap-tag, .planner.fs .pmap.wp .pmap-tag:not(.back), .planner.fs .pmap.wp .pmap-tag.back, .planner.fs.dayopen .pmap .pmap-tag, .planner.fs.dayopen .pmap .pmap-tag.back { left: auto; right: 56px; }
+.planner.fs .pmap.empty { left: calc(24px + var(--fw)); }
+.planner.fs .f-row:focus { outline: 0; }
+.planner.fs .f-row:focus-visible { outline: 0; box-shadow: inset 3px 0 0 var(--pc); }
+@media (max-width: 1199px) {
+  .planner.fs { --fw: min(520px, calc(100vw - 48px)); }
+  .planner.fs .pmap-panel { left: 24px; }
+}
+@media (max-width: 719px) {
+  .planner.fs { --fw: calc(100vw - 20px); }
+  .planner.fs .pmap-panel { left: 10px; }
+  .planner.fs .pmap .pmap-tag, .planner.fs .pmap .pmap-tag.back, .planner.fs.dayopen .pmap .pmap-tag, .planner.fs.dayopen .pmap .pmap-tag.back { right: auto; left: 14px; }
+}
+/* the map makes no layer of its own, so the day's card (inside it) can lie over the folder */
+.planner.fs .pmap { z-index: auto; }
+.planner.fs .pfold { z-index: 2; }
+.planner.fs .pmap .pmap-panel { z-index: 3; }
+.planner.fs .pmap .pmap-in, .planner.fs .pmap.wp .pmap-in { z-index: auto; }
