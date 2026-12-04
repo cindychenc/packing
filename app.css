@@ -1574,3 +1574,16 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
   /* the day's card starts 10px below the top of the folder's page */
   .planner.fs .pmap-panel, .planner.fs .pmap .pmap-panel { top: calc(var(--ptop) + 10px); }
 }
+/* the list's day column centred and bolder; status lines 12px and bolder; the transfer line sits under the plan with no indent */
+.planner.fs .f-day { align-items: center; text-align: center; }
+.planner.fs .f-day span { font-weight: 600; }
+.planner.fs .pcard.live .f-row { align-items: center; }
+.planner.fs .f-xfers { margin-top: 0; gap: 2px; }
+.planner.fs .f-xfer { padding-left: 0; font-size: 12px; font-weight: 600; }
+.planner.fs .f-xfer svg { color: currentColor; }
+.planner.fs .f-xfer.none .f-xic, .planner.fs .f-xfer.none .f-xic svg { color: #C2401A; }
+.planner.fs .f-xfer.ok .f-xic svg { color: #333; }
+.planner.fs .f-xfer.arr .f-xic svg { color: #9A948A; }
+.planner.fs .f-stay-b, .planner.fs .f-stay-b.none { font-size: 12px; font-weight: 600; }
+.planner.fs .f-stay.cont .f-stay-b { font-weight: 500; }
+.planner.fs .f-col { gap: 3px; }
