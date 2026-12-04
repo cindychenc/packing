@@ -1778,3 +1778,6 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .planner.fs .f-day strong { font-weight: 700; }
 /* with a day open, the map's box meets the day's card square on its left */
 @media (min-width: 720px) { .planner.fs.dayopen .pmap .pmap-in { border-top-left-radius: 0; border-bottom-left-radius: 0; } }
+/* the itinerary: no coloured rule between phases; hovering a day the list's light grey */
+.itg tr.phs td { border-top: 0; }
+.itg tbody tr:hover td, .itg tbody tr:focus-visible td { background: #f2f1ef7a; }
