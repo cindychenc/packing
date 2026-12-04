@@ -718,7 +718,8 @@
           // The pop-up grows to full width as step 3 opens, so the map is made while its cell is still narrow:
           // follow the cell's size, or the map stays drawn at that first width.
           if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (x.gl === m) m.resize(); }); ro.observe(el); m.on('remove', () => ro.disconnect()); }
-          m.addControl(new mb.NavigationControl({ showCompass: false }), 'top-right');
+          if (window.ResizeObserver) new ResizeObserver(() => { if (pmap.gl === m) m.resize(); }).observe(pmap.el);   // the box changes size (a day opens, the window resizes): keep the map filling it
+      m.addControl(new mb.NavigationControl({ showCompass: false }), 'top-right');
           m.addControl(new mb.AttributionControl({ compact: true }), 'bottom-right');
           const legs = [];
           x.stops.forEach((s, i) => { const t = x.stops[i + 1]; if (t && s.lat != null && t.lat != null)

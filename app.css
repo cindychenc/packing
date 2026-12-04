@@ -1565,3 +1565,12 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .dpan .dp-box:has(> .dp-bh .dp-sticky), .dpan .dp-box:has(> .dp-sticky) { position: relative; z-index: 3; }
 /* the open day's plan in the list is bold */
 .planner.fs .pcard.live .f-row.sel .f-plan { font-weight: 700; }
+/* the open tab's colour strip: the body's (border + inset) and the shoulder's start at the same edge and are the same 4px */
+.planner.fs .ftab.on { border-top-color: var(--tc, var(--pc)); box-shadow: inset 0 3px 0 var(--tc, var(--pc)); }
+.planner.fs .ftab.on::before { background: linear-gradient(var(--tc, var(--pc)) 0 4px, #D8D2C5 4px); }
+@media (min-width: 720px) {
+  /* the map's box is set by its edges, not 100% wide (which ran it past the window) */
+  .planner.fs .pmap .pmap-in, .planner.fs .pmap.wp .pmap-in, .planner.fs .pmap.wp.tall .pmap-in { width: auto; height: auto; }
+  /* the day's card starts 10px below the top of the folder's page */
+  .planner.fs .pmap-panel, .planner.fs .pmap .pmap-panel { top: calc(var(--ptop) + 10px); }
+}
