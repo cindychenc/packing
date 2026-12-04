@@ -1755,3 +1755,5 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .planner.fs .pcard.live .f-row, .planner.fs .pcard.live .f-row:hover, .planner.fs .pcard.live .f-row.sel, .planner.fs .pcard.live .f-row.sel:hover { border-bottom: 0; background-image: linear-gradient(var(--tint), var(--tint)); background-repeat: no-repeat; background-size: calc(100% - 20px) 1px; background-position: 10px 100%; }
 .planner.fs .pcard.live .f-row:hover { background-color: #F1EDE6; }
 .planner.fs .pcard.live .f-row.sel:hover { background-color: #F1EDE6; }
+/* the day card's footer: 30px clear of Notes, its rule the list's light phase colour */
+.dpan .dp-foot { margin-top: 30px; border-top: 1px solid var(--tint, var(--pl)); }
