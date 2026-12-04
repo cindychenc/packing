@@ -1117,7 +1117,6 @@ textarea.sf-in { resize: vertical; }
   .bkt-ty.dd:hover { background: #F2F2F2; border-color: #DADADA; }
   .bkt-find:hover { border-color: var(--ink); }
 }
-}
 
 @font-face {
   font-family: 'Rubik';
