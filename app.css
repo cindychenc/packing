@@ -1379,3 +1379,53 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .planner.fs .pfold { z-index: 2; }
 .planner.fs .pmap .pmap-panel { z-index: 3; }
 .planner.fs .pmap .pmap-in, .planner.fs .pmap.wp .pmap-in { z-index: auto; }
+/* the map is its own rounded box right of the folder, from the top of the folder's page; an open day's card sits between them and the map narrows */
+@media (min-width: 720px) {
+  .planner.fs { --ptop: 54px; --pw: 430px; --mapl: calc(24px + var(--fw) + 20px); }
+  .planner.fs.dayopen { --mapl: calc(24px + var(--fw) - var(--ov) + var(--pw)); }
+  .planner.fs .pmap, .planner.fs .pmap.wp { inset: 0; background: transparent; pointer-events: none; overflow: visible; }
+  .planner.fs .pmap > *, .planner.fs .pmap.wp > * { pointer-events: auto; }
+  .planner.fs .pmap .pmap-in, .planner.fs .pmap.wp .pmap-in { position: absolute; left: var(--mapl); right: 24px; top: var(--ptop); bottom: 18px; height: auto; border: 1px solid #E6E1D6; border-radius: 14px; overflow: hidden; background: #F3F1EC; transition: left .2s ease; }
+  .planner.fs .pmap .pmap-tag, .planner.fs .pmap.wp .pmap-tag:not(.back), .planner.fs .pmap.wp .pmap-tag.back, .planner.fs.dayopen .pmap .pmap-tag, .planner.fs.dayopen .pmap .pmap-tag.back { left: calc(var(--mapl) + 16px); right: auto; top: calc(var(--ptop) + 16px); }
+  .planner.fs .pmap-panel, .planner.fs .pmap .pmap-panel { top: var(--ptop); bottom: 18px; width: var(--pw); }
+  .planner.fs .pmap.empty { left: var(--mapl); top: var(--ptop); }
+}
+@media (min-width: 720px) and (max-width: 1199px) {
+  .planner.fs.dayopen { --mapl: calc(24px + var(--pw)); }
+}
+/* the list, as in the design: weekday over a two-digit date, plain night count that opens − / + in place, stay and transfer as one quiet line */
+.planner.fs .pc-meta { color: #4A453D; }
+.planner.fs .f-stop { display: flex; align-items: center; gap: 10px; min-height: 57px; padding: 6px 0 0; }
+.planner.fs .f-lbl-w { display: flex; align-items: baseline; gap: 10px; flex: 1; min-width: 0; }
+.planner.fs .f-lbl { font-family: 'Rubik', 'Inter', sans-serif; font-size: 19px; font-weight: 700; letter-spacing: -.025em; }
+.planner.fs .f-range { font-family: 'Rubik', sans-serif; font-size: 10px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: #6E685E; }
+.planner.fs .nights { display: inline-flex; align-items: center; gap: 2px; flex: none; min-height: 30px; padding: 2px; border: 1.5px solid transparent; border-radius: 6px; background: none; }
+.planner.fs .nights:not(.ed):hover { border-color: #E2E0DB; }
+.planner.fs .nights.ed { border-color: #E2E0DB; }
+.planner.fs .n-btn, .planner.fs .f-nn { border: 0; border-radius: 4px; background: none; padding: 5px 7px 5px 8px; font-family: 'Rubik', sans-serif; font-size: 11px; font-weight: 500; line-height: 16px; letter-spacing: .1em; text-transform: uppercase; color: #4A453D; white-space: nowrap; cursor: pointer; }
+.planner.fs .nights .mini { width: 22px; height: 22px; min-width: 0; padding: 0; border-radius: 50%; border: 1px solid #E2E0DB; background: none; display: grid; place-items: center; font-size: 13px; line-height: 1; color: #333; }
+.planner.fs .nights .mini:disabled { opacity: .35; }
+.planner.fs .pcard.live .f-row { min-height: 57px; padding: 8px 10px; margin: 0 -10px; align-items: center; column-gap: 14px; grid-template-columns: 44px minmax(0, 1fr) auto; outline: 0; border: 0; border-bottom: 1px solid var(--tint); border-radius: 0; }
+.planner.fs .pcard.live .f-row:hover { background: rgba(229, 85, 42, .06); }
+.planner.fs .pcard.live .f-row.sel, .planner.fs .pcard.live .f-row.sel:hover { background: transparent; box-shadow: none; outline: 0; border-color: var(--tint); }
+.planner.fs .f-day { width: 44px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; font-family: 'Rubik', sans-serif; line-height: 1.15; }
+.planner.fs .f-day span { font-size: 11px; font-weight: 500; letter-spacing: 0; color: #333; }
+.planner.fs .f-day strong { display: block; width: auto; height: auto; margin: 0; font-size: 17px; font-weight: 800; color: #333; }
+.planner.fs .f-row.sel .f-day strong { display: grid; place-items: center; width: 36px; height: 36px; margin: -3px 0 -7px -8px; border-radius: 50%; background: color-mix(in srgb, var(--pc) 26%, #FCFBF8); }
+.planner.fs .f-plan { font-size: 14px; font-weight: 500; }
+.planner.fs .f-plan.muted { font-weight: 400; color: #9A948A; }
+.planner.fs .f-xfers { display: grid; gap: 2px; margin-top: 4px; }
+.planner.fs .f-xfer { display: flex; align-items: center; gap: 6px; font-family: 'Rubik', sans-serif; font-size: 11px; font-weight: 500; color: #6E685E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.planner.fs .f-xfer .f-xic { width: auto; height: auto; border: 0; border-radius: 0; background: none; color: #333; display: inline-flex; }
+.planner.fs .f-xfer .f-xic svg { width: 14px; height: 14px; }
+.planner.fs .f-xfer.none, .planner.fs .f-xfer.none .f-xic { color: #C2401A; }
+.planner.fs .f-xfer.arr .f-xic { color: #9A948A; }
+.planner.fs .f-stay, .planner.fs .f-stay.cont { justify-self: end; max-width: 210px; min-width: 0; border: 0; padding: 0; }
+.planner.fs .f-stay.cont::before { display: none; }
+.planner.fs .f-stay-b, .planner.fs .f-stay-b.none { display: flex; align-items: center; gap: 6px; border: 0; padding: 0; background: none; font-family: 'Rubik', sans-serif; font-size: 11px; font-weight: 500; color: #6E685E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.planner.fs .f-stay-b .f-bed { width: auto; height: auto; border: 0; border-radius: 0; background: none; color: #333; display: inline-flex; }
+.planner.fs .f-stay-b .f-bed svg { width: 14px; height: 14px; }
+.planner.fs .f-stay.todo .f-stay-b, .planner.fs .f-stay.todo .f-bed { color: #C2401A; }
+.planner.fs .f-stay.arr .f-bed { color: #9A948A; }
+.planner.fs .f-stay.cont .f-stay-b { color: #9A948A; }
+.planner.fs .f-row.hasstay { grid-template-columns: 44px minmax(0, 1fr) auto; }

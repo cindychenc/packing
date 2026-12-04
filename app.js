@@ -1386,11 +1386,14 @@
         if (prev && prev !== s.place) leg = { from: prev, to: s.place };
         prev = s.place;
         const key = p.id + ':' + s.start, editing = live && nightsOpen === key;
-        const n2 = !live ? h('span', { class: 'muted' }, plural(s.n, 'night'))
-          : editing ? h('span', { class: 'n-edit' }, nights(s.n, v => stopNights(i, s, v), s.place, 0),
-              h('button', { class: 'btn small primary n-done', onclick: () => { nightsOpen = null; renderTrip('planner'); } }, 'Done'))
-          : h('button', { class: 'n-btn', title: 'Change nights', 'aria-label': 'Change nights in ' + s.place + ' (' + plural(s.n, 'night') + ')',
-              onclick: () => { nightsOpen = key; renderTrip('planner'); } }, plural(s.n, 'night'));
+        const setN = v => stopNights(i, s, v);
+        const n2 = !live ? h('span', { class: 'f-nn muted' }, plural(s.n, 'night'))
+          : editing ? h('span', { class: 'n-edit nights ed' },
+              h('button', { class: 'mini', 'aria-label': 'One night less in ' + s.place, disabled: s.n <= 0, onclick: () => setN(s.n - 1) }, '−'),
+              h('button', { class: 'n-btn n-done', 'aria-label': 'Done changing nights in ' + s.place, onclick: () => { nightsOpen = null; renderTrip('planner'); } }, plural(s.n, 'night')),
+              h('button', { class: 'mini', 'aria-label': 'One night more in ' + s.place, onclick: () => setN(s.n + 1) }, '+'))
+          : h('span', { class: 'nights' }, h('button', { class: 'n-btn', title: 'Change nights', 'aria-label': 'Change nights in ' + s.place + ' (' + plural(s.n, 'night') + ')',
+              onclick: () => { nightsOpen = key; renderTrip('planner'); } }, plural(s.n, 'night')));
         flow.append(h('div', { class: 'f-stop' },
           h('span', { class: 'f-lbl-w' }, h('span', { class: 'f-lbl', style: { '--lc': LAYOUT.pairOf(p.colour).dark } }, s.place),
             h('span', { class: 'muted f-range' }, fmt.span(st + s.start, st + s.start + s.n - 1))), n2));
@@ -1402,7 +1405,7 @@
       const sStays = s.place ? stopStays({ p, s }) : [];
       for (let j = s.start; j < s.start + s.n; j++) {
         const sugg = live && s.place && !p.days[j].plan && pool.length ? pool[emptyN++ % pool.length] : null;
-        flow.append(flowDay(L, i, j, st + j, fmt, live, !s.place, j === s.start ? leg : null, { place: s.place, sugg, first: j === s.start, stays: sStays, off: j - s.start }));
+        flow.append(flowDay(L, i, j, st + j, fmt, live, !s.place, j === s.start ? leg : null, { place: s.place, sugg, first: j === s.start, stays: sStays, off: j - s.start, n: s.n }));
       }
     });
     if (!p.days.length) flow.append(h('div', { class: 'ph-empty' }, h('b', null, 'No days in ' + LAYOUT.nameOf(L, i) + ' yet'),
@@ -1771,7 +1774,7 @@
       if (pmap.box) pmap.box.classList.add('wp');
     } else { pmap.card.classList.add('hidden'); pmap.card.replaceChildren(); pmap.morePins = []; pmap.panel.replaceChildren(); delete pmap.panel.dataset.day; if (pmap.box) pmap.box.classList.remove('wp'); }
     const pv = document.querySelector('.planner.fs'); if (pv) pv.classList.toggle('dayopen', !!S);
-    if (pmap.gl) setTimeout(() => pmap.gl.resize(), 0);
+    if (pmap.gl) pmap.gl.resize();   // the map's box narrows beside an open day: size it before moving the camera, so it centres in what shows
     camera(S, rows);
   }
   function camera(S, rows) {
@@ -2405,6 +2408,7 @@
      A route leg only becomes a row once you change it (from_route); removing one keeps it as 'cancelled' so it stays gone. */
   let xChoose = null, xBk = null, xForm = null;   // the day picking a type · the transfer whose Book menu is open · the one being booked
   const XTYPES = [['bus', 'Bus'], ['car', 'Car rental'], ['train', 'Train'], ['flight', 'Flight'], ['boat', 'Ferry'], ['other', 'Other']];
+  const MODE_WORD = { fly: 'Flight', train: 'Train', bus: 'Bus', drive: 'Drive', boat: 'Ferry', hike: 'Hike', any: 'Transfer' };
   const XICON = { bus: 'bus', car: 'drive', train: 'train', flight: 'fly', boat: 'boat', other: 'any', drive: 'drive' };
   const XBOOK = { bus: 'Book bus ticket', train: 'Book train ticket', flight: 'Book flight', boat: 'Book ferry ticket', car: 'Book rental car', other: 'Find a way there' };
   const kindOf = k => { const v = String(k || '').toLowerCase(); return XTYPES.some(t => t[0] === v) ? v : /bus|coach|marshrutka/.test(v) ? 'bus' : /train|rail/.test(v) ? 'train'
@@ -2589,7 +2593,7 @@
   function flowDay(L, i, j, idx, fmt, live, free, leg, o) {
     o = o || {};
     const d = L.phases[i].days[j], row = tripData.days.find(x => x.id === d.id), date = fmt.dateAt(idx);
-    const box = h('span', { class: 'f-day' }, date ? [h('span', null, wd(date).toUpperCase()), h('strong', null, pd(date).getUTCDate())] : [h('span', null, 'DAY'), h('strong', null, idx + 1)]);
+    const box = h('span', { class: 'f-day' }, date ? [h('span', null, wd(date).toUpperCase()), h('strong', null, String(pd(date).getUTCDate()).padStart(2, '0'))] : [h('span', null, 'DAY'), h('strong', null, idx + 1)]);
     const rm = live ? h('button', { class: 'dx', 'aria-label': 'Remove ' + fmt.shortDay(idx), title: 'Remove this day', onclick: () => removeDayFlow(i, j) }, '×') : null;
     if (free) {
       if (!live) return h('div', { class: 'f-row free' }, box, h('span', { class: 'muted' }, 'Free day'));
@@ -2613,9 +2617,11 @@
     // a route transfer whose leg isn't in the plan anymore (the stops around it changed) still shows, like the day panel shows it
     else if (xroute && xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || '', to: xroute.to_place || '', status: xroute.status, issue: issueOf(xroute) });
     xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status, issue: issueOf(x) }));
-    const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', tag = bk ? '' : x.status === 'on arrival' ? 'Book on arrival' : 'To book';   // not booked: a dashed ring, like a stay
-      return h('span', { class: 'f-xfer' + (bk ? ' ok' : ' none') + (x.status === 'on arrival' ? ' arr' : '') }, h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', null, [x.from, x.to].filter(Boolean).join(' → ') || 'Transfer'),
-        tag ? h('span', { class: 'f-xtb' }, '· ' + tag) : null, warnIcon(x.issue)); })) : null;
+    // as in the design: the mode and whether it's booked ("Train booked", "Bus to book"); the route is in the tooltip
+    const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', arr = x.status === 'on arrival', route = [x.from, x.to].filter(Boolean).join(' → ');
+      const mode = MODE_WORD[x.icon] || 'Transfer', tag = bk ? ' booked' : arr ? ' · book on arrival' : ' to book';
+      return h('span', { class: 'f-xfer' + (bk ? ' ok' : arr ? ' arr' : ' none'), title: (route ? route + ' · ' : '') + (bk ? 'Booked' : arr ? 'Book on arrival' : 'To book'), 'data-route': route },
+        h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', { class: 'f-xt' }, mode + tag), warnIcon(x.issue)); })) : null;
     const rowCls = 'f-row' + (xfer ? ' hasx' : '') + (live && selDay === d.id ? ' sel' : '');
     if (!live) return h('div', { class: rowCls }, box, h('span', { class: 'f-col' }, h('span', { class: 'f-plan' + (d.plan ? '' : ' muted') }, d.plan || 'No plan yet', mark), xfer));
     // the plan is edited in the day's panel; the row shows it and opens the day
@@ -2629,10 +2635,14 @@
     if (live && o.place) {
       const x = stayOn(o.stays || [], o.off), prev = o.off > 0 ? stayOn(o.stays || [], o.off - 1) : null;
       const bedI = h('span', { class: 'f-bed', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + HL_ICONS.stay + '"/></svg>' });
-      const lab = x ? (x.off === o.off ? (x.status === 'booked' ? x.name || 'Booked' : 'On arrival') : null) : (o.off === 0 || prev ? 'To book' : null);
-      const issue = x && lab && isBooked(x) ? stayIssue(idx - o.off + x.off, o.place, x) : '';
-      stay = h('span', { class: 'f-stay' + (lab || !x ? '' : ' cont') + (x && x.status === 'booked' ? ' ok' : '') },
-        lab ? h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none') + (lab === 'On arrival' ? ' arr' : ''), title: issue || (x && x.status === 'booked' ? 'Stay · ' + lab : lab === 'On arrival' ? 'Book on arrival' : 'No stay booked') }, bedI, warnIcon(issue), lab) : null);
+      // the stay's name (or "Stay to book") on its first night; "Night 2 of 3" on the nights after
+      const first = x ? x.off === o.off : (o.off === 0 || !!prev);
+      const runN = x ? x.n : (() => { let k = o.off; const S = o.stays || []; while (k > 0 && !stayOn(S, k - 1)) k--; let e = o.off; while (e + 1 < (o.n || 0) && !stayOn(S, e + 1)) e++; return { k, n: e - k + 1 }; })();
+      const lab = first ? (x ? (x.status === 'booked' ? x.name || 'Booked' : 'Book on arrival') : 'Stay to book') : 'Night ' + (x ? o.off - x.off + 1 : o.off - runN.k + 1) + ' of ' + (x ? x.n : runN.n);
+      const issue = x && first && isBooked(x) ? stayIssue(idx - o.off + x.off, o.place, x) : '';
+      const kind = !first ? ' cont' : x && x.status === 'booked' ? ' ok' : x ? ' arr' : ' todo';
+      stay = h('span', { class: 'f-stay' + kind },
+        h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none') + (x && !first ? '' : ''), title: issue || (!first ? lab : x && x.status === 'booked' ? 'Stay · ' + lab : x ? 'Book on arrival' : 'No stay booked') }, first ? bedI : null, warnIcon(issue), lab));
     }
     const el = h('div', { class: rowCls + (sugg ? ' hass' : '') + (stay ? ' hasstay' : ''), 'data-day': d.id }, ...[box, col, stay].filter(Boolean));   // removing a day is in its panel
     // clicking a day opens it (its details beside, the map zoomed to its stop); clicking it again closes it

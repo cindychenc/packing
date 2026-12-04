@@ -263,7 +263,7 @@ try:
         ok(page.evaluate("document.activeElement.classList.contains('stop-in')"), '"Add next stop" gets the cursor')
         page.keyboard.type('Cus'); page.wait_for_selector('.ac-i:has-text("Cusco")'); page.keyboard.press('Enter'); page.keyboard.press('Enter')
         page.wait_for_function("document.querySelectorAll('.pcard.live .f-stop:not(.add)').length === 2")
-        ok(rows() == 6 and page.is_visible('.pcard.live .f-row.hasx .f-xfer:has-text("Lima → Cusco")') and not page.query_selector('.f-leg'), 'next stop added after Lima; the transfer shows on its first day')
+        ok(rows() == 6 and page.is_visible('.pcard.live .f-row.hasx .f-xfer[data-route="Lima → Cusco"]') and not page.query_selector('.f-leg'), 'next stop added after Lima; the transfer shows on its first day')
         ok(page.inner_text('.pcard.live .f-stop:not(.add) .f-lbl >> nth=0') == 'Lima' and not page.query_selector('.pcard.live .f-stop:not(.add) svg') and not page.is_visible('button[aria-label="One night more in Lima"]'),
            'stop is a label in the phase colour; nights are behind a button')
         page.click('.n-btn[aria-label^="Change nights in Lima"]')
@@ -405,7 +405,7 @@ try:
         page.click('.nt-foot button:has-text("See my options")'); page.wait_for_selector('.cx-tb')
         page.click('.nt-foot button:has-text("Build my trip from this")'); page.wait_for_selector('.pcard.live')
         ok([e.query_selector('b').text_content() for e in page.query_selector_all('.tl-ph')] == ['Central Chile', 'Patagonia'], 'the route is the trip, no review step')
-        ok(page.input_value('.pcard.live input.pc-name') == 'Central Chile' and page.is_visible('.pcard.live .f-xfer:has-text("Santiago → Pucón")'), 'first phase open with its stops')
+        ok(page.input_value('.pcard.live input.pc-name') == 'Central Chile' and page.is_visible('.pcard.live .f-xfer[data-route="Santiago → Pucón"]'), 'first phase open with its stops')
         page.wait_for_timeout(300)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         t = [x for x in db['trips'] if x['name'] == 'Patagonia'][0]
@@ -464,7 +464,7 @@ try:
         tp = [t for t in db['trips'] if t['name'] == 'Patagonia'][0]
         ok(tp.get('prefs', {}).get('loves') == ['outdoor adventure', 'markets'], f"the trip keeps what they said they like ({tp.get('prefs')!r})")
         ok(page.is_visible('.pmi-card.you') and page.is_visible('.pmi-card.top') and 'recommended' in page.inner_text('.pmi').lower(), 'the card shows Recommended, then For you and Top visited')
-        ok(page.query_selector('.f-row[data-day] .f-stay-b') is not None and 'To book' in page.inner_text('.f-stay-b >> nth=0'), 'each stop shows where you sleep: To book until booked')
+        ok(page.query_selector('.f-row[data-day] .f-stay-b') is not None and 'Stay to book' in page.text_content('.f-stay-b >> nth=0'), 'each stop shows where you sleep: To book until booked')
         page.click('.pmi-card.you'); page.wait_for_selector('.pmi-r:has-text("Puerto Natales market")')
         inv = page.evaluate('window.__lastInvoke')
         ok(inv['name'] == 'stop-ideas' and inv['body']['kind'] == 'you' and inv['body']['place'] == 'Puerto Natales' and inv['body']['prefs'] == ['outdoor adventure', 'markets', 'multi-day treks']
@@ -545,7 +545,7 @@ try:
         page.click('.sf-x'); page.wait_for_selector('.bk-b')
         page.click('.bk-b'); page.click('.bk-arr'); page.wait_for_selector('.dpan .dp-box:has-text("Book on arrival")')
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
-        ok(any(x['status'] == 'on arrival' for x in db.get('stays', [])) and 'On arrival' in page.inner_text('.pcard.live'), 'book on arrival is kept and shows in the rows')
+        ok(any(x['status'] == 'on arrival' for x in db.get('stays', [])) and 'Book on arrival' in page.inner_text('.pcard.live'), 'book on arrival is kept and shows in the rows')
         page.click('.dpan .dp-box:has-text("Book on arrival") .dp-edit'); page.wait_for_selector('.bk-b')
         # getting around and notes
         ok(page.is_visible('.dpan .xf-add:has-text("Add a transfer")'), 'a day without a transfer offers to add one')
@@ -580,7 +580,7 @@ try:
            'removing it keeps it gone, and its arrive row with it')
         ok(not page.query_selector(f'.f-row[data-day="{pn[0]}"] .f-xfer'), 'the day list drops the removed leg')
         page.click('.dpan .xf-add'); page.click('.xf-opt:has-text("Bus")'); page.wait_for_selector(f'.f-row[data-day="{pn[0]}"] .f-xfer')
-        ok('Pucón' in page.input_value('.dpan .xf-b .xf-from') and 'Puerto Natales' in page.input_value('.dpan .xf-b .xf-to') and 'Pucón → Puerto Natales' in page.inner_text(f'.f-row[data-day="{pn[0]}"] .f-xfer'),
+        ok('Pucón' in page.input_value('.dpan .xf-b .xf-from') and 'Puerto Natales' in page.input_value('.dpan .xf-b .xf-to') and 'Pucón → Puerto Natales' == page.get_attribute(f'.f-row[data-day="{pn[0]}"] .f-xfer', 'data-route'),
            'a new transfer after removing the leg goes into this stop, and the day list shows it')
         page.click('.dpan .xf-b .sf-x'); page.wait_for_selector('.dpan .xf-add:has-text("Add a transfer")')
         page.click('.dp-crumb'); page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dp-notes')
