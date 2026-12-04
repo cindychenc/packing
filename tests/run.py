@@ -573,7 +573,7 @@ try:
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(x['kind'] == 'bus' and x['day_id'] == pn[1] and x['status'] == 'to book' for x in db.get('transfers', [])), 'a transfer is added to the day, not booked yet')
         page.click('.dpan .xf-b .bk-b'); page.wait_for_selector('.dpan .xf-b .bk-m')
-        ok('Book a ticket' in page.inner_text('.dpan .xf-b .bk-b') and 'Busbud' in page.inner_text('.dpan .xf-b .bk-m') and 'suggested for this trip' in page.inner_text('.dpan .xf-b .bk-m').lower(), 'Book a ticket: sites for the region')
+        ok('Book a transfer' in page.inner_text('.dpan .xf-b .bk-b') and 'Busbud' in page.inner_text('.dpan .xf-b .bk-m') and 'suggested for this trip' in page.inner_text('.dpan .xf-b .bk-m').lower(), 'Book a transfer: sites for the region')
         page.evaluate("document.querySelector('.dpan .xf-b').scrollIntoView()"); page.screenshot(path=str(SHOTS / '13g-transfer-book.png'))
         page.click('.dpan .xf-b .bk-mark'); page.wait_for_selector('.xf-form')
         page.screenshot(path=str(SHOTS / 'v-xform.png'))

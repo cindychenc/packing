@@ -2500,7 +2500,7 @@
   const XTYPES = [['bus', 'Bus'], ['car', 'Car rental'], ['train', 'Train'], ['flight', 'Flight'], ['boat', 'Ferry'], ['other', 'Other']];
   const MODE_WORD = { fly: 'Flight', train: 'Train', bus: 'Bus', drive: 'Drive', boat: 'Ferry', hike: 'Hike', any: 'Transfer' };
   const XICON = { bus: 'bus', car: 'drive', train: 'train', flight: 'fly', boat: 'boat', other: 'any', drive: 'drive' };
-  const XBOOK = { bus: 'Book a ticket', train: 'Book a ticket', flight: 'Book a ticket', boat: 'Book a ticket', car: 'Book a car', other: 'Book a ticket' };
+  const XBOOK = { bus: 'Book a transfer', train: 'Book a transfer', flight: 'Book a transfer', boat: 'Book a transfer', car: 'Book a car', other: 'Book a transfer' };
   const kindOf = k => { const v = String(k || '').toLowerCase(); return XTYPES.some(t => t[0] === v) ? v : /bus|coach|marshrutka/.test(v) ? 'bus' : /train|rail/.test(v) ? 'train'
     : /fl(y|ight)|plane/.test(v) ? 'flight' : /ferry|boat/.test(v) ? 'boat' : /car|rental|4wd|drive/.test(v) ? 'car' : 'other'; };
   const LEG_KIND = { fly: 'flight', train: 'train', bus: 'bus', boat: 'boat', drive: 'car', hike: 'other', any: 'other' };
@@ -2729,7 +2729,7 @@
     const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', arr = x.status === 'on arrival', route = [x.from, x.to].filter(Boolean).join(' → ');
       const mode = MODE_WORD[x.icon] || 'Transfer', tag = x.issue ? (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route') : bk ? ' booked' : arr ? ' · book on arrival' : '';   // a booking that no longer fits: in red, its reason in the tooltip
       return h('span', { class: 'f-xfer' + (x.issue ? ' none mis' : bk ? ' ok' : arr ? ' arr' : ' none'), title: x.issue || ((route ? route + ' · ' : '') + (bk ? 'Booked' : arr ? 'Book on arrival' : 'To book')), 'data-route': route },
-        h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', { class: 'f-xt' }, !x.issue && !bk && !arr ? (x.icon === 'drive' ? 'Book a car' : 'Book a ticket') : mode + tag)); })) : null;   // to book: the same words as its Book button
+        h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', { class: 'f-xt' }, !x.issue && !bk && !arr ? (x.icon === 'drive' ? 'Book a car' : 'Book a transfer') : mode + tag)); })) : null;   // to book: the same words as its Book button
     const rowCls = 'f-row' + (xfer ? ' hasx' : '') + (live && selDay === d.id ? ' sel' : '');
     if (!live) return h('div', { class: rowCls }, box, h('span', { class: 'f-col' }, h('span', { class: 'f-plan' + (d.plan ? '' : ' muted') }, d.plan || 'No plan yet', mark), xfer));
     // the plan is edited in the day's panel; the row shows it and opens the day
