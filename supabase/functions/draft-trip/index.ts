@@ -111,10 +111,10 @@ Deno.serve(async (req) => {
         // a note is for something to plan around ("one bus a day"); a long one that retells the route is dropped
         st.leg_note = typeof st.leg_note === 'string' && st.leg_note.trim() ? st.leg_note.trim().replace(/\.$/, '') : null;
         if (st.leg_note && (st.leg_note.split(/\s+/).length > 8 || /\b(by|from|to)\b.*\b(train|bus|railway|ferry|flight|car)\b|\b\d+(\.\d+)?\s*(h|hrs?|hours?)\b/i.test(st.leg_note))) st.leg_note = null;
-        st.plans = (Array.isArray(st.plans) ? st.plans : []).map((x: unknown) => String(x ?? '').slice(0, 120));
+        st.plans = (Array.isArray(st.plans) ? st.plans : []).map((x: unknown) => settle(String(x ?? '')).slice(0, 120));
         const w = (x: unknown) => (typeof x === 'string' ? x.trim().slice(0, 120) : '');
         st.plan_where = st.plans.map((_: string, k: number) => w(Array.isArray(st.plan_where) ? st.plan_where[k] : ''));
-        st.extras = (Array.isArray(st.extras) ? st.extras : []).map((x: any) => typeof x === 'string' ? { text: x.trim().slice(0, 120), where: '' } : { text: w(x?.text), where: w(x?.where) })
+        st.extras = (Array.isArray(st.extras) ? st.extras : []).map((x: any) => typeof x === 'string' ? { text: settle(x).slice(0, 120), where: '' } : { text: settle(w(x?.text)), where: w(x?.where) })
           .filter((x: any) => x.text).slice(0, 4);
         st.rest = st.rest === true;
         if (!(Math.abs(+st.lat) <= 90 && Math.abs(+st.lng) <= 180)) { delete st.lat; delete st.lng; }
@@ -204,4 +204,14 @@ Deno.serve(async (req) => {
 });
 
 // Unknown highlight types fall back to one the app can draw.
+// A plan line is one settled plan. If the model thought out loud ("Ouvéa lagoon? No, keep to Isle of Pines swimming"),
+// keep only what it settled on, and drop a leftover question mark.
+function settle(t: string): string {
+  let s = t.trim();
+  const parts = s.split(/[?.;—]\s*(?:no[,.]|nope\b|actually\b|or rather\b|scratch that\b|on second thought\b)[,:.]?\s*/i);
+  if (parts.length > 1 && parts[parts.length - 1].trim()) s = parts[parts.length - 1].trim();
+  s = s.replace(/^(?:keep|stick|go back|stay)\s+(?:to|with)\s+/i, '').replace(/^(?:just|instead)\s+/i, '');
+  if (s.includes('?')) { const after = s.slice(s.lastIndexOf('?') + 1).trim(); s = after || s.replace(/\?/g, '').trim(); }
+  return s ? s[0].toUpperCase() + s.slice(1) : t.trim();
+}
 function fixHl(h: any) { return { ...h, kind: KINDS.includes(h?.kind) ? h.kind : 'other' }; }

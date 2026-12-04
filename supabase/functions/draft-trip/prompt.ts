@@ -238,6 +238,8 @@ Long trips (only when the message says "long trip"):
   ("Day hike to Laguna Torre", "Old town and the Registan", "Rest day, hot springs"). Put the route's highlights on the right days.
   A trek stop takes one line per day, numbered in order, with that day's stretch ("GR20 day 1: Calenzana to Ortu di u Piobbu",
   "GR20 day 2: Ortu to Carrozzu"). Don't mention the journey in; the app adds it.
+  Each line is one settled plan, written as final: no questions, no options ("X or Y"), no second thoughts
+  ("X? No, Y"). Decide before you write it.
 - Bookings and logistics that happen on a set day (picking up or dropping off the rental car, a timed ticket like the
   Last Supper, a flight) go in that exact day's plan line, never in extras. A place visited twice (the start and the end of a
   loop) gets plans and extras that fit that visit: arrival things at the start, last-day things at the end.
@@ -310,7 +312,7 @@ export const STOPS_TOOL = {
                   leg_note: { type: 'string', description: 'Under 6 words, only when it matters: how often it runs, seasonal, border crossing, overnight, "check locally". Never the route, mode or hours.' },
                   rest: { type: 'boolean', description: 'True for a rest stop on a long trip (a longer, easy stay in a bigger city or comfortable base).' },
                   plans: { type: 'array', items: { type: 'string' },
-                    description: 'One short line per night at this stop, in order: what to do that day, under 8 words. The app adds the journey in, so the first line is about the place.' },
+                    description: 'One short line per night at this stop, in order: what to do that day, under 8 words, one settled plan with no questions or second thoughts. The app adds the journey in, so the first line is about the place.' },
                   plan_where: { type: 'array', items: { type: 'string' },
                     description: 'One per plan line, same order: the specific place it happens at, as named on a map, or "" when there is none.' },
                   extras: { type: 'array', maxItems: 4, description: '3 more things to do at this stop, not in plans. Left out for a trek stop.',
