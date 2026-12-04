@@ -1831,6 +1831,7 @@
   let rngOpen = false, rngPick = null;   // the stay's date calendar, and its first click
   const BED = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 15h18M7 10V7h4v3"/></svg>';
   const LOCK = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  const KSHORT = { site: 'Booking site', rental: 'Rental', direct: 'Direct', camping: 'Camping', other: 'Other' };
   const KINDS = [['site', 'Booking site'], ['rental', 'Home rental'], ['direct', 'Direct with the hotel'], ['camping', 'Camping'], ['other', 'Other']];
   const BOOK_SITES = ['Booking.com', 'Hostelworld', 'Agoda', 'Expedia', 'Hotels.com', 'Trip.com', 'Other site'];
   const RENT_SITES = ['Airbnb', 'VRBO', 'Other'];
@@ -2133,7 +2134,11 @@
       el.addEventListener('change', () => onch(el.value)); return el; };
     const field = (label, el) => h('label', { class: 'sf-l' }, h('span', null, label), el);
     const inp = (cls, v, ph, label, type) => h('input', { class: 'sf-in ' + cls, value: v || '', placeholder: ph || '', 'aria-label': label, type: type || 'text' });
-    const kindSel = sel('sf-kind', KINDS, K, v => { keepForm(); f.kind = v; paintSel(); }, 'Booked on');
+    // Booked on: the kinds as words, the chosen one circled in ink
+    const RING = '<svg class="sf-ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M14 9C34 2 80 2 93 13C103 22 90 35 55 37C22 39 3 32 4 21C5 11 30 5 58 5C78 5 90 8 95 12"/><path d="M10 13C24 4 72 1 90 11C99 18 94 31 62 35C30 38 8 33 6 24"/></svg>';
+    const kindSel = h('div', { class: 'sf-pick' }, h('span', { class: 'sf-pkl' }, 'Booked on'),
+      h('div', { class: 'sf-pkw', role: 'radiogroup', 'aria-label': 'Booked on' }, ...KINDS.map(([v, t]) => h('button', { class: 'sf-k' + (v === K ? ' on' : ''), role: 'radio', 'aria-checked': String(v === K), 'data-k': v,
+        onclick: () => { if (v === K) return; keepForm(); f.kind = v; paintSel(); } }, h('span', null, KSHORT[v] || t), v === K ? h('span', { html: RING }) : null))));
     const urlIn = inp('sf-url', f.url, 'Paste the link', K === 'rental' ? 'Listing URL' : 'Booking URL', 'url');
     urlIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); autoFill(S); } });
     const urlRow = link ? field(K === 'rental' ? 'Listing URL' : 'Booking URL', h('span', { class: 'sf-urlrow' }, urlIn,
@@ -2148,15 +2153,15 @@
       K === 'site' ? field('Booking site', sel('sf-site', BOOK_SITES.map(x => [x, x]), f.site || 'Booking.com', v => { f.site = v; }, 'Booking site')) : null,
       K === 'rental' ? field('Rental site', sel('sf-site', RENT_SITES.map(x => [x, x]), f.site || 'Airbnb', v => { f.site = v; }, 'Rental site')) : null,
       K !== 'rental' ? field(K === 'camping' ? 'Location' : 'Address', h('textarea', { class: 'sf-in sf-addr', rows: 2, placeholder: K === 'camping' ? 'Campground address or GPS pin' : 'Street, city', 'aria-label': K === 'camping' ? 'Location' : 'Address' }, f.address || '')) : null,
-      h('div', { class: 'sf-two' }, field(K === 'camping' ? 'Arrive after' : 'Check-in time', inp('sf-cin', f.cin, '', 'Check-in time', 'time')),
-        field(K === 'camping' ? 'Leave by' : 'Check-out time', inp('sf-cout', f.cout, '', 'Check-out time', 'time'))),
+      field(K === 'camping' ? 'Arrive after' : 'Check-in time', inp('sf-cin', f.cin, '', 'Check-in time', 'time')),
+      field(K === 'camping' ? 'Leave by' : 'Check-out time', inp('sf-cout', f.cout, '', 'Check-out time', 'time')),
       K === 'direct' ? field('Phone or email', inp('sf-contact', f.contact, 'To reach the hotel', 'Phone or email')) : null,
       field('Price (' + CUR + ')', priceIn('sf-price', f.price)),
       K === 'camping' || K === 'other' ? field('Notes', h('textarea', { class: 'sf-in sf-notes', rows: 2, placeholder: K === 'camping' ? 'Site or pitch number, permits, what to bring…' : 'Anything useful', 'aria-label': 'Notes' }, f.notes || '')) : null) : null;
     return h('div', { class: 'dp-box sf', oninput: keepForm },
       h('span', { class: 'dp-bh' }, h('span', { class: 'dp-bed on' }, svg(BED)), h('b', { class: 'dp-bn' }, 'Your stay'), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { stayForm = null; rngOpen = false; paintSel(); } }, '×')),
       h('div', { class: 'fc-t' }, h('h3', null, S.s.place), h('div', { class: 'fc-s' }, rangeText(S, f.start, f.n))),
-      field('Booked on', kindSel), datesField(S), urlRow, note, ld, tog, rest,
+      kindSel, h('div', { class: 'sf-tbl' }, datesField(S), urlRow), note, ld, tog, rest ? h('span', { class: 'sf-sec' }, 'Details') : null, rest,
       h('div', { class: 'sf-acts' }, h('button', { class: 'sf-del', onclick: () => { if (f.edit) delStay(f.edit, 'Booking deleted'); else { stayForm = null; paintSel(); } } }, 'Delete booking'),
         h('button', { class: 'btn small primary', onclick: () => saveStayForm(S, stays) }, 'Confirm')));
   }
@@ -2170,7 +2175,7 @@
     const f = stayForm, first = S.st + S.s.start, N = S.s.n;
     const lbl = idx => (tripData.trip.start_date ? wd(dayDate(idx)) + ', ' + md(dayDate(idx)) : 'Day ' + (idx + 1));
     const btn = h('button', { class: 'sf-rng', 'aria-expanded': String(rngOpen), onclick: () => { keepForm(); rngOpen = !rngOpen; rngPick = null; paintSel(); } },
-      h('span', null, lbl(first + f.start)), h('span', { class: 'muted' }, '→'), h('span', null, lbl(first + f.start + f.n)), h('span', { class: 'sf-rn' }, plural(f.n, 'night')));
+      h('span', null, lbl(first + f.start)), h('span', { class: 'muted' }, '→'), h('span', null, lbl(first + f.start + f.n)), h('span', { class: 'sf-rn' }, '· ' + plural(f.n, 'night')));
     const pick = off => {
       if (rngPick === null) { if (off >= N) return; rngPick = off; paintSel(); return; }
       if (off <= rngPick) { rngPick = off < N ? off : rngPick; paintSel(); return; }
@@ -2197,7 +2202,7 @@
       picker = h('div', { class: 'sf-cal' + (tripData.trip.start_date ? '' : ' days') }, h('div', { class: 'sf-calh' }, h('b', null, headTxt), h('span', { class: 'muted' }, rngPick === null ? 'Pick check-in' : 'Now pick check-out')),
         h('div', { class: 'sf-grid' }, ...cells));
     }
-    return h('div', { class: 'sf-l sf-dates' }, h('span', null, 'Dates'), h('span', { class: 'sf-dv' }, btn, h('span', { class: 'sf-hint' }, plural(f.n, 'night') + ' booked · stop has ' + N)), picker);
+    return h('div', { class: 'sf-l sf-dates' }, h('span', null, 'Dates'), h('span', { class: 'sf-dv' }, btn), picker);
   }
 
   /* Auto fill: what the link says (site, dates, a name), then what its page says (parse-listing: name, address, times). */
@@ -2392,7 +2397,7 @@
   const needDates = () => h('span', { class: 'bk-nod' }, 'Add trip dates to mark it booked. ',
     h('button', { class: 'link-btn', onclick: () => { xBk = null; bkMenu = false; editingDates = true; settingStart = true; renderTrip(currentTab()); window.scrollTo(0, 0); } }, 'Add dates'));
   const IDEA_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>';
-  const warnNote = t => t ? h('p', { class: 'bk-warn', role: 'note' }, h('span', { class: 'bk-wi', 'aria-hidden': 'true' }, '!'), t) : null;
+  const warnNote = t => t ? sticky('Doesn’t line up', t) : null;   // the same yellow sticky note as a stay whose dates don't match
   const warnIcon = t => t ? h('span', { class: 'bk-wi sm', role: 'img', title: t, 'aria-label': 'No longer lines up with your plan' }, '!') : null;
 
   async function saveStayForm(S, stays) {
@@ -2533,14 +2538,14 @@
     const box = (x, i) => {
       const key = keyOf(x, i), k = kindOf(x.kind);
       if (x.covered) { const issue = isBooked(x) ? xferIssue(S, x) : '';   // a drive inside a rental can still carry a booking of its own that no longer lines up
-        return h('div', { class: 'dp-box xf-b cov' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico('drive'), h('span', { class: 'dp-bt' }, h('b', null, 'Drive · ' + x.from_place + ' → ' + x.to_place), h('span', { class: 'muted' }, 'In your rental car'))), warnNote(issue)); }
+        return h('div', { class: 'dp-box xf-b cov' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico('drive'), h('span', { class: 'dp-bt' }, h('b', null, 'Drive · ' + x.from_place + ' → ' + x.to_place), h('span', { class: 'muted' }, 'In your rental car'), warnNote(issue)))); }
       if (xForm && xForm.key === key) dpFlow = xFormBox(S, x, k);
       if (x.status === 'booked') {
         const tm = v => hm5(v), plus = x.arrive_days ? ' (+' + x.arrive_days + ')' : '';
         const sum = [x.departs && x.arrives ? tm(x.departs) + ' → ' + tm(x.arrives) + plus : tm(x.departs), [x.ref, x.company].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') || 'Booked';
         const issue = xferIssue(S, x);   // no longer lines up with the plan: say so, and Edit becomes Update
-        return h('div', { class: 'dp-box xf-b bkd' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'muted' }, sum)),
-          h('button', { class: 'dp-edit', onclick: () => { xForm = xFormFor(x, key); xBk = null; paintSel(); } }, issue ? 'Update' : 'Edit')), warnNote(issue));
+        return h('div', { class: 'dp-box xf-b bkd' + (issue ? ' warn mis' : '') }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'muted' }, sum), warnNote(issue)),
+          h('button', { class: 'dp-edit', onclick: () => { xForm = xFormFor(x, key); xBk = null; paintSel(); } }, issue ? 'Update' : 'Edit')));
       }
       if (x.status === 'on arrival') return h('div', { class: 'dp-box dp-empty arr xf-b tk' }, h('span', { class: 'dp-bh' }, ico(k), h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp arr' }, 'On arrival'), h('b', { class: 'dp-bn' }, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'dp-bd' }, 'Book on arrival')),
         h('button', { class: 'dp-edit', onclick: async () => { await saveTransfer(x, { status: 'to book' }); paintSel(); } }, 'Change')));

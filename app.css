@@ -1615,3 +1615,19 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 /* Remove this day: a red underlined link, and what it does under it */
 .dpan .dp-foot { padding: 26px 0 24px; gap: 10px; font-size: 14px; color: #6E685E; }
 .dpan .dp-foot .dp-rm { justify-self: start; font-size: 15px; font-weight: 500; color: #C2401A; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0; }
+/* Your stay, as designed: Booked on as words with the chosen one circled; Dates + link as one table; Details as another; one field a row */
+.dpan .fcard .sf-pick { display: grid; gap: 8px; padding: 14px 0 12px; }
+.dpan .fcard .sf-pkl, .dpan .fcard .sf-sec { font-family: 'Rubik', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); }
+.dpan .fcard .sf-pkw { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-left: 6px; }
+.dpan .fcard .sf-k { position: relative; border: 0; background: none; padding: 4px 2px; font: inherit; font-size: 15px; color: #333; cursor: pointer; }
+.dpan .fcard .sf-k.on { font-weight: 600; }
+.dpan .fcard .sf-k .sf-ring { position: absolute; left: -14px; top: -6px; width: calc(100% + 28px); height: calc(100% + 12px); overflow: visible; pointer-events: none; }
+.dpan .fcard .sf-k .sf-ring path { fill: none; stroke: #2B2722; stroke-width: 1.3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dpan .fcard .sf-tbl { display: grid; border-top: 1px solid var(--ink2); }
+.dpan .fcard .sf-tbl > .sf-l { border-top: 0; margin: 0; }
+.dpan .fcard .sf-sec { display: block; padding: 20px 0 8px; }
+.dpan .fcard .sf-sec + .sf-rest > .sf-l:first-child { border-top: 1px solid var(--ink2); margin-top: 0; }
+.dpan .fcard .sf-rng .sf-rn { margin-left: 0; color: #333; }
+.dpan .fcard .sf-dv { padding: 0 12px; }
+.dpan .fcard .sf-rest > .sf-l > .sf-in[type=time] { font-family: inherit; font-size: 14px; padding: 8px 12px; }
+.dpan .fcard { transform: rotate(.3deg); }
