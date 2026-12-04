@@ -540,6 +540,7 @@ try:
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(not [x for x in db.get('stays', []) if x['name'] == 'Binhe Grand Hotel'] and page.is_visible('.bk-b'), 'Delete booking goes back to no stay')
         page.click('.bk-b'); page.click('.bk-mark'); page.wait_for_selector('.sf')
+        page.click('.sf-rng'); page.wait_for_timeout(200); page.screenshot(path=str(SHOTS / 'v-cal.png')); page.click('.sf-rng')
         page.fill('.sf-url', 'https://www.hostelworld.com/hostels/p/555/costa-australis'); page.click('.sf-go'); page.wait_for_function("document.querySelector('.sf-addr') && document.querySelector('.sf-addr').value")
         ok(page.input_value('.sf-name') == 'Costa Australis' and 'Pedro Montt' in page.input_value('.sf-addr') and 'from the map' in page.inner_text('.sf'),
            f"a page that can't be read: the address is looked up on the map ({page.input_value('.sf-addr')!r})")
