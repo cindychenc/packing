@@ -1768,3 +1768,7 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .dpan .fcard .xf-opts { gap: 10px 22px; padding-left: 8px; }
 /* hovering a day in the list */
 .planner.fs .pcard.live .f-row:hover, .planner.fs .pcard.live .f-row.sel:hover { background-color: #f2f1ef7a; }
+/* the All tab has no colour strip: it isn't a phase */
+.planner.fs .tl-all.on { border-top-color: #D8D2C5; box-shadow: none; }
+.planner.fs .tl-all.on::after { background: #E6E1D5; }
+.planner.fs .tl-all.on::before { background: #D8D2C5; }
