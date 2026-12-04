@@ -1775,3 +1775,4 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* crowded tabs keep the word on the All tab (it has no number) */
 .planner.fs .tl.short .tl-all:not(.on) b { display: inline; }
 .planner.fs .tl.short .tl-all:not(.on) { padding: 0 10px 0 14px; }
+.planner.fs .f-day strong { font-weight: 700; }
