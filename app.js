@@ -10,10 +10,7 @@
     auth: { flowType: 'implicit', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
   });
 
-  const PALETTE = [
-    ['Fern', '#4A7A0E'], ['Iris', '#5A45D6'], ['Tangerine', '#C24A00'], ['Chartreuse', '#758400'],
-    ['Cherry', '#C2002F'], ['Deep olive', '#2E3B14'], ['Olive', '#6B6B3C'], ['Rose', '#84505D']
-  ];
+  const PALETTE = LAYOUT.PAIRS.map(p => [p.name, p.dark]);   // the phase colours (layout.js), as [name, colour]
   const DAY_FIELDS = ['location', 'plan', 'notes'];
   const MAX_DAYS = 731;
 
@@ -30,7 +27,7 @@
       const v = attrs[k];
       if (v == null || v === false) continue;
       if (k === 'class') el.className = v;
-      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k === 'style' && typeof v === 'object') for (const p in v) { if (p.startsWith('--')) el.style.setProperty(p, v[p]); else el.style[p] = v[p]; }   // --custom properties too
       else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
       else if (k === 'value') el.value = v;
       else if (k === 'html') el.innerHTML = v;   // only ever used with our own SVG strings
@@ -111,7 +108,7 @@
       session ? h('span', { class: 'user-chip' }, session.user.email) : null,
       session ? h('button', { class: 'btn ghost small', onclick: signOut }, 'Sign out') : null);
   }
-  function show(...nodes) { app.replaceChildren(...nodes); window.scrollTo(0, 0); delete app.dataset.trip; }
+  function show(...nodes) { app.replaceChildren(...nodes); window.scrollTo(0, 0); delete app.dataset.trip; if (!nodes[0] || !nodes[0].classList || !nodes[0].classList.contains('tbar')) document.body.classList.remove('fs'); }
   function loading() { show(topbar(), h('div', { class: 'loading' }, 'Loading…')); }
 
   /* ───────────── sign in ───────────── */
@@ -735,7 +732,7 @@
             mapDeco(mb, m, legs.map(f => ({ coords: f.geometry.coordinates, mode: f.properties.mode })), pts.map(s => ({ lng: s.lng, lat: s.lat, acts: s.acts })), '#3F5675', true);
             m.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': ['case', ['get', 'end'], 6, 4.5], 'circle-color': ['get', 'c'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
             m.addLayer({ id: 'names', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
-              paint: { 'text-color': '#222', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
+              paint: { 'text-color': '#333333', 'text-halo-color': '#F3F1EC', 'text-halo-width': 2 } });
           });
         }).catch(e => { glFailed = true; if (!/fake/.test(e.message || '')) console.warn('map', e); still(); });
         return el;
@@ -1084,26 +1081,31 @@
 
 
 
-    show(topbar([h('a', { class: 'crumb', href: '#/' }, 'My trips'), h('span', { class: 'crumb-sep' }, '/'), h('span', { class: 'crumb-current' }, trip.name)]),
-      tab === 'bookings' ? h('main', { class: 'bk-main' }, bookingsTab()) : h('main', null,
-        h('div', { class: 'trip-head' },
-          h('div', null, h('h1', null, trip.name),
-            h('div', { class: 'sub' }, h('span', { class: 'meta' }, metaText(trip)),
-              editingDates ? null : h('button', { class: 'link-btn', onclick: () => { editingDates = true; renderTrip(currentTab()); } }, 'Edit dates'),
-              trip.start_date ? h('span', { class: 'pill' + (when.startsWith('Day') ? ' now dot' : '') }, when) : null,
-              trip.archived ? h('span', { class: 'pill' }, 'Archived') : null),
-            editingDates ? datesEditor() : null,
-            trip.subtitle ? h('div', { class: 'muted', style: { marginTop: '4px' } }, trip.subtitle) : null),
-          h('div', { class: 'spacer' }),
-          h('div', { class: 'menu-wrap' }, menuBtn, menuBox)),
-        used.length && tab !== 'planner' ? [
+    // the trip's name and dates: big on Itinerary and Bookings, a compact label in the top bar on the Planner
+    const tripHead = compact => h('div', { class: 'trip-head' + (compact ? ' tb-trip' : '') },
+      h('div', null, h('h1', null, trip.name),
+        h('div', { class: 'sub' }, h('span', { class: 'meta' }, metaText(trip)),
+          editingDates ? null : h('button', { class: 'link-btn', onclick: () => { editingDates = true; renderTrip(currentTab()); } }, 'Edit dates'),
+          trip.start_date && !compact ? h('span', { class: 'pill' + (when.startsWith('Day') ? ' now dot' : '') }, when) : null,
+          trip.archived ? h('span', { class: 'pill' }, 'Archived') : null,
+          compact ? saveState : null),
+        editingDates ? datesEditor() : null,
+        trip.subtitle && !compact ? h('div', { class: 'muted', style: { marginTop: '4px' } }, trip.subtitle) : null),
+      compact ? null : h('div', { class: 'spacer' }),
+      compact ? null : h('div', { class: 'menu-wrap' }, menuBtn, menuBox));
+    const planner = tab === 'planner';
+    if (planner) saveState = h('span', { class: 'save-state saved' }, 'All changes saved');
+    document.body.classList.toggle('fs', planner);
+    show(tripBar(trip, tab, tab !== 'itinerary' ? [tripHead(true), h('div', { class: 'menu-wrap' }, menuBtn, menuBox)] : null),
+      tab === 'bookings' ? h('main', { class: 'bk-main' }, bookingsTab()) : planner ? h('main', { class: 'fs-main' }, plannerTab()) : h('main', null,
+        tripHead(false),
+        used.length ? [
           h('div', { class: 'phase-bar', 'aria-hidden': 'true' }, counts.map(c => {
             const p = c.id && phaseById(c.id);
-            return h('span', { style: { flex: c.n, background: p ? p.colour || '#C9C9C9' : 'transparent' }, title: p ? pname(p) : '' });
+            return h('span', { style: { flex: c.n, background: p ? (p.colour ? LAYOUT.pairOf(p.colour).dark : '#C9C9C9') : 'transparent' }, title: p ? pname(p) : '' });
           }))
         ] : null,
-        tab === 'planner' ? plannerTab() : itineraryTab()),
-      bottomNav(trip, tab));
+        itineraryTab()));
   }
 
   /* ───────────── Itinerary tab ───────────── */
@@ -1179,7 +1181,7 @@
       name.addEventListener('keydown', e => { if (e.key === 'Enter') name.blur(); });
       const addBtn = h('button', { class: 'add-row-btn', onclick: () => tryLayout(LAYOUT.addDayToPhase(currentLayout(), i)) }, '+ Add a day to ' + LAYOUT.nameOf(L, i));
       body.append(h('tr', { class: 'ghead', 'data-phase': p.id }, h('td', { colspan: 4 }, h('div', { class: 'ghead-in' },
-        h('i', { class: 'pdot', style: { background: p.colour || '#C9C9C9' } }), name, h('span', { class: 'gspan' }, span(start, start + n - 1) + ' · ' + plural(n, 'day'))))));
+        h('i', { class: 'pdot', style: { background: p.colour ? LAYOUT.pairOf(p.colour).dark : '#C9C9C9' } }), name, h('span', { class: 'gspan' }, span(start, start + n - 1) + ' · ' + plural(n, 'day'))))));
       p.days.forEach((d, j) => {
         const idx = start + j, row = tripData.days.find(x => x.id === d.id), date = LAYOUT.dateAt(t.start_date, idx), k = order.length;
         order.push(row);
@@ -1332,36 +1334,32 @@
     const shortDay = idx => (t.start_date ? md(dateAt(idx)) : 'Day ' + (idx + 1));
     const span = (a, b) => (a === b ? shortDay(a) : shortDay(a) + ' – ' + shortDay(b));
     const fmt = { dateAt, shortDay, span, freeStart: LAYOUT.total(L) - L.free.length };
-    saveState = h('span', { class: 'save-state saved' }, 'All changes saved');
     if (curPhase > n - 1) curPhase = Math.max(0, n - 1);
     if (!L.free.length) addingPhase = false;
     const blankOn = !n || addingPhase;
     const pick = i => { lastPhase = curPhase; curPhase = i; selDay = null; selIdea = null; addingPhase = false; openMenu = null; renderTrip('planner'); };
 
-    /* timeline */
+    /* the phases as folder tabs: a number and the name, in the phase's colour */
+    const pc = i => LAYOUT.pairOf(L.phases[i] && L.phases[i].colour);
     const tl = h('div', { class: 'tl', role: 'tablist', 'aria-label': 'Phases' },
       L.phases.map((p, i) => {
-        const st = LAYOUT.startIdx(L, i), on = i === curPhase && !blankOn;
-        return h('button', { class: 'tl-ph' + (on ? ' on' : ''), role: 'tab', style: { flex: Math.max(p.days.length, 2), borderTopColor: p.colour || '#888' },   // an empty phase keeps a tab
+        const st = LAYOUT.startIdx(L, i), on = i === curPhase && !blankOn, c = pc(i);
+        return h('button', { class: 'tl-ph ftab' + (on ? ' on' : ''), role: 'tab', style: { '--tc': c.dark, '--tl': c.light },
           title: LAYOUT.nameOf(L, i) + ' · ' + (p.days.length ? span(st, st + p.days.length - 1) : 'no days yet'), 'aria-selected': String(on), onclick: () => pick(i) },
-          h('b', null, LAYOUT.nameOf(L, i)), h('span', null, plural(p.days.length, 'day')));
+          h('small', null, String(i + 1).padStart(2, '0')), h('b', null, LAYOUT.nameOf(L, i)), h('span', { class: 'vh' }, plural(p.days.length, 'day')));
       }),
-      L.free.length ? h('button', { class: 'tl-free' + (blankOn ? ' on' : ''), role: 'tab', 'aria-selected': String(blankOn), style: { flex: L.free.length },
+      L.free.length ? h('button', { class: 'tl-free ftab' + (blankOn ? ' on' : ''), role: 'tab', 'aria-selected': String(blankOn),
         onclick: () => { if (!n) return; lastPhase = curPhase; curPhase = n - 1; addingPhase = true; renderTrip('planner'); } },
-        plural(L.free.length, 'day') + ' to plan') : null);
+        h('small', null, '+'), plural(L.free.length, 'day') + ' to plan') : null);
 
-    /* cards */
+    /* the open phase on a sheet in the folder; the map takes the rest of the screen, the open day's card sits on it */
     const main = blankOn ? startCard(L, fmt) : phaseCard(L, curPhase, fmt, true);
-    const focusIdx = blankOn ? n : curPhase;
-    const dir = focusIdx > lastPhase ? ' from-r' : focusIdx < lastPhase ? ' from-l' : '';
-    lastPhase = focusIdx;
-    const stage = h('div', { class: 'stage' }, h('div', { class: 'focus' + dir }, main));
-
-    return h('section', { class: 'planner' },
-      h('div', { class: 'planner-meta' }, unplacedLine(), saveState),
-      h('div', { class: 'pl-grid' },
-        h('div', { class: 'pl-main' }, tl, stage),
-        phaseMap(blankOn ? null : L.phases[curPhase], blankOn ? [] : LAYOUT.stopsOf(L.phases[curPhase]).filter(s => s.place))));
+    lastPhase = blankOn ? n : curPhase;
+    const c = blankOn ? LAYOUT.pairOf(LAYOUT.nextColour(L)) : pc(curPhase);
+    return h('section', { class: 'planner fs' + (selDay ? ' dayopen' : ''), style: { '--pc': c.dark, '--pl': c.light, '--pt': c.pale } },
+      h('div', { class: 'pfold' }, tl,
+        h('div', { class: 'fpage' }, h('div', { class: 'fpaper' }, h('div', { class: 'planner-meta' }, unplacedLine()), main))),
+      phaseMap(blankOn ? null : L.phases[curPhase], blankOn ? [] : LAYOUT.stopsOf(L.phases[curPhase]).filter(s => s.place)));
   }
 
   /* A phase card. live = the one in focus (editable); the side cards are read-only previews. */
@@ -1375,7 +1373,7 @@
       name.addEventListener('keydown', e => { if (e.key === 'Enter') name.blur(); });
     } else name = h('strong', { class: 'pc-name' }, LAYOUT.nameOf(L, i));
     const head = h('div', { class: 'pc-head' },
-      h('i', { class: 'pc-sw', style: { background: p.colour || '#888' } }), name,
+      h('i', { class: 'pc-sw', style: { background: LAYOUT.pairOf(p.colour).dark } }), name,
       h('span', { class: 'pc-meta' }, (p.days.length ? span3(fmt, st, p.days.length) : 'No days yet') + (nStops ? ' · ' + plural(nStops, 'stop') : '')),
       live ? phaseMenu(L, i, p) : null);
     const flow = h('div', { class: 'flow' });
@@ -1394,7 +1392,7 @@
           : h('button', { class: 'n-btn', title: 'Change nights', 'aria-label': 'Change nights in ' + s.place + ' (' + plural(s.n, 'night') + ')',
               onclick: () => { nightsOpen = key; renderTrip('planner'); } }, plural(s.n, 'night'));
         flow.append(h('div', { class: 'f-stop' },
-          h('span', { class: 'f-lbl-w' }, h('span', { class: 'f-lbl', style: { background: p.colour || '#888' } }, s.place),
+          h('span', { class: 'f-lbl-w' }, h('span', { class: 'f-lbl', style: { '--lc': LAYOUT.pairOf(p.colour).dark } }, s.place),
             h('span', { class: 'muted f-range' }, fmt.span(st + s.start, st + s.start + s.n - 1))), n2));
       }
       // each empty day at a stop gets a different one of the stop's unplanned ideas to pick with one click
@@ -1546,7 +1544,7 @@
     pmap.bounds = bounds();
     if (pmap.key === key) { if (pmap.gl) setTimeout(() => pmap.gl.resize(), 0); setTimeout(paintSel, 0); return box; }
     pmap.key = key; pmap.zoomed = false;
-    const colour = p.colour || '#3F5675';
+    const colour = LAYOUT.pairOf(p.colour).dark;
     const still = () => { const url = PLACES.staticMap(pts.map(x => Object.assign({ colour }, x)), 380, 560, { curve: true });
       pmap.el.replaceChildren(url ? h('img', { class: 'pmap-img', src: url, alt: '' }) : ''); };
     const line = (a, b) => ({ type: 'Feature', properties: { mode: b.mode }, geometry: { type: 'LineString', coordinates: PLACES.curved([a, b]).map(c => [c[1], c[0]]) } });
@@ -1563,18 +1561,19 @@
       const paint = m => { const d = data(); m.getSource('legs').setData(d.legs); m.getSource('pins').setData(d.pins); m.getSource('other').setData(d.other);
         setLegColour(m, 'legs', colour); m.setPaintProperty('pins', 'circle-color', colour);
         m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
-        if (!selInfo()) m.fitBounds(pmap.bounds, { padding: 75, maxZoom: 9, duration: pmap.drawn ? 500 : 0 });
+        if (!selInfo()) m.fitBounds(pmap.bounds, { padding: mapPad(), maxZoom: 9, duration: pmap.drawn ? 500 : 0 });
         deco(m); pmap.drawn = true; paintSel(); };
       const deco = m => { pmap.deco.forEach(x => x.remove()); const d = data();
         pmap.deco = mapDeco(mb, m, d.legs.features.map((f, k) => ({ coords: f.geometry.coordinates, mode: pts[k + 1].mode })), pts, colour); };
       if (pmap.gl) { if (pmap.gl.loaded()) paint(pmap.gl); else pmap.gl.once('load', () => paint(pmap.gl)); setTimeout(() => pmap.gl.resize(), 0); return; }
       mb.accessToken = CFG.mapboxToken;
-      const m = pmap.gl = new mb.Map({ container: pmap.el, style: 'mapbox://styles/mapbox/light-v11', bounds: pmap.bounds, fitBoundsOptions: { padding: 75, maxZoom: 9 },
+      const m = pmap.gl = new mb.Map({ container: pmap.el, style: 'mapbox://styles/mapbox/light-v11', bounds: pmap.bounds, fitBoundsOptions: { padding: mapPad(), maxZoom: 9 },
         dragRotate: false, pitchWithRotate: false, cooperativeGestures: true, attributionControl: false });
       m.addControl(new mb.NavigationControl({ showCompass: false }), 'top-right');
       m.addControl(new mb.AttributionControl({ compact: true }), 'bottom-right');
       if (window.ResizeObserver) new ResizeObserver(() => m.resize()).observe(pmap.el);
       m.on('load', () => {
+        warmMap(m);
         const d = data();
         m.addSource('other', { type: 'geojson', data: d.other }); m.addSource('legs', { type: 'geojson', data: d.legs }); m.addSource('pins', { type: 'geojson', data: d.pins });
         addLegLayers(m, 'other', 'other', '#B9C4CC', 2);
@@ -1583,11 +1582,43 @@
         m.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': 10, 'circle-color': colour, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
         m.addLayer({ id: 'nums', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'n'], 'text-size': 11, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
         m.addLayer({ id: 'names', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-optional': true },
-          paint: { 'text-color': '#222', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
+          paint: { 'text-color': '#333333', 'text-halo-color': '#F3F1EC', 'text-halo-width': 2 } });
         deco(m); pmap.drawn = true; m.resize(); paintSel();
       });
     }).catch(e => { pmap.still = true; if (!/fake/.test(e.message || '')) console.warn('map', e); still(); });
     return box;
+  }
+
+  // Room the map keeps clear on its left for what sits over it: the folder with the list, and the open day's card.
+  function mapPad(withCard) {
+    const box = pmap.box && pmap.box.getBoundingClientRect(), over = [document.querySelector('.planner.fs .pfold')];
+    if (withCard) over.push(pmap.panel && pmap.panel.firstChild ? pmap.panel : null);
+    let left = 0;
+    if (box && box.width) over.forEach(el => { if (!el) return; const r = el.getBoundingClientRect(); if (r.width && r.top < box.bottom - 120 && r.right > box.left && r.right < box.right - 200) left = Math.max(left, r.right - box.left); });
+    return { top: 70, bottom: 50, left: left + 50, right: 60 };
+  }
+  /* The planner's map in the app's paper colours: Mapbox light-v11 recoloured as it loads. Flat warm land, soft water and parks,
+     dashed country borders, quiet roads and labels. Layers a style doesn't have are skipped. */
+  function warmMap(m) {
+    const set = (id, prop, v) => { try { m.setPaintProperty(id, prop, v); } catch (e) { /* not in this style */ } };
+    (m.getStyle().layers || []).forEach(l => {
+      const id = l.id;
+      if (l.type === 'background') set(id, 'background-color', '#F3F1EC');
+      else if (l.type === 'fill') {
+        if (/water/.test(id)) set(id, 'fill-color', '#CFDDE3');
+        else if (/park|national|landuse|landcover|wood|grass|scrub/.test(id)) { set(id, 'fill-color', /park|national/.test(id) ? '#DCE6CC' : '#ECE8DF'); set(id, 'fill-opacity', /landcover/.test(id) ? 0.5 : 1); }
+        else if (/land|building/.test(id)) set(id, 'fill-color', /building/.test(id) ? '#E9E4DA' : '#F1EDE6');
+      } else if (l.type === 'line') {
+        if (/admin-0/.test(id)) { set(id, 'line-color', '#B8B1A4'); set(id, 'line-dasharray', [2, 2]); }
+        else if (/admin-1/.test(id)) { set(id, 'line-color', '#D9D3C7'); set(id, 'line-dasharray', [2, 3]); }
+        else if (/water|river|stream/.test(id)) set(id, 'line-color', '#C3D3DA');
+        else if (/road|bridge|tunnel|rail|path/.test(id)) set(id, 'line-color', '#E6E0D5');
+      } else if (l.type === 'symbol') {
+        set(id, 'text-color', /water|sea|ocean|lake/.test(id) ? '#7F98A3' : /country/.test(id) ? '#8C8579' : '#9A948A');
+        set(id, 'text-halo-color', '#F3F1EC');
+        if (/poi|transit|airport/.test(id)) set(id, 'icon-opacity', 0.5);
+      }
+    });
   }
 
   // The map's label, its ideas card and markers, and its zoom, for the selected day (or the whole phase).
@@ -1733,11 +1764,13 @@
       pmap.card.replaceChildren(...kids.filter(Boolean));   // replaceChildren would print a null
       pmap.card.setAttribute('aria-label', 'Ideas for ' + dn + ' in ' + S.s.place);
       pmap.card.classList.remove('hidden');
-      // the day's details take the map's place; the map stays as a strip on top
-      const sc = pmap.box ? pmap.box.scrollTop : 0, was = pmap.box && pmap.box.classList.contains('wp');
-      pmap.panel.replaceChildren(dayPanel(S));
-      if (pmap.box) { pmap.box.classList.add('wp'); if (was) pmap.box.scrollTop = sc; else pmap.box.scrollTop = 0; }
-    } else { pmap.card.classList.add('hidden'); pmap.card.replaceChildren(); pmap.morePins = []; pmap.panel.replaceChildren(); if (pmap.box) pmap.box.classList.remove('wp'); }
+      // the day's card sits on the map, beside the list; it keeps its scroll when it's redrawn
+      const oldCard = pmap.panel.querySelector('.dp-card'), sc = oldCard ? oldCard.scrollTop : 0, same = pmap.panel.dataset.day === S.p.days[S.j].id;
+      pmap.panel.replaceChildren(dayPanel(S)); pmap.panel.dataset.day = S.p.days[S.j].id;
+      const newCard = pmap.panel.querySelector('.dp-card'); if (newCard && same) newCard.scrollTop = sc;
+      if (pmap.box) pmap.box.classList.add('wp');
+    } else { pmap.card.classList.add('hidden'); pmap.card.replaceChildren(); pmap.morePins = []; pmap.panel.replaceChildren(); delete pmap.panel.dataset.day; if (pmap.box) pmap.box.classList.remove('wp'); }
+    const pv = document.querySelector('.planner.fs'); if (pv) pv.classList.toggle('dayopen', !!S);
     if (pmap.gl) setTimeout(() => pmap.gl.resize(), 0);
     camera(S, rows);
   }
@@ -1747,7 +1780,7 @@
     const pt = S && placeAt()[S.s.place];
     if (!pt) {
       pmap.el.classList.remove('zoomed');
-      if (pmap.zoomed) { pmap.zoomed = false; m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); m.fitBounds(pmap.bounds, { padding: 75, maxZoom: 9, duration: 500 }); }
+      if (pmap.zoomed) { pmap.zoomed = false; m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); m.fitBounds(pmap.bounds, { padding: mapPad(), maxZoom: 9, duration: 500 }); }
       return;
     }
     pmap.zoomed = true; pmap.el.classList.toggle('zoomed', rows.length > 0);
@@ -1757,13 +1790,13 @@
     const hotels = stopStays(S).filter(x => x.status === 'booked' && x.lat != null).map(x => ({ lat: x.lat, lng: x.lng, title: x.name }));
     if (stayForm && stayForm.lat != null && stayForm.day === selDay) hotels.push({ lat: stayForm.lat, lng: stayForm.lng, title: stayForm.name || 'Your stay' });
     const fit = pins.concat(hotels);
-    const pad = { top: 24, left: 40, right: 40, bottom: 24 };   // the map is a strip above the day's details
+    const pad = mapPad(true);   // the folder and the day's card cover the left of the map
     if (fit.length) {
       let a = [pt.lng, pt.lat], b = [pt.lng, pt.lat];
       fit.forEach(x => { a = [Math.min(a[0], x.lng), Math.min(a[1], x.lat)]; b = [Math.max(b[0], x.lng), Math.max(b[1], x.lat)]; });
       m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
       m.fitBounds([a, b], { padding: pad, maxZoom: 12, duration: 600 });
-    } else m.easeTo({ center: [pt.lng, pt.lat], zoom: 11, padding: { top: 0, left: 0, right: 0, bottom: 0 }, duration: 600 });
+    } else m.easeTo({ center: [pt.lng, pt.lat], zoom: 11, padding: pad, duration: 600 });
     pins.forEach(x => {
       const el = h('button', { class: 'pmk-i ' + x.st + (selIdea === x.id ? ' on' : ''), title: x.title, 'aria-label': 'Idea: ' + x.title + (x.status ? ' (' + x.status + ')' : ''),
         onclick: e => { e.stopPropagation(); selIdea = selIdea === x.id ? null : x.id; paintSel(); } }, x.here ? '✓' : x.letter);
@@ -1826,11 +1859,13 @@
   const PEN = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 9.5c0 4.5-6 9.5-6 9.5s-6-5-6-9.5a6 6 0 0 1 12 0z"/><circle cx="9" cy="9.5" r="2"/><path d="M14 22h8M19.2 13.8a1.4 1.4 0 0 1 2 2L15 22l-2.5.5.5-2.5z"/></svg>';   // a pin with a pencil: edit where the stop is
   function openLoc(S, pl) { locEdit = { place: S.s.place, q: S.s.place, list: null, busy: false, drop: false }; paintSel(); runLoc(pl); }
   async function runLoc(pl) {
-    const L0 = locEdit; if (!L0) return; L0.busy = true; L0.sel = null;
-    const near = pl && pl.lat != null ? pl : null, cc = PLACES.ccFor(pl && pl.country);
-    const list = await PLACES.search(L0.q, near, cc);
+    const L0 = locEdit; if (!L0) return;
+    if (L0.list && L0.listQ === L0.q) return;   // the same words again: keep the list, and what's picked in it
+    L0.busy = true; L0.sel = null;
+    const near = pl && pl.lat != null ? pl : null, cc = PLACES.ccFor(pl && pl.country), q = L0.q;
+    const list = await PLACES.search(q, near, cc);
     if (locEdit !== L0) return;
-    L0.list = list; L0.busy = false; paintSel();
+    L0.list = list; L0.listQ = q; L0.busy = false; paintSel();
   }
   /* Save a stop's new location. With a new name (the place picked, or a name typed for a dropped pin) the stop is renamed
      too: its days' location, the map's place, and its stays, transfers and ideas follow; its days and plans stay. */
@@ -1918,7 +1953,7 @@
         h('button', { class: 'btn primary loc-done', onclick: () => { const c = pmap.gl && pmap.gl.getCenter(); if (c) moveStop(S, { lat: c.lat, lng: c.lng }, 'Dropped pin', L0.dropName); } }, 'Pin here'));
       if (L0.dropName == null) L0.dropName = S.s.place;
       const nm = h('input', { class: 'loc-q', value: L0.dropName, 'aria-label': 'Stop name', placeholder: 'Name this stop', maxlength: 120, oninput: e => { L0.dropName = e.target.value; } });
-      return h('section', { class: 'dpan', 'aria-label': 'Pin on the map' }, dropHead,
+      return h('div', { class: 'fc-body', 'aria-label': 'Pin on the map' }, dropHead,
         h('div', { class: 'dp-box loc-box' }, h('label', { class: 'loc-lab' }, 'Stop name'), h('span', { class: 'loc-srch' }, nm),
           h('span', { class: 'muted loc-hint' }, 'Keep it, or give the spot your own name, like “Yurt camp, north shore”.')));
     }
@@ -1943,9 +1978,10 @@
       h('span', { class: 'muted loc-hint' }, !sel ? 'The stop takes the name and pin of the place you pick. Its days and plans stay.'
         : pickName(sel) !== S.s.place ? 'The stop will be renamed to ' + pickName(sel) + ' and its pin moves. Its days and plans stay.' : 'Its pin moves. Its days and plans stay.'));
     setTimeout(() => { if (document.activeElement !== q && !L0.focused) { L0.focused = true; q.focus(); q.select(); } }, 30);
-    return h('section', { class: 'dpan', 'aria-label': 'Edit stop location' }, head, box);
+    return h('div', { class: 'fc-body', 'aria-label': 'Edit stop location' }, head, box);
   }
 
+  let dpFlow = null;   // a form for the open day (stay, transfer, choosing a transfer), shown as a card laid over the day's card
   function dayPanel(S) {
     const d = S.p.days[S.j], row = tripData.days.find(x => x.id === d.id) || d, idx = S.st + S.j, o = S.j - S.s.start, dn = selDayName(idx);
     const stays = stopStays(S), here = stayOn(stays, o);
@@ -1955,20 +1991,25 @@
     const go = id => { if (!id) return; locEdit = null; selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
       markSel(id); paintSel(); };
     const pl = (tripData.places || []).find(x => x.name === S.s.place), approx = !!(pl && pl.approx);
-    if (locEdit && locEdit.place === S.s.place) return locPanel(S, pl);
+    const date = tripData.trip.start_date ? dayDate(idx) : null;
     const head = h('div', { class: 'dp-head' },
-      h('div', { class: 'dp-t' },
-        h('b', null, (tripData.trip.start_date ? dn : 'Day ' + (idx + 1)) + ' · ' + S.s.place),
-        h('span', { class: 'dp-sub' }, plural(S.s.n, 'night') + ' in ' + S.s.place)),
-      h('span', { class: 'dp-nav' },
-        h('button', { class: 'dp-ib dp-pin' + (approx ? ' warn' : ''), 'aria-label': approx ? 'Pin is approximate: check where this stop is' : 'Edit stop location',
-          title: approx ? 'Pin is approximate: check where this stop is' : 'Edit stop location', onclick: () => openLoc(S, pl) }, svg(PEN)),
-        h('button', { class: 'dp-ib', 'aria-label': 'Previous day', disabled: at <= 0, onclick: () => go(order[at - 1]) }, '‹'),
-        h('button', { class: 'dp-ib', 'aria-label': 'Next day', disabled: at < 0 || at >= order.length - 1, onclick: () => go(order[at + 1]) }, '›')));
-    return h('section', { class: 'dpan', 'aria-label': 'Day details: ' + dn + ' in ' + S.s.place },
-      head, planSec(S, row, stays, o), ideasOpen || selIdea ? pmap.card : null, staySec(S, stays, here, o), xferSec(S, row), notesSec(row),
+      h('button', { class: 'dp-ib', 'aria-label': 'Previous day', disabled: at <= 0, onclick: () => go(order[at - 1]) }, '‹'),
+      h('span', { class: 'dp-date' }, date ? wd(date).toUpperCase() + ' ' + String(pd(date).getUTCDate()).padStart(2, '0') + ' ' + pd(date).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase() : 'DAY ' + (idx + 1)),
+      h('button', { class: 'dp-ib', 'aria-label': 'Next day', disabled: at < 0 || at >= order.length - 1, onclick: () => go(order[at + 1]) }, '›'),
+      h('span', { class: 'spacer' }),
+      h('button', { class: 'dp-ib dp-close', 'aria-label': 'Close this day', onclick: closeDay }, '×'));
+    const title = h('div', { class: 'dp-t' },
+      h('div', null, h('b', null, S.s.place), h('span', { class: 'dp-sub' }, plural(S.s.n, 'night') + ' in ' + S.s.place)),
+      h('button', { class: 'dp-pin' + (approx ? ' warn' : ''), 'aria-label': approx ? 'Pin is approximate: check where this stop is' : 'Edit stop location',
+        title: approx ? 'Pin is approximate: check where this stop is' : 'Edit stop location', onclick: () => openLoc(S, pl) }, approx ? '! Edit stop' : 'Edit stop'));
+    dpFlow = null;
+    const secs = [planSec(S, row, stays, o), staySec(S, stays, here, o), xferSec(S, row), notesSec(row)];
+    const flow = locEdit && locEdit.place === S.s.place ? locPanel(S, pl) : dpFlow ? dpFlow : ideasOpen || selIdea ? pmap.card : null;
+    const card = h('div', { class: 'dp-card' }, head, title, ...secs,
       h('div', { class: 'dp-foot' }, h('button', { class: 'dp-rm', onclick: () => removeDayFlow(curPhase, S.j) },
         'Remove this day'), h('span', { class: 'muted' }, S.s.n > 1 ? S.s.place + ' becomes ' + plural(S.s.n - 1, 'night') : 'This is the only night in ' + S.s.place + ', so the stop goes too')));
+    return h('section', { class: 'dpan' + (flow ? ' hasflow' : ''), 'aria-label': 'Day details: ' + dn + ' in ' + S.s.place },
+      card, flow ? h('div', { class: 'fcard' }, h('div', { class: 'fc-in' }, flow)) : null);
   }
   function markSel(id) { document.querySelectorAll('.pcard.live .f-row[data-day]').forEach(r => { r.classList.toggle('sel', r.dataset.day === id); if (r.hasAttribute('aria-expanded')) r.setAttribute('aria-expanded', String(r.dataset.day === id)); }); }
   function closeDay() { locEdit = null; if (pmap.box) pmap.box.classList.remove('drop', 'tall'); selDay = null; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
@@ -2019,12 +2060,13 @@
     const sh = h('div', { class: 'dp-sh' }, 'Stay', h('span', null, here && here.status === 'booked' ? 'Night ' + (o - here.off + 1) + ' of ' + here.n : ''));
     const box = (cls, ...kids) => h('div', { class: 'dp-box ' + cls }, ...kids);
     const bed = on => h('span', { class: 'dp-bed' + (on ? ' on' : '') }, svg(BED));
-    if (stayForm && stayForm.day === selDay) return h('div', { class: 'dp-sec' }, sh, stayFormBox(S, stays));
+    if (stayForm && stayForm.day === selDay) dpFlow = stayFormBox(S, stays);
     if (here && here.status === 'on arrival') return h('div', { class: 'dp-sec' }, sh, box('dp-empty arr', h('span', { class: 'dp-bh' }, bed(false),
       h('span', { class: 'dp-bt' }, h('b', null, 'Book on arrival'), h('span', { class: 'muted' }, 'You’ll find a place when you get to ' + S.s.place)),
       h('button', { class: 'dp-edit', onclick: () => delStay(here.id, 'Back to no stay') }, 'Change'))));
     if (here && here.status === 'booked') { const issue = stayIssue(S.st + S.s.start + here.off, S.s.place, here);
-      return h('div', { class: 'dp-sec' }, sh, box(issue ? 'warn' : '', h('span', { class: 'dp-bh' }, bed(true), h('b', { class: 'dp-bn' }, here.name || 'Booked'),
+      return h('div', { class: 'dp-sec' }, sh, box('bkd' + (issue ? ' warn' : ''), h('span', { class: 'dp-bh' }, bed(true), h('span', { class: 'dp-bt' }, h('b', { class: 'dp-bn' }, here.name || 'Booked'),
+        h('span', { class: 'dp-bd' }, rangeText(S, here.off, here.n)), here.check_in_time ? h('span', { class: 'muted' }, 'Check-in from ' + hm5(here.check_in_time)) : null),
         h('button', { class: 'dp-edit', onclick: () => { stayForm = stayFormFor(S, stays, here); bkMenu = false; paintSel(); } }, issue ? 'Update' : 'Edit')), warnNote(issue))); }
     // nothing booked for this night
     const first = S.st + S.s.start, ci = dayDate(first + o), co = dayDate(first + S.s.n);
@@ -2456,12 +2498,12 @@
       const key = keyOf(x, i), k = kindOf(x.kind);
       if (x.covered) { const issue = isBooked(x) ? xferIssue(S, x) : '';   // a drive inside a rental can still carry a booking of its own that no longer lines up
         return h('div', { class: 'dp-box xf-b cov' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico('drive'), h('span', { class: 'dp-bt' }, h('b', null, 'Drive · ' + x.from_place + ' → ' + x.to_place), h('span', { class: 'muted' }, 'In your rental car'))), warnNote(issue)); }
-      if (xForm && xForm.key === key) return xFormBox(S, x, k);
+      if (xForm && xForm.key === key) dpFlow = xFormBox(S, x, k);
       if (x.status === 'booked') {
         const tm = v => hm5(v), plus = x.arrive_days ? ' (+' + x.arrive_days + ')' : '';
         const sum = [x.departs && x.arrives ? tm(x.departs) + ' → ' + tm(x.arrives) + plus : tm(x.departs), [x.ref, x.company].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') || 'Booked';
         const issue = xferIssue(S, x);   // no longer lines up with the plan: say so, and Edit becomes Update
-        return h('div', { class: 'dp-box xf-b' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'muted' }, sum)),
+        return h('div', { class: 'dp-box xf-b bkd' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), h('span', { class: 'muted' }, sum)),
           h('button', { class: 'dp-edit', onclick: () => { xForm = xFormFor(x, key); xBk = null; paintSel(); } }, issue ? 'Update' : 'Edit')), warnNote(issue));
       }
       if (x.status === 'on arrival') return h('div', { class: 'dp-box dp-empty arr xf-b' }, h('span', { class: 'dp-bh' }, ico(k), h('span', { class: 'dp-bt' }, h('b', null, label(x) + ' · book on arrival'), h('span', { class: 'muted' }, (x.from_place || '') + ' → ' + (x.to_place || ''))),
@@ -2487,8 +2529,9 @@
       ...XTYPES.map(([k, t]) => h('button', { class: 'xf-opt', onclick: async () => { xChoose = null;
         const into = !last && legInto(S);   // the route leg removed on a stop's first day: a new one is most likely that leg, into this stop
         await saveTransfer({ day_id: row.id, kind: k, from_place: last ? last.to_place : into ? into.from : S.s.place, to_place: last ? null : into ? S.s.place : next }, {}); paintSel(); } }, ico(k), t))) : null;
-    const add = choosing ? null : h('button', { class: 'xf-add' + (items.length ? ' more' : ''), onclick: () => { xChoose = row.id; paintSel(); } }, h('span', { class: 'dp-bed' }, '+'), items.length ? 'Add another transfer' : 'Add transfer');
-    return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Getting around'), S.j === S.s.start ? legSuggest(S, row) : null, ...items.map(box), chooser, add ? (items.length ? add : h('div', { class: 'dp-box dp-empty' }, add)) : null);
+    if (chooser) dpFlow = chooser;
+    const add = h('button', { class: 'xf-add' + (items.length ? ' more' : ''), onclick: () => { xChoose = choosing ? null : row.id; paintSel(); } }, h('span', { class: 'dp-bed' }, '+'), items.length ? 'Add another transfer' : 'Add a transfer');
+    return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Getting around'), S.j === S.s.start ? legSuggest(S, row) : null, ...items.map(box), items.length ? add : h('div', { class: 'dp-box dp-empty' }, add));
   }
 
   // Booking a transfer: company (airline + flight number for flights), from → to, when it leaves and arrives, notes.
@@ -2834,7 +2877,7 @@
     const p = tripData.phases.find(x => x.id === phaseId);
     if (!p) return;
     modal((box, close) => {
-      let colour = (p.colour || '').toUpperCase();
+      let colour = LAYOUT.pairOf(p.colour).dark;
       const sw = h('div', { class: 'cp-swatches' });
       const drawSw = () => sw.replaceChildren(...PALETTE.map(([label, c]) => h('button', { type: 'button', title: label, 'aria-label': label,
         'aria-pressed': String(colour === c), class: colour === c ? 'on' : '', style: { background: c }, onclick: () => { colour = c; drawSw(); } })));
@@ -3547,7 +3590,18 @@
 
   /* ───────────── routing ───────────── */
   function currentTab() { return /\/itinerary$/.test(location.hash) ? 'itinerary' : /\/bookings(\/[a-z]+)?$/.test(location.hash) ? 'bookings' : 'planner'; }
-  // Floating nav at the bottom of a trip: Planner · Itinerary · Bookings · (Checklist, Share: soon)
+  // The trip's top bar: the wordmark (back to My trips), its sections (Planner · Itinerary · Bookings · Checklist, Share: soon), the trip, you
+  function tripBar(trip, tab, right) {
+    const you = h('div', { class: 'menu hidden you-menu' }, session ? h('span', { class: 'you-mail' }, session.user.email) : null, h('button', { onclick: signOut }, 'Sign out'));
+    const av = session ? h('button', { class: 'tb-av', 'aria-label': 'You: ' + session.user.email, onclick: e => { e.stopPropagation(); you.classList.toggle('hidden'); } }, (session.user.email || '?').slice(0, 1).toUpperCase()) : null;
+    document.addEventListener('click', () => you.classList.add('hidden'), { once: true });
+    return h('header', { class: 'tbar' },
+      h('a', { class: 'tb-word crumb', href: '#/', 'aria-label': 'My trips' }, 'suitcase', h('i', { 'aria-hidden': 'true' }, '✶')),
+      bottomNav(trip, tab),
+      h('div', { class: 'spacer' }),
+      right,
+      av ? h('div', { class: 'menu-wrap' }, av, you) : null);
+  }
   function bottomNav(trip, tab) {
     return h('nav', { class: 'fnav', 'aria-label': 'Trip sections' },
       h('a', { class: 'fn' + (tab === 'planner' ? ' on' : ''), href: '#/trip/' + trip.id, 'aria-current': tab === 'planner' ? 'page' : null }, 'Planner'),

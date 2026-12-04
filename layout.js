@@ -15,7 +15,30 @@
   'use strict';
 
   const MAX_DAYS = 731;
-  const PALETTE = ['#4A7A0E', '#5A45D6', '#C24A00', '#758400', '#C2002F', '#2E3B14', '#6B6B3C', '#84505D'];
+  /* Phase colours: six pairs, each a dark (lines, titles, ink) with its light (tabs) and a paler shade (the day card).
+     PALETTE is the darks, in the order new phases take them. Colours saved by the old palette map to the nearest pair. */
+  const PAIRS = [
+    { name: 'Mint', dark: '#5FA894', light: '#DDEFEA', pale: '#EEF7F4' },
+    { name: 'Sky', dark: '#5E97E2', light: '#DDEBFA', pale: '#EEF5FC' },
+    { name: 'Apricot', dark: '#E3A955', light: '#FBEBD2', pale: '#FDF5E8' },
+    { name: 'Butter', dark: '#D2AE4E', light: '#FAF1D6', pale: '#FCF8EA' },
+    { name: 'Sage', dark: '#5E9E66', light: '#E1EFDB', pale: '#F0F7ED' },
+    { name: 'Pink', dark: '#D9646B', light: '#FBE5E1', pale: '#FDF2F0' }
+  ];
+  const PALETTE = PAIRS.map(p => p.dark);
+  const OLD = { '#4A7A0E': 0, '#5A45D6': 1, '#C24A00': 2, '#758400': 3, '#C2002F': 5, '#2E3B14': 4, '#6B6B3C': 3, '#84505D': 5 };
+  function pairOf(hex) {
+    const c = String(hex || '').toUpperCase();
+    const k = PALETTE.indexOf(c); if (k >= 0) return PAIRS[k];
+    if (OLD[c] != null) return PAIRS[OLD[c]];
+    // any other colour: the pair with the nearest hue
+    const m = /^#([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})$/.exec(c); if (!m) return PAIRS[0];
+    const hue = x => { const [r, g, b] = [1, 2, 3].map(i => parseInt(x[i], 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      if (!d) return 0; const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+    const hc = hue(m); let best = 0, bd = 999;
+    PAIRS.forEach((p, i) => { const d0 = Math.abs(hue(/^#(..)(..)(..)$/.exec(p.dark)) - hc), d = Math.min(d0, 360 - d0); if (d < bd) { bd = d; best = i; } });
+    return PAIRS[best];
+  }
   const ORD = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
 
   let makeId = () => root.crypto.randomUUID();
@@ -40,7 +63,7 @@
   }
 
   function nextColour(L) {
-    const used = L.phases.map(p => (p.colour || '').toUpperCase());
+    const used = L.phases.filter(p => p.colour).map(p => pairOf(p.colour).dark);
     return PALETTE.find(c => used.indexOf(c) < 0) || PALETTE[L.phases.length % PALETTE.length];
   }
 
@@ -313,7 +336,7 @@
     return new Date(Date.UTC(y, m - 1, d + idx)).toISOString().slice(0, 10);
   }
 
-  const api = { MAX_DAYS, PALETTE, setIdMaker, blankDay, hasContent, total, suggestion, nameOf, nextColour,
+  const api = { MAX_DAYS, PALETTE, PAIRS, pairOf, setIdMaker, blankDay, hasContent, total, suggestion, nameOf, nextColour,
     insertPhaseAt, resizePhase, fromDraft, stopsOf, addStop, firstStop, setStopNights, addDayToPhase, removeDay, removePhase, movePhase, setTripLength, phaseHasContent,
     fromRows, toRows, startIdx, dateAt, clone };
   root.SuitcaseLayout = api;
