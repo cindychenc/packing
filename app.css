@@ -1563,3 +1563,5 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 /* the sticky note hangs 10px past the bottom of the stay row */
 .dpan .dp-sticky, .dpan .dp-box .bk-warn.dp-sticky { transform: rotate(3deg); margin: 8px 0 -22px; max-width: 260px; }
 .dpan .dp-box:has(> .dp-bh .dp-sticky), .dpan .dp-box:has(> .dp-sticky) { position: relative; z-index: 3; }
+/* the open day's plan in the list is bold */
+.planner.fs .pcard.live .f-row.sel .f-plan { font-weight: 700; }
