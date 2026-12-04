@@ -1655,3 +1655,7 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .planner.fs .stop-add.open .stop-hint { padding: 0; margin: 0; }
 /* the map's box changes width at once, so the camera fits the box it will have */
 .planner.fs .pmap .pmap-in, .planner.fs .pmap.wp .pmap-in { transition: none; }
+/* the open day's circle sits behind both the weekday and the date */
+.planner.fs .f-row .f-day { position: relative; z-index: 0; }
+.planner.fs .f-row.sel .f-day strong { position: relative; z-index: auto; }
+.planner.fs .f-row.sel .f-day strong::before { z-index: -1; width: 32px; height: 32px; }
