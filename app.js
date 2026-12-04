@@ -1573,7 +1573,7 @@
       pmap.mb = mb;
       const paint = m => { const d = data(); m.getSource('legs').setData(d.legs); m.getSource('pins').setData(d.pins); m.getSource('other').setData(d.other);
         setLegColour(m, 'legs', colour); m.setPaintProperty('pins', 'circle-color', colour);
-        m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+        m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); m.resize();   // the box's size now, before fitting to it
         if (!selInfo()) m.fitBounds(pmap.bounds, { padding: mapPad(), maxZoom: 9, duration: pmap.drawn ? 500 : 0 });
         deco(m); pmap.drawn = true; paintSel(); };
       const deco = m => { pmap.deco.forEach(x => x.remove()); const d = data();
@@ -1604,7 +1604,7 @@
 
   // Room the map keeps clear on its left for what sits over it: the folder with the list, and the open day's card.
   function mapPad(withCard) {
-    const box = pmap.box && pmap.box.getBoundingClientRect(), over = [document.querySelector('.planner.fs .pfold')];
+    const box = pmap.el && pmap.el.getBoundingClientRect(), over = [document.querySelector('.planner.fs .pfold')];   // the map's own box: only what lies over it pads it
     if (withCard) over.push(pmap.panel && pmap.panel.firstChild ? pmap.panel : null);
     let left = 0;
     if (box && box.width) over.forEach(el => { if (!el) return; const r = el.getBoundingClientRect(); if (r.width && r.top < box.bottom - 120 && r.right > box.left && r.right < box.right - 200) left = Math.max(left, r.right - box.left); });

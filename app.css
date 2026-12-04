@@ -1653,3 +1653,5 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .planner.fs .stop-acts .btn.primary { height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: #E2E0DB; color: #333; font-size: 14px; font-weight: 600; }
 .planner.fs .stop-cancel { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 500; color: #6E685E; cursor: pointer; }
 .planner.fs .stop-add.open .stop-hint { padding: 0; margin: 0; }
+/* the map's box changes width at once, so the camera fits the box it will have */
+.planner.fs .pmap .pmap-in, .planner.fs .pmap.wp .pmap-in { transition: none; }
