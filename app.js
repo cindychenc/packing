@@ -2035,8 +2035,8 @@
     const secs = [planSec(S, row, stays, o), staySec(S, stays, here, o), xferSec(S, row), notesSec(row)];
     const flow = locEdit && locEdit.place === S.s.place ? locPanel(S, pl) : dpFlow ? dpFlow : ideasOpen || selIdea ? pmap.card : null;
     const card = h('div', { class: 'dp-card' }, head, title, ...secs,
-      h('div', { class: 'dp-foot' }, h('button', { class: 'dp-rm', onclick: () => removeDayFlow(curPhase, S.j) },
-        'Remove this day'), h('span', { class: 'muted' }, S.s.n > 1 ? S.s.place + ' becomes ' + plural(S.s.n - 1, 'night') : 'This is the only night in ' + S.s.place + ', so the stop goes too')));
+      h('div', { class: 'dp-foot' }, h('button', { class: 'dp-rm', title: S.s.n > 1 ? S.s.place + ' becomes ' + plural(S.s.n - 1, 'night') : 'This is the only night in ' + S.s.place + ', so the stop goes too', onclick: () => removeDayFlow(curPhase, S.j) },
+        h('span', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>' }), 'Remove day')));
     return h('section', { class: 'dpan' + (flow ? ' hasflow' : ''), 'aria-label': 'Day details: ' + dn + ' in ' + S.s.place },
       card, flow ? h('div', { class: 'fcard' }, h('div', { class: 'fc-in' }, flow)) : null);
   }

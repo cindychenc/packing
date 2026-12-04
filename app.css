@@ -1659,3 +1659,12 @@ body.fs .fs-main { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; max
 .planner.fs .f-row .f-day { position: relative; z-index: 0; }
 .planner.fs .f-row.sel .f-day strong { position: relative; z-index: auto; }
 .planner.fs .f-row.sel .f-day strong::before { z-index: -1; width: 32px; height: 32px; }
+/* Notes: no rule under the heading; the field tinted with the phase's light colour, ruled at the bottom */
+.dpan .dp-sec:has(> .dp-notes) > .dp-sh { border-bottom: 0; padding-bottom: 10px; }
+.dpan .dp-notes { background: color-mix(in srgb, var(--pc) 16%, var(--pt, #FCFBF8)); border: 0; border-bottom: 1px solid var(--ink2); border-radius: 0; padding: 12px 14px; }
+.dpan .dp-notes::placeholder { color: color-mix(in srgb, var(--ink2) 45%, transparent); }
+.dpan .dp-notes:focus { outline: 0; background: color-mix(in srgb, var(--pc) 22%, var(--pt, #FCFBF8)); }
+/* Remove day: an outlined button with a bin */
+.dpan .dp-foot { padding: 18px 0 26px; }
+.dpan .dp-foot .dp-rm { display: inline-flex; align-items: center; gap: 10px; height: 44px; margin: 0; padding: 0 18px; border: 1.5px solid var(--ink2); border-radius: 8px; background: none; color: var(--ink2); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.dpan .dp-foot .dp-rm:hover { background: color-mix(in srgb, var(--ink2) 8%, transparent); }
