@@ -1416,7 +1416,7 @@
       const tr = h('tr', { class: r.phs ? 'phs' : '', style: { '--pc': r.c }, tabindex: '0', 'aria-label': 'Open ' + (r.date ? md(r.date) : 'day ' + (r.idx + 1)) + ' in ' + r.phase, onclick: () => open(r),
           onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } } },
         // Date column: "Apr 4 · Sun", with "Day 1" under it; Stop column: the phase in its colour · the stop
-        h('td', { class: 'idt' }, r.date ? [md(r.date), h('span', { class: 'iwd' }, wd(r.date))] : dash(''), h('span', { class: 'idn' }, 'Day ' + (r.idx + 1))),
+        h('td', { class: 'idt' }, r.date ? [md(r.date), h('span', { class: 'iwd' }, wd(r.date)), h('span', { class: 'idn' }, 'Day ' + (r.idx + 1))] : 'Day ' + (r.idx + 1)),   // no start date yet: just the day
         h('td', { class: 'stp' }, h('span', { class: 'phc' }, r.phase), r.place ? h('span', { class: 'loc' }, r.place) : null),
         h('td', { class: 'pln' }, r.plan ? String(r.plan).split(' · ').filter(Boolean).map((t, k) => h('span', { class: k ? 'pp more' : 'pp' }, t)) : dash('')),
         h('td', { class: 'sty' }, h('span', { class: 'tg ' + r.scls }, r.stay), r.adr ? h('span', { class: 'adr' }, r.adr) : null),
