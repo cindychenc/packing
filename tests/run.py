@@ -563,6 +563,13 @@ try:
         xt = [page.text_content(f'.f-row[data-day="{i}"] .f-xfers') for i in xd]
         ok(len(xd) >= 2 and 'Book a car' in xt[0] and all(re.search(r'Day \d+ of \d+ in your rental car', t) for t in xt[1:]), f'a rental covers the drives after it ({xt})')
         page.evaluate("([ids, o]) => { const db = JSON.parse(localStorage.getItem('fake:db')); ids.forEach((i, k) => { db.days.find(d => d.id === i).plan = o[k]; }); localStorage.setItem('fake:db', JSON.stringify(db)); }", [xd, old])
+        # the day arrows go on into the next phase and back
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Central Chile")'); page.wait_for_selector('.pcard.live .f-row[data-day]')
+        page.click('.pcard.live .f-row[data-day] >> nth=-1'); page.wait_for_selector('.dpan')
+        page.click('.dpan .dp-ib[aria-label="Next day"]'); page.wait_for_timeout(300)
+        crossed = 'Patagonia' in page.inner_text('.ftab.on') and page.is_visible('.dpan')
+        page.click('.dpan .dp-ib[aria-label="Previous day"]'); page.wait_for_timeout(300)
+        ok(crossed and 'Central Chile' in page.inner_text('.ftab.on') and page.is_visible('.dpan'), 'the day arrows cross into the next phase and back')
         page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .dp-sticky')
         page.click('.dpan .dp-fix:has-text("Find a stay")'); page.wait_for_selector('.dpan .bk-m')
         ok(page.get_attribute(f'.f-row[data-day="{pn[-1]}"]', 'aria-expanded') == 'true' and 'Tonight isn’t in your booking' in page.text_content('.dpan'), 'Find a stay opens the night left over with the Book menu')

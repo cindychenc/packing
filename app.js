@@ -2108,11 +2108,12 @@
   function dayPanel(S) {
     const d = S.p.days[S.j], row = tripData.days.find(x => x.id === d.id) || d, idx = S.st + S.j, o = S.j - S.s.start, dn = selDayName(idx);
     const stays = stopStays(S), here = stayOn(stays, o);
-    // ‹ › go through the phase's days at stops
-    const order = []; LAYOUT.stopsOf(S.p).forEach(s => { if (s.place) for (let j = s.start; j < s.start + s.n; j++) order.push(S.p.days[j].id); });
-    const at = order.indexOf(d.id);
-    const go = id => { if (!id) return; locEdit = null; selDay = id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
-      markSel(id); paintSel(); };
+    // ‹ › go through the trip's days at stops, on into the next or back to the last phase; only the trip's first and last day stop them
+    const order = []; currentLayout().phases.forEach((q, pi) => LAYOUT.stopsOf(q).forEach(s => { if (s.place) for (let j = s.start; j < s.start + s.n; j++) order.push({ id: q.days[j].id, pi }); }));
+    const at = order.findIndex(x => x.id === d.id);
+    const go = t => { if (!t) return; locEdit = null; selDay = t.id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null;
+      if (t.pi !== curPhase) { lastPhase = curPhase; curPhase = t.pi; renderTrip('planner'); return; }
+      markSel(t.id); paintSel(); };
     const pl = (tripData.places || []).find(x => x.name === S.s.place), approx = !!(pl && pl.approx);
     const date = tripData.trip.start_date ? dayDate(idx) : null;
     const head = h('div', { class: 'dp-head' },
