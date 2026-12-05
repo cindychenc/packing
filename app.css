@@ -1835,3 +1835,9 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .dpan .f-auto, .dpan .f-sgi { color: var(--ink2); }
 /* every Getting around / Stay row keeps its icon column the same width, so the dividers line up */
 .dpan .dp-box .dp-bed, .dpan .dp-box .xf-ic { flex: none; width: 46px; box-sizing: border-box; }
+/* beside "+ Add next stop": Continue to the next phase (in its colour), or End of trip */
+.planner.fs .stop-add.folded { display: flex; align-items: center; gap: 12px; }
+.planner.fs .contb { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 8px; border: 1.5px solid #E2E0DB; background: none; color: color-mix(in srgb, var(--pc) 72%, #2B2722); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.planner.fs .contb span { display: inline-flex; flex: none; }
+.planner.fs .contb:hover { border-color: color-mix(in srgb, var(--pc) 72%, #2B2722); }
+.planner.fs .endt { margin-left: auto; font-family: 'Crimson Pro', Georgia, serif; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #6E685E; white-space: nowrap; }

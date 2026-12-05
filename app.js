@@ -1527,7 +1527,8 @@
       h('span', { class: 'muted' }, live ? 'Add where it starts. Each stop’s nights become the phase’s days.' : 'No stops yet')));
     const lastPl = (stops.filter(x => x.place).slice(-1)[0] || {}).place, fromD = fmt.dateAt(st + p.days.length);
     if (live) flow.append(stopRow({ placeholder: p.days.length ? 'Search a place, e.g. ' + (lastPl === 'Almaty' ? 'Bishkek' : 'Almaty') : 'Where does ' + LAYOUT.nameOf(L, i) + ' start?', ghostFrom: st + p.days.length, fmt, lastPhase: i === L.phases.length - 1,
-      fold: p.days.length > 0, lab: 'Next stop', hint: lastPl ? 'After ' + lastPl + (fromD ? ' · from ' + md(fromD) : '') + '. Press Enter to add.' : null,
+      fold: p.days.length > 0, lab: 'Next stop',
+      next: i < L.phases.length - 1 ? { name: LAYOUT.nameOf(L, i + 1), colour: LAYOUT.pairOf(L.phases[i + 1].colour).dark, go: () => { lastPhase = curPhase; curPhase = i + 1; selDay = null; selIdea = null; nextOpen = false; renderTrip('planner'); } } : null, hint: lastPl ? 'After ' + lastPl + (fromD ? ' · from ' + md(fromD) : '') + '. Press Enter to add.' : null,
       onAdd: (place, pk, nn) => addStopTo(i, place, pk, nn) }));
     return h('section', { class: 'pcard' + (live ? ' live' : ''), 'data-phase': p.id, inert: live ? null : true }, head, h('div', { class: 'pc-body' }, flow));
   }
@@ -2889,7 +2890,11 @@
   let nextOpen = false;   // the phase's "Add next stop" is open as a form (it opens again after a stop is added, for the next one)
   function stopRow(o) {
     if (o.fold && !nextOpen && !draft.text.trim())
-      return h('div', { class: 'stop-add folded' }, h('button', { class: 'addb', onclick: () => { nextOpen = true; renderTrip('planner'); focusAdd(); } }, '+ Add next stop'));
+      return h('div', { class: 'stop-add folded' }, h('button', { class: 'addb', onclick: () => { nextOpen = true; renderTrip('planner'); focusAdd(); } }, '+ Add next stop'),
+        // beside it: on to the next phase, in its colour, or the end of the trip on the last one
+        o.next ? h('button', { class: 'contb', style: { '--pc': o.next.colour }, onclick: o.next.go }, 'Continue to: ' + o.next.name,
+          h('span', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' }))
+          : o.lastPhase ? h('span', { class: 'endt' }, 'End of trip') : null);
     const inp = h('input', { class: 'f-in stop-in', placeholder: o.placeholder, value: draft.text, autocomplete: 'off', role: 'combobox',
       'aria-expanded': 'false', 'aria-autocomplete': 'list', 'aria-label': o.placeholder, id: o.id || null });
     const list = h('div', { class: 'ac hidden', role: 'listbox' });
