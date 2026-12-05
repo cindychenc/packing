@@ -1448,7 +1448,7 @@
       const g = el('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'tr-svg', 'aria-hidden': 'true' });
       legs.forEach(x => { if (!x.from) return; const a = P(x.from), b = P(x); g.append(el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: x.c, 'stroke-width': big ? 4 : 2.5, 'stroke-linecap': 'round' })); });
       legs.forEach((x, n) => { const a = P(x); g.append(el('circle', { cx: a[0], cy: a[1], r: big ? 9 : 3.5, fill: '#FCFBF8', stroke: '#333', 'stroke-width': big ? 1.6 : 1.2 }));
-        if (big) { const tx = el('text', { x: a[0], y: a[1] + 3.5, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#333', 'font-family': 'Rubik, sans-serif' }); tx.textContent = String(n + 1).padStart(2, '0'); g.append(tx); } });
+        if (big) { const tx = el('text', { x: a[0], y: a[1] + 3.5, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#333', 'font-family': '"Crimson Pro", Georgia, serif' }); tx.textContent = String(n + 1).padStart(2, '0'); g.append(tx); } });
       return g; };
     const clip = h('span', { class: 'tr-clip', 'aria-hidden': 'true', html: '<svg viewBox="0 0 18 46" width="20" height="52" fill="none" stroke="#8E887D" stroke-width="2" stroke-linecap="round"><path d="M12 16V7a3.5 3.5 0 0 0-7 0v30a5.5 5.5 0 0 0 11 0V11"/></svg>' });
     if (allBig) {
