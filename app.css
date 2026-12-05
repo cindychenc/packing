@@ -1833,3 +1833,5 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* the route sparkle and the ideas star take the phase colour, not purple */
 .planner.fs .f-auto, .planner.fs .f-sgi { color: color-mix(in srgb, var(--pc, #6E685E) 85%, #2B2722); }
 .dpan .f-auto, .dpan .f-sgi { color: var(--ink2); }
+/* every Getting around / Stay row keeps its icon column the same width, so the dividers line up */
+.dpan .dp-box .dp-bed, .dpan .dp-box .xf-ic { flex: none; width: 46px; box-sizing: border-box; }

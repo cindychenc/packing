@@ -561,6 +561,9 @@ try:
         old = page.evaluate("ids => { const db = JSON.parse(localStorage.getItem('fake:db')); const o = ids.map(i => db.days.find(d => d.id === i).plan); ids.forEach(i => { db.days.find(d => d.id === i).plan = 'Drive from the last stop'; }); localStorage.setItem('fake:db', JSON.stringify(db)); return o; }", xd)
         page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{xd[-1]}"]')
         xt = [page.text_content(f'.f-row[data-day="{i}"] .f-xfers') for i in xd]
+        page.click(f'.f-row[data-day="{xd[-1]}"]'); page.wait_for_selector('.dpan .xf-b.cov')
+        edges = page.evaluate("[...document.querySelectorAll('.dpan .dp-box .dp-bed, .dpan .dp-box .xf-ic')].map(e => Math.round(e.getBoundingClientRect().right))")
+        ok(len(edges) >= 2 and len(set(edges)) == 1, f'the Stay and Getting around dividers line up ({edges})')
         ok(len(xd) >= 2 and 'Book a car' in xt[0] and all(re.search(r'Day \d+ of \d+ in your rental car', t) for t in xt[1:]), f'a rental covers the drives after it ({xt})')
         page.evaluate("([ids, o]) => { const db = JSON.parse(localStorage.getItem('fake:db')); ids.forEach((i, k) => { db.days.find(d => d.id === i).plan = o[k]; }); localStorage.setItem('fake:db', JSON.stringify(db)); }", [xd, old])
         # the day arrows go on into the next phase and back
