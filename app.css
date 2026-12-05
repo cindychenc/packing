@@ -1826,3 +1826,7 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .dpan .dp-stamp::before { display: none; }
 /* list view: Book a stay / Book a transfer and the transfer lines at 500 */
 .planner.fs .f-xfer, .planner.fs .f-stay-b, .planner.fs .f-stay-b.none, .planner.fs .f-xfer .f-xt { font-weight: 500; }
+/* Delete booking / Delete transfer: an outlined button with a bin, in the sheet's ink (design boards Mark stay, Mark transfer) */
+.dpan .fcard .sf-del { display: inline-flex; align-items: center; gap: 6px; height: 40px; margin: 0; padding: 0 16px; border: 1px solid var(--ink2); border-radius: 8px; background: none; color: var(--ink2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.dpan .fcard .sf-del span { display: inline-flex; }
+.dpan .fcard .sf-del:hover { background: color-mix(in srgb, var(--ink2) 8%, transparent); }

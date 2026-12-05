@@ -2308,7 +2308,7 @@
       h('span', { class: 'dp-bh' }, h('span', { class: 'dp-bed on' }, svg(BED)), h('b', { class: 'dp-bn' }, 'Your stay'), h('button', { class: 'sf-x', 'aria-label': 'Close', onclick: () => { stayForm = null; rngOpen = false; paintSel(); } }, '×')),
       h('div', { class: 'fc-t' }, h('h3', null, S.s.place), h('div', { class: 'fc-s' }, rangeText(S, f.start, f.n))),
       kindSel, h('div', { class: 'sf-tbl' }, datesField(S), urlRow), note, ld, tog, rest ? h('span', { class: 'sf-sec' }, 'Details') : null, rest,
-      h('div', { class: 'sf-acts' }, h('button', { class: 'sf-del', onclick: () => { if (f.edit) delStay(f.edit, 'Booking deleted'); else { stayForm = null; paintSel(); } } }, 'Delete booking'),
+      h('div', { class: 'sf-acts' }, h('button', { class: 'sf-del', onclick: () => { if (f.edit) delStay(f.edit, 'Booking deleted'); else { stayForm = null; paintSel(); } } }, h('span', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>' }), 'Delete booking'),
         h('button', { class: 'btn small primary', onclick: () => saveStayForm(S, stays) }, 'Confirm')));
   }
   const dayLabel = idx => (tripData.trip.start_date ? md(dayDate(idx)) : 'Day ' + (idx + 1));
@@ -2785,7 +2785,7 @@
       field(car ? 'Drop-off day' : 'Arrives on', daysSel),
       h('div', { class: 'sf-two' }, field('Booked via', inp('xf-via', f.via, car ? 'e.g. Direct' : 'e.g. Trip.com', 'Booked via')), field('Price (' + CUR + ')', priceIn('xf-price', f.price))),
       field('Notes', h('textarea', { class: 'sf-in xf-notes', rows: 2, placeholder: car ? 'Car, insurance, what to bring…' : 'Seat, platform, luggage…', 'aria-label': 'Notes' }, f.notes || '')),
-      h('div', { class: 'sf-acts' }, h('button', { class: 'sf-del', onclick: () => { xForm = null; removeTransfer(x); } }, 'Delete transfer'), h('button', { class: 'btn small primary', onclick: save }, 'Confirm')));
+      h('div', { class: 'sf-acts' }, h('button', { class: 'sf-del', onclick: () => { xForm = null; removeTransfer(x); } }, h('span', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>' }), 'Delete transfer'), h('button', { class: 'btn small primary', onclick: save }, 'Confirm')));
   }
 
   function notesSec(row) {
