@@ -8,6 +8,6 @@ window.SUITCASE_CONFIG = {
   // Mapbox public token (pk.), limited in the Mapbox account to packing.boringcase.com and localhost:8000.
   // The pastel base map uploaded to Mapbox Studio from map/suitcase-pastel.json, e.g. 'mapbox://styles/<username>/<style id>'.
   // Empty: Mapbox light-v11, recoloured in the browser (the still images stay plain light-v11).
-  mapStyle: '',
+  mapStyle: 'mapbox://styles/voila1990/cmxaodmqk00a101rc76eoa2xv',
   mapboxToken: 'pk.eyJ1Ijoidm9pbGExOTkwIiwiYSI6ImNtd3R1a3hhZjA0aG0yenB5aXMyYXRqcGwifQ.IpheDelKiOjeK05YeXXKiA'
 };
