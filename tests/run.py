@@ -626,7 +626,7 @@ try:
         # the route's leg into a stop: not booked yet until you book it; removing it keeps it gone
         page.click('.dp-crumb'); page.click(f'.f-row[data-day="{pn[0]}"]'); page.wait_for_selector('.dpan .xf-b')
         ok('Flight · Pucón' in page.inner_text('.dpan .xf-b') and 'To book' in page.text_content('.dpan .xf-b'), "the route's leg is a transfer to book")
-        page.click('.dpan .xf-b .bk-b'); page.click('.dpan .xf-b .bk-rm'); page.wait_for_selector('.dpan .xf-add:has-text("Add a transfer")')
+        page.click('.dpan .xf-b .bk-b'); page.screenshot(path=str(SHOTS / 'v-bkmenu.png')); page.click('.dpan .xf-b .bk-rm'); page.wait_for_selector('.dpan .xf-add:has-text("Add a transfer")')
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(x['day_id'] == pn[0] and x['from_route'] and x['status'] == 'cancelled' for x in db.get('transfers', [])) and not page.query_selector('.dpan .dp-row.fixed:has-text("from Pucón")'),
            'removing it keeps it gone, and its arrive row with it')
