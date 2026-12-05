@@ -1830,3 +1830,6 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .dpan .fcard .sf-del { display: inline-flex; align-items: center; gap: 6px; height: 40px; margin: 0; padding: 0 16px; border: 1px solid var(--ink2); border-radius: 8px; background: none; color: var(--ink2); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .dpan .fcard .sf-del span { display: inline-flex; }
 .dpan .fcard .sf-del:hover { background: color-mix(in srgb, var(--ink2) 8%, transparent); }
+/* the route sparkle and the ideas star take the phase colour, not purple */
+.planner.fs .f-auto, .planner.fs .f-sgi { color: color-mix(in srgb, var(--pc, #6E685E) 85%, #2B2722); }
+.dpan .f-auto, .dpan .f-sgi { color: var(--ink2); }
