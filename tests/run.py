@@ -398,7 +398,7 @@ try:
         c3 = col(2)
         ok('Cerro Castillo' not in c3 and 'about 9 h by car' in c3, f'Undo takes the night back and flags the long drive ({c3[-300:]!r})')
         page.wait_for_selector('img.cx-img')
-        ok(page.get_attribute('img.cx-img >> nth=0', 'src').startswith('https://api.mapbox.com/styles/v1/voila1990/cmxaodmqk00a101rc76eoa2xv/static/path-3') and len(page.query_selector_all('img.cx-img')) == 3, 'a map per route (a still image without Mapbox GL)')
+        ok(page.get_attribute('img.cx-img >> nth=0', 'src').startswith('https://api.mapbox.com/styles/v1/voila1990/cmxaogvtm009401sq0nn9aaxf/static/path-3') and len(page.query_selector_all('img.cx-img')) == 3, 'a map per route (a still image without Mapbox GL)')
         ok('Picked: The big treks' in page.inner_text('.nt-foot') and page.is_visible('.nt-foot button:has-text("Build my trip from this")'), 'footer: picked route and Build')
         page.screenshot(path=str(SHOTS / '13-routes.png'))
         ok(not page.query_selector('.cx-bar') and len(page.query_selector_all('img.cx-img')) == 3, 'no Map / List switch: maps and stops together')

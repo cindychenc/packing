@@ -1724,7 +1724,7 @@
     return { top: 70, bottom: 50, left: left + 50, right: 60 };
   }
   /* Every GL map gets the same base map: soft pastel land, water and parks, thin warm-white roads (mapstyle.js). */
-  function warmMap(m) { if (window.SuitcaseMapStyle) window.SuitcaseMapStyle.apply(m); }   // the pastel atlas base map (mapstyle.js)
+  function warmMap(m) { if (window.SuitcaseMapStyle && !CFG.mapStyle) window.SuitcaseMapStyle.apply(m); }   // a Studio style (config mapStyle) is shown as designed   // the pastel atlas base map (mapstyle.js)
 
 
   // The map's label, its ideas card and markers, and its zoom, for the selected day (or the whole phase).
