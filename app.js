@@ -713,7 +713,7 @@
         loadGL().then(mb => {
           if (!el.isConnected) { x.mapEl = null; return; }   // moved on before the map code arrived
           mb.accessToken = CFG.mapboxToken;
-          const m = x.gl = new mb.Map({ container: el, style: 'mapbox://styles/mapbox/light-v11', bounds: boundsOf(pts), fitBoundsOptions: { padding: 50, maxZoom: 9 },
+          const m = x.gl = new mb.Map({ container: el, style: CFG.mapStyle || 'mapbox://styles/mapbox/light-v11', bounds: boundsOf(pts), fitBoundsOptions: { padding: 50, maxZoom: 9 },
             dragRotate: false, pitchWithRotate: false, cooperativeGestures: true, attributionControl: false });
           // The pop-up grows to full width as step 3 opens, so the map is made while its cell is still narrow:
           // follow the cell's size, or the map stays drawn at that first width.
@@ -1458,7 +1458,7 @@
         if (!bm.isConnected) return;
         mb.accessToken = CFG.mapboxToken;
         const el = h('div', { class: 'tr-gl' }); bm.replaceChildren(el);
-        const m = new mb.Map({ container: el, style: 'mapbox://styles/mapbox/light-v11', bounds: [[lo, la], [hi, lb]], fitBoundsOptions: { padding: 60, maxZoom: 8 }, dragRotate: false, attributionControl: false });
+        const m = new mb.Map({ container: el, style: CFG.mapStyle || 'mapbox://styles/mapbox/light-v11', bounds: [[lo, la], [hi, lb]], fitBoundsOptions: { padding: 60, maxZoom: 8 }, dragRotate: false, attributionControl: false });
         m.addControl(new mb.NavigationControl({ showCompass: false }), 'top-right'); m.addControl(new mb.AttributionControl({ compact: true }), 'bottom-right');
         m.on('load', () => { warmMap(m);
           legs.forEach((x, k) => { if (!x.from) return; m.addSource('leg' + k, { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: PLACES.curved([x.from, x]).map(c => [c[1], c[0]]) } } });
@@ -1693,7 +1693,7 @@
         pmap.deco = mapDeco(mb, m, d.legs.features.map((f, k) => ({ coords: f.geometry.coordinates, mode: pts[k + 1].mode })), pts, colour); };
       if (pmap.gl) { if (pmap.gl.loaded()) paint(pmap.gl); else pmap.gl.once('load', () => paint(pmap.gl)); setTimeout(() => pmap.gl.resize(), 0); return; }
       mb.accessToken = CFG.mapboxToken;
-      const m = pmap.gl = new mb.Map({ container: pmap.el, style: 'mapbox://styles/mapbox/light-v11', bounds: pmap.bounds, fitBoundsOptions: { padding: mapPad(), maxZoom: 9 },
+      const m = pmap.gl = new mb.Map({ container: pmap.el, style: CFG.mapStyle || 'mapbox://styles/mapbox/light-v11', bounds: pmap.bounds, fitBoundsOptions: { padding: mapPad(), maxZoom: 9 },
         dragRotate: false, pitchWithRotate: false, cooperativeGestures: true, attributionControl: false });
       m.addControl(new mb.NavigationControl({ showCompass: false }), 'top-right');
       m.addControl(new mb.AttributionControl({ compact: true }), 'bottom-right');

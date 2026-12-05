@@ -29,8 +29,13 @@
       if (t === 'fill-extrusion') { lay(id, 'visibility', 'none'); return; }   // flat map: no 3D buildings
       if (t === 'hillshade') { paint(id, 'hillshade-shadow-color', '#D9CCB5'); paint(id, 'hillshade-highlight-color', P.local); paint(id, 'hillshade-accent-color', '#D9CCB5'); paint(id, 'hillshade-exaggeration', 0.12); return; }
 
+      if (t === 'circle') { paint(id, 'circle-color', P.local); paint(id, 'circle-stroke-color', P.localCase); return; }   // road turning circles
       if (t === 'fill') {
         paint(id, 'fill-antialias', true);
+        if (/pattern/.test(id)) { lay(id, 'visibility', 'none'); return; }   // flat: no hatching
+        if (/hillshade/.test(id)) {   // mountains read faintly, fading out in towns
+          paint(id, 'fill-color', ['match', ['get', 'class'], 'shadow', 'rgba(120, 100, 70, 0.07)', 'rgba(255, 252, 246, 0.14)']); paint(id, 'fill-opacity', Z(3, 1, 13, 0.6, 16, 0)); return; }
+        if (/road|pedestrian/.test(id)) { paint(id, 'fill-color', P.local); paint(id, 'fill-outline-color', P.localCase); return; }
         if (/^water|water$/.test(id) || /water-shadow/.test(id)) { paint(id, 'fill-color', P.water); paint(id, 'fill-translate', [0, 0]); paint(id, 'fill-opacity', 1); }
         else if (/national-park/.test(id)) { paint(id, 'fill-color', P.park); paint(id, 'fill-opacity', Z(5, 0.5, 10, 0.8)); }
         else if (/landcover/.test(id)) {   // the wide countryside greens: light at low zoom so mountains and farmland read without shouting
@@ -54,7 +59,7 @@
         else if (/admin/.test(id)) paint(id, 'line-color', P.border2);
         else if (/ferry/.test(id)) { paint(id, 'line-color', '#8FB6C3'); paint(id, 'line-dasharray', [3, 3]); }
         else if (/water|river|stream|canal/.test(id)) paint(id, 'line-color', P.waterLine);
-        else if (/rail|transit/.test(id)) { paint(id, 'line-color', P.transit); paint(id, 'line-opacity', Z(10, 0.35, 14, 0.6)); }
+        else if (/rail|transit|aerialway/.test(id)) { paint(id, 'line-color', P.transit); paint(id, 'line-opacity', Z(10, 0.35, 14, 0.6)); }
         else if (/aeroway/.test(id)) paint(id, 'line-color', '#E3D6C1');
         else if (/structure/.test(id)) paint(id, 'line-color', P.land);   // piers and breakwaters
         else if (/pitch|golf/.test(id)) paint(id, 'line-color', '#B5C68E');

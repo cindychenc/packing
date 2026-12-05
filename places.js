@@ -185,7 +185,8 @@
     const over = [];
     if (pts.length > 1) over.push('path-3+3f5675-0.75(' + encodeURIComponent(polyline(opts && opts.curve ? curved(pts) : pts.map(p => [p.lat, p.lng]))) + ')');
     pts.forEach(p => over.push('pin-s+' + hex(p.colour) + '(' + r6(p.lng) + ',' + r6(p.lat) + ')'));
-    return 'https://api.mapbox.com/styles/v1/mapbox/light-v11/static/' + over.join(',') + '/auto/' + (w || 600) + 'x' + (hgt || 320) +
+    const style = String((root.SUITCASE_CONFIG || {}).mapStyle || 'mapbox://styles/mapbox/light-v11').replace('mapbox://styles/', '');
+    return 'https://api.mapbox.com/styles/v1/' + style + '/static/' + over.join(',') + '/auto/' + (w || 600) + 'x' + (hgt || 320) +
       '@2x?padding=40&access_token=' + encodeURIComponent(token);
   }
 
