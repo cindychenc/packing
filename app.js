@@ -726,14 +726,14 @@
             legs.push({ type: 'Feature', properties: { mode: s.next || '' }, geometry: { type: 'LineString', coordinates: PLACES.curved([s, t]).map(p => [p[1], p[0]]) } }); });
           const pins = pts.map((s, i) => ({ type: 'Feature', properties: { c: s.colour, end: i === 0 || i === pts.length - 1, name: s.place }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] } }));
           m.on('load', () => {
-            m.resize(); m.fitBounds(boundsOf(pts), { padding: 50, maxZoom: 9, duration: 0 });
+            warmMap(m); m.resize(); m.fitBounds(boundsOf(pts), { padding: 50, maxZoom: 9, duration: 0 });
             m.addSource('legs', { type: 'geojson', data: { type: 'FeatureCollection', features: legs } });
             m.addSource('pins', { type: 'geojson', data: { type: 'FeatureCollection', features: pins } });
             addLegLayers(m, 'legs', 'legs', '#3F5675', 2.5);
             mapDeco(mb, m, legs.map(f => ({ coords: f.geometry.coordinates, mode: f.properties.mode })), pts.map(s => ({ lng: s.lng, lat: s.lat, acts: s.acts })), '#3F5675', true);
             m.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': ['case', ['get', 'end'], 6, 4.5], 'circle-color': ['get', 'c'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
             m.addLayer({ id: 'names', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
-              paint: { 'text-color': '#333333', 'text-halo-color': '#F3F1EC', 'text-halo-width': 2 } });
+              paint: { 'text-color': '#333333', 'text-halo-color': '#F3EBDD', 'text-halo-width': 2 } });
           });
         }).catch(e => { glFailed = true; if (!/fake/.test(e.message || '')) console.warn('map', e); still(); });
         return el;
@@ -1708,7 +1708,7 @@
         m.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': 10, 'circle-color': colour, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
         m.addLayer({ id: 'nums', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'n'], 'text-size': 11, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
         m.addLayer({ id: 'names', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-optional': true },
-          paint: { 'text-color': '#333333', 'text-halo-color': '#F3F1EC', 'text-halo-width': 2 } });
+          paint: { 'text-color': '#333333', 'text-halo-color': '#F3EBDD', 'text-halo-width': 2 } });
         deco(m); pmap.drawn = true; m.resize(); paintSel();
       });
     }).catch(e => { pmap.still = true; if (!/fake/.test(e.message || '')) console.warn('map', e); still(); });
@@ -1723,29 +1723,9 @@
     if (box && box.width) over.forEach(el => { if (!el) return; const r = el.getBoundingClientRect(); if (r.width && r.top < box.bottom - 120 && r.right > box.left && r.right < box.right - 200) left = Math.max(left, r.right - box.left); });
     return { top: 70, bottom: 50, left: left + 50, right: 60 };
   }
-  /* The planner's map in the app's paper colours: Mapbox light-v11 recoloured as it loads. Flat warm land, soft water and parks,
-     dashed country borders, quiet roads and labels. Layers a style doesn't have are skipped. */
-  function warmMap(m) {
-    const set = (id, prop, v) => { try { m.setPaintProperty(id, prop, v); } catch (e) { /* not in this style */ } };
-    (m.getStyle().layers || []).forEach(l => {
-      const id = l.id;
-      if (l.type === 'background') set(id, 'background-color', '#F3F1EC');
-      else if (l.type === 'fill') {
-        if (/water/.test(id)) set(id, 'fill-color', '#CFDDE3');
-        else if (/park|national|landuse|landcover|wood|grass|scrub/.test(id)) { set(id, 'fill-color', /park|national/.test(id) ? '#DCE6CC' : '#ECE8DF'); set(id, 'fill-opacity', /landcover/.test(id) ? 0.5 : 1); }
-        else if (/land|building/.test(id)) set(id, 'fill-color', /building/.test(id) ? '#E9E4DA' : '#F1EDE6');
-      } else if (l.type === 'line') {
-        if (/admin-0/.test(id)) { set(id, 'line-color', '#B8B1A4'); set(id, 'line-dasharray', [2, 2]); }
-        else if (/admin-1/.test(id)) { set(id, 'line-color', '#D9D3C7'); set(id, 'line-dasharray', [2, 3]); }
-        else if (/water|river|stream/.test(id)) set(id, 'line-color', '#C3D3DA');
-        else if (/road|bridge|tunnel|rail|path/.test(id)) set(id, 'line-color', '#E6E0D5');
-      } else if (l.type === 'symbol') {
-        set(id, 'text-color', /water|sea|ocean|lake/.test(id) ? '#7F98A3' : /country/.test(id) ? '#8C8579' : '#9A948A');
-        set(id, 'text-halo-color', '#F3F1EC');
-        if (/poi|transit|airport/.test(id)) set(id, 'icon-opacity', 0.5);
-      }
-    });
-  }
+  /* Every GL map gets the same base map: soft pastel land, water and parks, thin warm-white roads (mapstyle.js). */
+  function warmMap(m) { if (window.SuitcaseMapStyle) window.SuitcaseMapStyle.apply(m); }   // the pastel atlas base map (mapstyle.js)
+
 
   // The map's label, its ideas card and markers, and its zoom, for the selected day (or the whole phase).
   /* "Find more" for a stop: For you (from the trip's saved interests) and Top visited. stop-ideas asks Claude once per
