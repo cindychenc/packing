@@ -1693,13 +1693,13 @@
         pmap.deco = mapDeco(mb, m, d.legs.features.map((f, k) => ({ coords: f.geometry.coordinates, mode: pts[k + 1].mode })), pts, colour); };
       if (pmap.gl) { if (pmap.gl.loaded()) paint(pmap.gl); else pmap.gl.once('load', () => paint(pmap.gl)); setTimeout(() => pmap.gl.resize(), 0); return; }
       mb.accessToken = CFG.mapboxToken;
-      const m = pmap.gl = new mb.Map({ container: pmap.el, style: CFG.mapStyle || 'mapbox://styles/mapbox/light-v11', bounds: pmap.bounds, fitBoundsOptions: { padding: mapPad(), maxZoom: 9 },
+      const m = pmap.gl = new mb.Map({ container: pmap.el, style: CFG.bigMapStyle || CFG.mapStyle || 'mapbox://styles/mapbox/light-v11', bounds: pmap.bounds, fitBoundsOptions: { padding: mapPad(), maxZoom: 9 },
         dragRotate: false, pitchWithRotate: false, cooperativeGestures: true, attributionControl: false });
       m.addControl(new mb.NavigationControl({ showCompass: false }), 'top-right');
       m.addControl(new mb.AttributionControl({ compact: true }), 'bottom-right');
       if (window.ResizeObserver) new ResizeObserver(() => m.resize()).observe(pmap.el);
       m.on('load', () => {
-        warmMap(m);
+        if (!CFG.bigMapStyle) warmMap(m);   // a style made in Mapbox Studio is shown as designed
         const d = data();
         m.addSource('other', { type: 'geojson', data: d.other }); m.addSource('legs', { type: 'geojson', data: d.legs }); m.addSource('pins', { type: 'geojson', data: d.pins });
         addLegLayers(m, 'other', 'other', '#B9C4CC', 2);
