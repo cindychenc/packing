@@ -1401,9 +1401,11 @@
           }
           // getting there: booked, on arrival, or to book (in red, as its Book button says)
           const xs = xfersOf(L, i, j, d, j === s0.start ? leg : null, true);
-          const xt = xs.map(x => { if (x.status === 'covered') return { t: 'In your rental car', c: 'cont' }; const bk = x.status === 'booked', arr = x.status === 'on arrival', mode = MODE_WORD[x.icon] || 'Transfer';
+          const rd = rentalDay(idx);   // every day inside a rental says so, drive or not
+          const xt = xs.map(x => { if (x.status === 'covered') return { t: rd || 'In your rental car', c: 'cont' }; const bk = x.status === 'booked', arr = x.status === 'on arrival', mode = MODE_WORD[x.icon] || 'Transfer';
             return x.issue ? { t: mode + (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route'), c: 'todo' }
               : bk ? { t: mode + ' booked', c: '' } : arr ? { t: mode + ' · book on arrival', c: 'cont' } : { t: x.icon === 'drive' ? 'Book a car' : 'Book a transfer', c: 'todo' }; });
+          if (!xt.length && rd) xt.push({ t: rd, c: 'cont' });
           rowsOf.push({ idx, i, d, c, phase: LAYOUT.nameOf(L, i), place: s0.place, date, plan: d.plan, notes: row.notes, stay, scls, adr, xt, phs: rowsOf.length && rowsOf[rowsOf.length - 1].i !== i });
         }
       });
@@ -1509,8 +1511,7 @@
           : h('span', { class: 'nights' }, h('button', { class: 'n-btn', title: 'Change nights', 'aria-label': 'Change nights in ' + s.place + ' (' + plural(s.n, 'night') + ')',
               onclick: () => { nightsOpen = key; renderTrip('planner'); } }, plural(s.n, 'Night')));
         flow.append(h('div', { class: 'f-stop' },
-          h('span', { class: 'f-lbl-w' }, h('span', { class: 'f-lbl', style: { '--lc': LAYOUT.pairOf(p.colour).dark } }, s.place),
-            h('span', { class: 'muted f-range' }, fmt.span(st + s.start, st + s.start + s.n - 1))), n2));
+          h('span', { class: 'f-lbl-w' }, h('span', { class: 'f-lbl', style: { '--lc': LAYOUT.pairOf(p.colour).dark } }, s.place)), n2));
       }
       // each empty day at a stop gets a different one of the stop's unplanned ideas to pick with one click
       const mineI = s.place ? ideasFor(s.place, p.id) : [], recI = mineI.filter(REC);
@@ -2609,6 +2610,12 @@
     let a = k; while (isDrive(a - 1)) a--; let b = k; while (isDrive(b + 1)) b++;
     return { pick: stops[a - 1].s.place, drop: stops[b].s.place, pickDay: stops[a].first, pickIdx: stops[a].idx, dropIdx: stops[b].idx, first: k === a };
   }
+  // "Day 3 of 19 in your rental car" for a day inside a rental (pick-up day to drop-off day), or null
+  function rentalDay(idx) {
+    const st = tripStops();
+    for (let k = 0; k < st.length; k++) { const r = rentalOf(st, k); if (r && r.first && idx >= r.pickIdx && idx <= r.dropIdx) return 'Day ' + (idx - r.pickIdx + 1) + ' of ' + (r.dropIdx - r.pickIdx + 1) + ' in your rental car'; }
+    return null;
+  }
   // what Getting around shows for a day: route items (leg, rental, a drive inside a rental) and your own rows
   function dayTransfers(S) {
     const row = S.p.days[S.j], rows = (tripData.transfers || []).filter(x => x.day_id === row.id);
@@ -2683,7 +2690,7 @@
     const box = (x, i) => {
       const key = keyOf(x, i), k = kindOf(x.kind);
       if (x.covered) { const issue = isBooked(x) ? xferIssue(S, x) : '';   // a drive inside a rental can still carry a booking of its own that no longer lines up
-        return h('div', { class: 'dp-box xf-b cov' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico('drive'), h('span', { class: 'dp-bt' }, h('b', null, 'Drive · ' + x.from_place + ' → ' + x.to_place), h('span', { class: 'muted' }, 'In your rental car'), warnNote(issue)))); }
+        return h('div', { class: 'dp-box xf-b cov' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico('drive'), h('span', { class: 'dp-bt' }, h('b', null, 'Drive · ' + x.from_place + ' → ' + x.to_place), h('span', { class: 'muted' }, rentalDay(S.st + S.j) || 'In your rental car'), warnNote(issue)))); }
       if (xForm && xForm.key === key) dpFlow = xFormBox(S, x, k);
       if (x.status === 'booked') {
         const tm = v => hm5(v), plus = x.arrive_days ? ' (+' + x.arrive_days + ')' : '';
@@ -2829,7 +2836,7 @@
     const xs = xfersOf(L, i, j, d, leg, live);
     // as in the design: the mode and whether it's booked ("Train booked", "Bus to book"); the route is in the tooltip
     const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', arr = x.status === 'on arrival', route = [x.from, x.to].filter(Boolean).join(' → ');
-      if (x.status === 'covered') return h('span', { class: 'f-xfer ok cov', title: route + ' · in your rental car', 'data-route': route }, h('span', { class: 'f-xic' }, svg(LEG_ICON.drive)), h('span', { class: 'f-xt' }, 'In your rental car'));
+      if (x.status === 'covered') return h('span', { class: 'f-xfer ok cov', title: route + ' · in your rental car', 'data-route': route }, h('span', { class: 'f-xic' }, svg(LEG_ICON.drive)), h('span', { class: 'f-xt' }, rentalDay(idx) || 'In your rental car'));
       const mode = MODE_WORD[x.icon] || 'Transfer', tag = x.issue ? (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route') : bk ? ' booked' : arr ? ' · book on arrival' : '';   // a booking that no longer fits: in red, its reason in the tooltip
       return h('span', { class: 'f-xfer' + (x.issue ? ' none mis' : bk ? ' ok' : arr ? ' arr' : ' none'), title: x.issue || ((route ? route + ' · ' : '') + (bk ? 'Booked' : arr ? 'Book on arrival' : 'To book')), 'data-route': route },
         h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', { class: 'f-xt' }, !x.issue && !bk && !arr ? (x.icon === 'drive' ? 'Book a car' : 'Book a transfer') : mode + tag)); })) : null;   // to book: the same words as its Book button

@@ -1824,3 +1824,5 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* "To book" on the day card: no circle, 11px at 700 (design board B) */
 .dpan .dp-stamp { font-size: 11px; font-weight: 700; }
 .dpan .dp-stamp::before { display: none; }
+/* list view: Book a stay / Book a transfer and the transfer lines at 500 */
+.planner.fs .f-xfer, .planner.fs .f-stay-b, .planner.fs .f-stay-b.none, .planner.fs .f-xfer .f-xt { font-weight: 500; }

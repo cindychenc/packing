@@ -1,7 +1,7 @@
 """Headless browser test for the Suitcase manager, against the in-memory fake backend.
 Run from the repo root:  python3 tests/run.py   (serves the folder on :8000, writes screenshots to /tmp/shots)
 """
-import os, subprocess, sys, time, pathlib
+import os, re, subprocess, sys, time, pathlib
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -561,7 +561,7 @@ try:
         old = page.evaluate("ids => { const db = JSON.parse(localStorage.getItem('fake:db')); const o = ids.map(i => db.days.find(d => d.id === i).plan); ids.forEach(i => { db.days.find(d => d.id === i).plan = 'Drive from the last stop'; }); localStorage.setItem('fake:db', JSON.stringify(db)); return o; }", xd)
         page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{xd[-1]}"]')
         xt = [page.text_content(f'.f-row[data-day="{i}"] .f-xfers') for i in xd]
-        ok(len(xd) >= 2 and 'Book a car' in xt[0] and all('In your rental car' in t for t in xt[1:]), f'a rental covers the drives after it ({xt})')
+        ok(len(xd) >= 2 and 'Book a car' in xt[0] and all(re.search(r'Day \d+ of \d+ in your rental car', t) for t in xt[1:]), f'a rental covers the drives after it ({xt})')
         page.evaluate("([ids, o]) => { const db = JSON.parse(localStorage.getItem('fake:db')); ids.forEach((i, k) => { db.days.find(d => d.id === i).plan = o[k]; }); localStorage.setItem('fake:db', JSON.stringify(db)); }", [xd, old])
         page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .dp-sticky')
         page.click('.dpan .dp-fix:has-text("Find a stay")'); page.wait_for_selector('.dpan .bk-m')
