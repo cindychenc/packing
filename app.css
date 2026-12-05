@@ -1844,3 +1844,12 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* Remove transfer in the Book menu: an outlined button like Book on arrival */
 .dpan .bk-rm { width: 100%; min-height: 40px; margin-top: 0; padding: 8px; border: 1.5px solid var(--ink2); border-radius: 8px; background: #fff; color: var(--ink2); font: inherit; font-size: 13px; font-weight: 600; text-align: center; }
 .dpan .bk-rm:hover { background: #F4F4F4; }
+/* "Next stop" / "First stop" label at 700 */
+.planner.fs .stop-lab { font-weight: 700; }
+/* Update on a sticky note: the same size and padding as Edit stop */
+.dpan .dp-edit { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 30px; padding: 0 12px; font-size: 12px; font-weight: 600; }
+/* the selected day's plan text at 600 */
+.planner.fs .pcard.live .f-row.sel .f-plan { font-weight: 600; }
+.planner.fs .pcard.live .f-row.sel .f-plan.muted { font-weight: 400; }
+/* the sheets' input labels and "Current location": 10px at 700 */
+.dpan .fcard .sf-l > span:first-child, .dpan .fcard .loc-row > span:first-child, .dpan .fcard .loc-r .loc-now { font-size: 10px; font-weight: 700; }

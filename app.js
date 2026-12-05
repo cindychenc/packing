@@ -2944,12 +2944,13 @@
     inp.addEventListener('focus', () => { focused = true; paintGhosts(); paintList(); });
     inp.addEventListener('blur', () => setTimeout(() => { focused = false; items = items; paintList(); paintGhosts(); }, 150));
     paintGhosts();
-    if (o.fold) {   // the open form, as designed: Next stop, the place and its nights, where it goes, Add and Cancel
-      add.classList.remove('hidden');
+    if (o.fold || o.open) {   // the open form, as designed: Next stop, the place and its nights, where it goes, Add and Cancel
+      if (o.fold) add.classList.remove('hidden');   // a new phase's form keeps Add hidden until a place is typed
+      const cancel = o.onCancel !== undefined ? o.onCancel : () => { nextOpen = false; resetDraft(); renderTrip('planner'); };
       return h('div', { class: 'stop-add open' }, h('span', { class: 'stop-lab' }, o.lab || 'Next stop'),
         h('div', { class: 'f-stop add' }, h('span', { class: 'ac-wrap' }, inp, list), h('span', { class: 'nights nbox' }, minus, nb, plus)),
         o.hint ? h('span', { class: 'stop-hint' }, o.hint) : null,
-        h('div', { class: 'stop-acts' }, add, h('button', { class: 'stop-cancel', onclick: () => { nextOpen = false; resetDraft(); renderTrip('planner'); } }, 'Cancel')),
+        h('div', { class: 'stop-acts' }, add, cancel ? h('button', { class: 'stop-cancel', onclick: cancel }, 'Cancel') : null),
         ghosts);
     }
     return h('div', { class: 'stop-add' },
@@ -2974,10 +2975,10 @@
     paint();
     const row = stopRow({ id: 'firststop', placeholder: first ? 'Where does the trip start?' : 'Where does the next phase start?', ghostFrom: fmt.freeStart, fmt, start: !first,   // Add a phase (days to plan): Add and the free days show from the start
       hint: first ? 'The first place names the first phase after its country. Press Enter to add.' : 'The place names the new phase after its country. Press Enter to add.',
+      open: true, lab: first ? 'First stop' : 'First stop of the new phase', onCancel: first ? null : () => { addingPhase = false; resetDraft(); renderTrip('planner'); },
       onChange: paint, onAdd: (place, pk, nn) => firstStopAdd(place, pk, nn) });
     return h('section', { class: 'pcard live start' },
-      h('div', { class: 'pc-head' }, h('i', { class: 'pc-sw', style: { background: LAYOUT.nextColour(L) } }), title, sub,
-        !first ? h('button', { class: 'link-btn', onclick: () => { addingPhase = false; resetDraft(); renderTrip('planner'); } }, 'Cancel') : null),
+      h('div', { class: 'pc-head' }, h('i', { class: 'pc-sw', style: { background: LAYOUT.nextColour(L) } }), title, sub),   // Cancel sits with Add in the form
       h('div', { class: 'pc-body' }, h('div', { class: 'flow' }, row)));
   }
 
