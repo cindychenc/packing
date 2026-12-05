@@ -1855,3 +1855,5 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .dpan .fcard .sf-l > span:first-child, .dpan .fcard .loc-row > span:first-child, .dpan .fcard .loc-r .loc-now { font-size: 10px; font-weight: 700; }
 /* list view: less space under the plan text */
 .planner.fs .f-plan { padding-bottom: 3px; }
+/* "Drag ⋮⋮ to reorder" in Inter */
+.dpan .dp-sh > span { font-family: 'Inter', system-ui, sans-serif; }
