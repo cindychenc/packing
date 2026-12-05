@@ -1853,3 +1853,5 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .planner.fs .pcard.live .f-row.sel .f-plan.muted { font-weight: 400; }
 /* the sheets' input labels and "Current location": 10px at 700 */
 .dpan .fcard .sf-l > span:first-child, .dpan .fcard .loc-row > span:first-child, .dpan .fcard .loc-r .loc-now { font-size: 10px; font-weight: 700; }
+/* list view: less space under the plan text */
+.planner.fs .f-plan { padding-bottom: 3px; }
