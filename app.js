@@ -1413,18 +1413,17 @@
     const body = h('tbody', null, ...rowsOf.map(r => {
       const tr = h('tr', { class: r.phs ? 'phs' : '', style: { '--pc': r.c }, tabindex: '0', 'aria-label': 'Open ' + (r.date ? md(r.date) : 'day ' + (r.idx + 1)) + ' in ' + r.phase, onclick: () => open(r),
           onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } } },
-        h('td', { class: 'n' }, String(r.idx + 1)),
-        h('td', { class: 'idt' }, r.date ? [h('span', { class: 'iwd' }, wd(r.date)), md(r.date)] : dash('')),
-        h('td', null, h('span', { class: 'phc' }, h('i', { 'aria-hidden': 'true' }), r.phase)),
-        h('td', { class: 'loc' }, dash(r.place)),
-        h('td', { class: 'pln' }, dash(r.plan)),
+        // Date column: "Apr 4 · Sun", with "Day 1" under it; Stop column: the phase in its colour · the stop
+        h('td', { class: 'idt' }, r.date ? [md(r.date), h('span', { class: 'iwd' }, wd(r.date))] : dash(''), h('span', { class: 'idn' }, 'Day ' + (r.idx + 1))),
+        h('td', { class: 'stp' }, h('span', { class: 'phc' }, r.phase), r.place ? h('span', { class: 'loc' }, r.place) : null),
+        h('td', { class: 'pln' }, r.plan ? String(r.plan).split(' · ').filter(Boolean).map((t, k) => h('span', { class: k ? 'pp more' : 'pp' }, t)) : dash('')),
         h('td', { class: 'sty' }, h('span', { class: 'tg ' + r.scls }, r.stay), r.adr ? h('span', { class: 'adr' }, r.adr) : null),
         h('td', { class: 'xfr' }, r.xt.length ? r.xt.map(x => h('span', { class: 'tg ' + x.c }, x.t)) : dash('')),
         h('td', { class: 'nte' }, dash(r.notes)),
         h('td', { class: 'ktm' }, keyT[r.idx] ? keyT[r.idx].map(k => h('span', null, k)) : dash('')));
       return tr; }));
     const table = h('div', { class: 'itw' }, h('table', { class: 'itg' },
-      h('thead', null, h('tr', null, ...['Day', 'Date', 'Phase', 'Stop', 'Plan', 'Stay', 'Getting there', 'Notes', 'Key times'].map((x, k) => h('th', { class: k === 0 ? 'n' : k === 1 ? 'idt' : '', scope: 'col' }, x)))), body));
+      h('thead', null, h('tr', null, ...['Date', 'Stop', 'Plan', 'Stay', 'Getting there', 'Notes', 'Key times'].map((x, k) => h('th', { class: k === 0 ? 'idt' : '', scope: 'col' }, x)))), body));
     const meta = (t.start_date ? md(fmt.dateAt(0)) + ' – ' + md(fmt.dateAt(Math.max(0, total - 1))) + ' · ' : '') + plural(total, 'day') + ' · ' + plural(stopsN, 'stop');
     const head = h('div', { class: 'all-head' }, h('h1', { class: 'all-t' }, t.name || 'Trip'), h('div', { class: 'all-meta' }, meta),
       t.subtitle ? h('p', { class: 'all-desc' }, t.subtitle) : null,
@@ -1505,10 +1504,10 @@
         const n2 = !live ? h('span', { class: 'f-nn muted' }, plural(s.n, 'night'))
           : editing ? h('span', { class: 'n-edit nights ed' },
               h('button', { class: 'mini', 'aria-label': 'One night less in ' + s.place, disabled: s.n <= 0, onclick: () => setN(s.n - 1) }, '−'),
-              h('button', { class: 'n-btn n-done', 'aria-label': 'Done changing nights in ' + s.place, onclick: () => { nightsOpen = null; renderTrip('planner'); } }, plural(s.n, 'night')),
+              h('button', { class: 'n-btn n-done', 'aria-label': 'Done changing nights in ' + s.place, onclick: () => { nightsOpen = null; renderTrip('planner'); } }, plural(s.n, 'Night')),
               h('button', { class: 'mini', 'aria-label': 'One night more in ' + s.place, onclick: () => setN(s.n + 1) }, '+'))
           : h('span', { class: 'nights' }, h('button', { class: 'n-btn', title: 'Change nights', 'aria-label': 'Change nights in ' + s.place + ' (' + plural(s.n, 'night') + ')',
-              onclick: () => { nightsOpen = key; renderTrip('planner'); } }, plural(s.n, 'night')));
+              onclick: () => { nightsOpen = key; renderTrip('planner'); } }, plural(s.n, 'Night')));
         flow.append(h('div', { class: 'f-stop' },
           h('span', { class: 'f-lbl-w' }, h('span', { class: 'f-lbl', style: { '--lc': LAYOUT.pairOf(p.colour).dark } }, s.place),
             h('span', { class: 'muted f-range' }, fmt.span(st + s.start, st + s.start + s.n - 1))), n2));

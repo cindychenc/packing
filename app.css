@@ -1782,3 +1782,42 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .itg tr.phs td { border-top: 0; }
 .itg tbody tr:hover td, .itg tbody tr:focus-visible td { background: #f2f1ef7a; }
 .itg tbody tr:hover td.n, .itg tbody tr:hover td.idt, .itg tbody tr:focus-visible td.n, .itg tbody tr:focus-visible td.idt { background: #F7F6F3; }   /* the pinned columns stay solid: the same shade, opaque */
+
+/* ───────── Type pass from the design (Dec 5): Crimson Pro for names and labels, Inter for dates, numbers and small details ───────── */
+.planner.fs .ftab b { font-family: 'Crimson Pro', Georgia, serif; font-weight: 700; font-size: 14px; }
+.planner.fs .ftab small { font-weight: 500; letter-spacing: 0; }
+.tb-trip .sub { font-family: 'Inter', system-ui, sans-serif; }
+.planner.fs .pc-name { font-weight: 700; letter-spacing: -.04em; }
+.planner.fs .pc-meta { font-family: 'Inter', system-ui, sans-serif; }
+.planner.fs .f-lbl { letter-spacing: -.01em; }
+.planner.fs .f-day span { font-weight: 800; }
+.planner.fs .f-plan { font-weight: 400; }
+.planner.fs .f-xfer, .planner.fs .f-stay-b, .planner.fs .f-stay-b.none { font-family: 'Inter', system-ui, sans-serif; }
+.planner.fs .n-btn, .planner.fs .f-nn, .planner.fs .stop-add.open .nbox b { font-family: 'Inter', system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.planner.fs .pmap-tag, .planner.fs .pmap-tag .dp-crumb { font-family: 'Inter', system-ui, sans-serif; }
+.all-t { font-weight: 700; }
+.all-meta { font-family: 'Inter', system-ui, sans-serif; }
+/* the day card */
+.dpan .dp-date, .dpan .dp-sub, .dpan .dp-bd, .dpan .dp-box.tk .dp-bd, .dpan .dp-tm { font-family: 'Inter', system-ui, sans-serif; }
+.dpan .dp-t b { font-weight: 700; }
+.dpan .dp-sh { font-weight: 800; }
+.dpan .dp-box .dp-bt > b, .dpan .dp-box .dp-bt .dp-bn, .dpan .dp-box.tk .dp-bt .dp-bn, .dpan .dp-empty.tk .dp-bt b { font-weight: 400; color: var(--ink2); }
+.dpan .dp-box .dp-bd { color: var(--ink2); }
+/* the sheets: small capital labels at 800, the line under a title in Inter, times and numbers in Inter */
+.dpan .fcard .fc-t h3 { letter-spacing: 0; text-transform: none; }
+.dpan .fcard .fc-s { font-family: 'Inter', system-ui, sans-serif; }
+.dpan .fcard .sf-l > span:first-child, .dpan .fcard .loc-row > span:first-child, .dpan .fcard .sf-pkl, .dpan .fcard .sf-sec, .dpan .fcard .xf-tl, .dpan .fcard .loc-lab, .dpan .fcard .pmi-sec { font-weight: 800; }
+.dpan .fcard .sf-rng, .dpan .fcard .sf-two .sf-in, .dpan .fcard .rc, .dpan .fcard .sf-hint { font-family: 'Inter', system-ui, sans-serif; }
+.dpan .fcard .sf-rng { font-size: 13.5px; }
+/* All tab: Date (with Day n under it), Stop (phase · stop), Plan with small dots between items */
+.itg .idt { left: 0; min-width: 120px; }
+.itg .idt .iwd { display: inline; width: auto; margin-left: 6px; }
+.itg .idt .iwd::before { content: '·'; margin-right: 3px; color: #333; }
+.itg .idt .idn { display: block; font-size: 12px; color: #9A948A; margin-top: 2px; }
+.itg .stp { white-space: nowrap; }
+.itg .phc { display: inline; }
+.itg .loc { margin-left: 6px; }
+.itg .loc::before, .itg .pp.more::before { content: '·'; margin-right: 6px; color: #333; }
+.itg .pp.more { margin-left: 6px; }
+.itg th { font-weight: 700; }
+.itg tbody tr:hover td.idt, .itg tbody tr:focus-visible td.idt { background: #F7F6F3; }
