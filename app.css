@@ -1821,3 +1821,6 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .itg .pp.more { margin-left: 6px; }
 .itg th { font-weight: 700; }
 .itg tbody tr:hover td.idt, .itg tbody tr:focus-visible td.idt { background: #F7F6F3; }
+/* "To book" on the day card: no circle, 11px at 700 (design board B) */
+.dpan .dp-stamp { font-size: 11px; font-weight: 700; }
+.dpan .dp-stamp::before { display: none; }
