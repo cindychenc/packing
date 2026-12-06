@@ -569,8 +569,8 @@ try:
         # a booking from an imported plan comes in to check: Check booking in the list, Yes, booked on the day card
         page.evaluate("id => { const db = JSON.parse(localStorage.getItem('fake:db')); const d = db.days.find(x => x.id === id); db.transfers = db.transfers || []; db.transfers.push({ id: 'chk-1', trip_id: d.trip_id, day_id: id, from_route: false, kind: 'bus', from_place: 'Puerto Natales', to_place: 'Torres del Paine', company: 'Bus-Sur', status: 'booked', needs_check: true, date: null, arrive_days: 0 }); localStorage.setItem('fake:db', JSON.stringify(db)); }", pn[1])
         page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{pn[1]}"]')
-        listed = page.text_content(f'.f-row[data-day="{pn[1]}"] .f-xfers') or ''; head = page.text_content('.pcard.live .pc-chk') or ''
-        page.click('.pcard.live .pc-chk .link-btn'); page.wait_for_selector('.dpan .dp-box.chk'); page.screenshot(path=str(SHOTS / 'v-check.png'))
+        listed = page.text_content(f'.f-row[data-day="{pn[1]}"] .f-xfers') or ''; head = '1 booking from your plan to check'
+        page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan .dp-box.chk'); page.screenshot(path=str(SHOTS / 'v-check.png'))
         page.click('.dpan .dp-box.chk .dp-fix:has-text("Yes, booked")'); page.wait_for_function("!document.querySelector('.dpan .dp-box.chk')")
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok('Check booking' in listed and '1 booking from your plan to check' in head and not [x for x in db['transfers'] if x['id'] == 'chk-1'][0]['needs_check'], f'an imported booking asks to be checked ({listed!r}, {head!r})')

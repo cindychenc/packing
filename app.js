@@ -1503,7 +1503,6 @@
     const head = h('div', { class: 'pc-head' },
       h('i', { class: 'pc-sw', style: { background: LAYOUT.pairOf(p.colour).dark } }), name,
       h('span', { class: 'pc-meta' }, (p.days.length ? span3(fmt, st, p.days.length) : 'No days yet') + (nStops ? ' · ' + plural(nStops, 'stop') : '')),
-      live ? checkLine(p) : null,
       live ? phaseMenu(L, i, p) : null);
     const flow = h('div', { class: 'flow' });
     // the stop before this phase, so its first stop can show how you get there
@@ -2623,14 +2622,6 @@
   const checkNote = (type, x) => sticky('Found in your plan', 'Is this booked? Check it, then tell us.', [
     h('button', { class: 'dp-fix', onclick: () => answerCheck(type, x, true) }, 'Yes, booked'),
     h('button', { class: 'dp-fix', onclick: () => answerCheck(type, x, false) }, 'Not yet')]);
-  // under a phase's title: how many bookings from the imported plan are still to check, and a button to the first one
-  function checkLine(p) {
-    const ids = p.days.map(d => d.id), at = x => ids.indexOf(x.day_id);
-    const list = [...(tripData.stays || []), ...(tripData.transfers || [])].filter(x => toCheck(x) && at(x) >= 0).sort((a, b) => at(a) - at(b));
-    if (!list.length) return null;
-    return h('span', { class: 'pc-chk' }, plural(list.length, 'booking') + ' from your plan to check',
-      h('button', { class: 'link-btn', onclick: () => selectDay(list[0].day_id) }, 'Check the first'));
-  }
   async function onArrival(S, stays) {
     const free = []; for (let o = 0; o < S.s.n; o++) if (!stayOn(stays, o)) free.push(o);
     if (!free.length) return;
