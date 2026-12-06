@@ -2602,7 +2602,11 @@
   // every stop of the trip in order, with how you get there
   function tripStops() {
     const L = currentLayout(), out = []; let st = 0;
-    L.phases.forEach((q, i) => { LAYOUT.stopsOf(q).forEach(s => { if (s.place) out.push({ i, s, q, first: q.days[s.start].id, idx: st + s.start, mode: legMode(q.days[s.start].plan) }); }); st += q.days.length; });
+    // a flight, train, bus or ferry saved for the way in decides how you get there, even when the day's plan mentions a car
+    const MODE_OF = { flight: 'fly', train: 'train', bus: 'bus', boat: 'boat' }, routeRows = (tripData && tripData.transfers || []).filter(x => x.from_route && x.status !== 'cancelled');
+    L.phases.forEach((q, i) => { LAYOUT.stopsOf(q).forEach(s => { if (!s.place) return;
+      const first = q.days[s.start].id, r = routeRows.find(x => x.day_id === first), m = r && MODE_OF[kindOf(r.kind)];
+      out.push({ i, s, q, first, idx: st + s.start, mode: m || legMode(q.days[s.start].plan) }); }); st += q.days.length; });
     return out;
   }
   // the rental car a stop's drive belongs to: { pick, drop, pickDay, dropIdx, pickIdx, first } (null when its leg isn't a drive)
@@ -2836,9 +2840,10 @@
     // the transfer shows on the day it happens: the first day at a new stop. Its mode is read from that day's plan, if it says.
     // What the day panel's Getting around holds wins: a route leg you removed goes, one you changed shows its new type, and your own transfers are listed too.
     const xs = xfersOf(L, i, j, d, leg, live);
+    if (!xs.length && live && rentalDay(idx)) xs.push({ icon: 'drive', from: '', to: '', status: 'covered' });   // every day inside a rental says so
     // as in the design: the mode and whether it's booked ("Train booked", "Bus to book"); the route is in the tooltip
     const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', arr = x.status === 'on arrival', route = [x.from, x.to].filter(Boolean).join(' → ');
-      if (x.status === 'covered') return h('span', { class: 'f-xfer ok cov', title: route + ' · in your rental car', 'data-route': route }, h('span', { class: 'f-xic' }, svg(LEG_ICON.drive)), h('span', { class: 'f-xt' }, rentalDay(idx) || 'In your rental car'));
+      if (x.status === 'covered') return h('span', { class: 'f-xfer ok cov', title: route ? route + ' · in your rental car' : 'In your rental car', 'data-route': route || null }, h('span', { class: 'f-xic' }, svg(LEG_ICON.drive)), h('span', { class: 'f-xt' }, rentalDay(idx) || 'In your rental car'));
       const mode = MODE_WORD[x.icon] || 'Transfer', tag = x.issue ? (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route') : bk ? ' booked' : arr ? ' · book on arrival' : '';   // a booking that no longer fits: in red, its reason in the tooltip
       return h('span', { class: 'f-xfer' + (x.issue ? ' none mis' : bk ? ' ok' : arr ? ' arr' : ' none'), title: x.issue || ((route ? route + ' · ' : '') + (bk ? 'Booked' : arr ? 'Book on arrival' : 'To book')), 'data-route': route },
         h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', { class: 'f-xt' }, !x.issue && !bk && !arr ? (x.icon === 'drive' ? 'Book a car' : 'Book a transfer') : mode + tag)); })) : null;   // to book: the same words as its Book button
