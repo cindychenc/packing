@@ -1755,7 +1755,8 @@
     const p = tripData.trip.prefs || {};
     if (!prefDraft) prefDraft = { loves: (p.loves || []).slice(), fitness: p.fitness || null };
     const NTF = window.SuitcaseNewTrip.FORM;
-    const chip = (on, label, fn) => h('button', { type: 'button', class: 'pmi-pref' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: fn }, label);
+    // the same picker as a transfer's Type: plain words, the chosen ones circled in ink
+    const chip = (on, label, fn) => h('button', { type: 'button', class: 'xf-opt pmi-opt' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: fn }, h('span', null, label), on ? h('span', { html: RING }) : null);
     const save = async () => {
       const prefs = Object.assign({}, p, { loves: prefDraft.loves, fitness: prefDraft.fitness });
       const { error } = await sb.from('trips').update({ prefs }).eq('id', tripData.trip.id);
