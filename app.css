@@ -1857,3 +1857,14 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .planner.fs .f-plan { padding-bottom: 3px; }
 /* "Drag ⋮⋮ to reorder" in Inter */
 .dpan .dp-sh > span { font-family: 'Inter', system-ui, sans-serif; }
+/* Confirm at the foot of a sheet: the same size as Delete booking */
+.dpan .fcard .sf-acts .btn.small.primary { height: 40px; min-height: 40px; padding: 0 16px; border-radius: 8px; font-size: 13px; font-weight: 600; box-sizing: border-box; }
+/* the stay calendar: ‹ › between the months the stop covers */
+.dpan .fcard .sf-calh { display: flex; align-items: center; gap: 8px; }
+.dpan .fcard .sf-calh .muted { margin-left: auto; }
+.dpan .fcard .sf-mnav { display: inline-flex; gap: 4px; }
+.dpan .fcard .sf-mb { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--ink2); background: none; color: var(--ink2); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.dpan .fcard .sf-mb:disabled { opacity: .3; cursor: default; }
+/* list view: weekday and date a little larger */
+.planner.fs .f-day span { font-size: 12px; }
+.planner.fs .f-day strong { font-size: 19px; }

@@ -1924,7 +1924,7 @@
   let ideasOpen = false;     // the ideas card under the plan is open
   let bkMenu = false;        // the "Book a stay" menu is open
   let stayForm = null;       // the stay being added or edited (see stayFormFor)
-  let rngOpen = false, rngPick = null;   // the stay's date calendar, and its first click
+  let rngOpen = false, rngPick = null, rngMo = 0;   // the stay's date calendar, its first click, and months moved from the one it opened on
   const BED = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 15h18M7 10V7h4v3"/></svg>';
   const LOCK = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   const RING = '<svg class="sf-ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M14 9C34 2 80 2 93 13C103 22 90 35 55 37C22 39 3 32 4 21C5 11 30 5 58 5C78 5 90 8 95 12"/><path d="M10 13C24 4 72 1 90 11C99 18 94 31 62 35C30 38 8 33 6 24"/></svg>';   // the hand-drawn ink circle round a chosen word
@@ -2322,10 +2322,12 @@
   function datesField(S) {
     const f = stayForm, first = S.st + S.s.start, N = S.s.n;
     const lbl = idx => (tripData.trip.start_date ? wd(dayDate(idx)) + ', ' + md(dayDate(idx)) : 'Day ' + (idx + 1));
-    const btn = h('button', { class: 'sf-rng', 'aria-expanded': String(rngOpen), onclick: () => { keepForm(); rngOpen = !rngOpen; rngPick = null; paintSel(); } },
+    const btn = h('button', { class: 'sf-rng', 'aria-expanded': String(rngOpen), onclick: () => { keepForm(); rngOpen = !rngOpen; rngPick = null; rngMo = 0; paintSel(); } },
       h('span', null, lbl(first + f.start)), h('span', { class: 'muted' }, '→'), h('span', null, lbl(first + f.start + f.n)), h('span', { class: 'sf-rn' }, '· ' + plural(f.n, 'night')));
+    // months between two of the stop's nights, so the calendar stays on the month you're looking at after the first click
+    const monthsFrom = (a, b) => { if (!tripData.trip.start_date) return 0; const A = pd(dayDate(first + a)), B = pd(dayDate(first + b)); return (B.getUTCFullYear() * 12 + B.getUTCMonth()) - (A.getUTCFullYear() * 12 + A.getUTCMonth()); };
     const pick = off => {
-      if (rngPick === null) { if (off >= N) return; rngPick = off; paintSel(); return; }
+      if (rngPick === null) { if (off >= N) return; const keep = rngMo; rngPick = off; rngMo = 0; rngMo = keep - monthsFrom(f.start, off); paintSel(); return; }
       if (off <= rngPick) { rngPick = off < N ? off : rngPick; paintSel(); return; }
       keepForm(); f.start = rngPick; f.n = off - rngPick; f.datesSet = true; f.linkDates = null; rngPick = null; rngOpen = false; paintSel();
     };
@@ -2334,7 +2336,13 @@
     if (rngOpen) {
       let cells, headTxt;
       if (tripData.trip.start_date) {
-        const d0 = pd(dayDate(first + (rngPick !== null ? rngPick : f.start))), y = d0.getUTCFullYear(), m = d0.getUTCMonth();
+        // the month of check-in (or the first click), moved with ‹ › across the months the stop's nights cover
+        const a0 = pd(dayDate(first + (rngPick !== null ? rngPick : f.start))), lo = pd(dayDate(first)), hi = pd(dayDate(first + N));
+        const mi = dt => dt.getUTCFullYear() * 12 + dt.getUTCMonth(), m0 = Math.min(mi(hi), Math.max(mi(lo), mi(a0) + rngMo));
+        const d0 = new Date(Date.UTC(Math.floor(m0 / 12), m0 % 12, 1)), y = d0.getUTCFullYear(), m = d0.getUTCMonth();
+        var monthNav = mi(lo) === mi(hi) ? null : h('span', { class: 'sf-mnav' },
+          h('button', { class: 'sf-mb', 'aria-label': 'Previous month', disabled: m0 <= mi(lo) ? true : null, onclick: () => { rngMo = m0 - mi(a0) - 1; paintSel(); } }, '‹'),
+          h('button', { class: 'sf-mb', 'aria-label': 'Next month', disabled: m0 >= mi(hi) ? true : null, onclick: () => { rngMo = m0 - mi(a0) + 1; paintSel(); } }, '›'));
         const lead = new Date(Date.UTC(y, m, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
         headTxt = d0.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
         cells = [...'SMTWTFS'].map(x => h('span', { class: 'rw' }, x));
@@ -2347,7 +2355,7 @@
         headTxt = 'Days at ' + S.s.place;
         cells = []; for (let off = 0; off <= N; off++) cells.push(h('button', { class: cls(off) + ' ok wide', onclick: () => pick(off) }, 'Day ' + (first + off + 1)));
       }
-      picker = h('div', { class: 'sf-cal' + (tripData.trip.start_date ? '' : ' days') }, h('div', { class: 'sf-calh' }, h('b', null, headTxt), h('span', { class: 'muted' }, rngPick === null ? 'Pick check-in' : 'Now pick check-out')),
+      picker = h('div', { class: 'sf-cal' + (tripData.trip.start_date ? '' : ' days') }, h('div', { class: 'sf-calh' }, h('b', null, headTxt), typeof monthNav !== 'undefined' ? monthNav : null, h('span', { class: 'muted' }, rngPick === null ? 'Pick check-in' : 'Now pick check-out')),
         h('div', { class: 'sf-grid' }, ...cells));
     }
     return h('div', { class: 'sf-l sf-dates' }, h('span', null, 'Dates'), h('span', { class: 'sf-dv' }, btn), picker);
