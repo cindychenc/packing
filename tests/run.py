@@ -566,6 +566,15 @@ try:
         ok(len(edges) >= 2 and len(set(edges)) == 1, f'the Stay and Getting around dividers line up ({edges})')
         ok(len(xd) >= 2 and 'Book a car' in xt[0] and all(re.search(r'Day \d+ of \d+ in your rental car', t) for t in xt[1:]), f'a rental covers the drives after it ({xt})')
         page.evaluate("([ids, o]) => { const db = JSON.parse(localStorage.getItem('fake:db')); ids.forEach((i, k) => { db.days.find(d => d.id === i).plan = o[k]; }); localStorage.setItem('fake:db', JSON.stringify(db)); }", [xd, old])
+        # a booking from an imported plan comes in to check: Check booking in the list, Yes, booked on the day card
+        page.evaluate("id => { const db = JSON.parse(localStorage.getItem('fake:db')); const d = db.days.find(x => x.id === id); db.transfers = db.transfers || []; db.transfers.push({ id: 'chk-1', trip_id: d.trip_id, day_id: id, from_route: false, kind: 'bus', from_place: 'Puerto Natales', to_place: 'Torres del Paine', company: 'Bus-Sur', status: 'booked', needs_check: true, date: null, arrive_days: 0 }); localStorage.setItem('fake:db', JSON.stringify(db)); }", pn[1])
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{pn[1]}"]')
+        listed = page.text_content(f'.f-row[data-day="{pn[1]}"] .f-xfers') or ''; head = page.text_content('.pcard.live .pc-chk') or ''
+        page.click('.pcard.live .pc-chk .link-btn'); page.wait_for_selector('.dpan .dp-box.chk'); page.screenshot(path=str(SHOTS / 'v-check.png'))
+        page.click('.dpan .dp-box.chk .dp-fix:has-text("Yes, booked")'); page.wait_for_function("!document.querySelector('.dpan .dp-box.chk')")
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
+        ok('Check booking' in listed and '1 booking from your plan to check' in head and not [x for x in db['transfers'] if x['id'] == 'chk-1'][0]['needs_check'], f'an imported booking asks to be checked ({listed!r}, {head!r})')
+        page.evaluate("() => { const db = JSON.parse(localStorage.getItem('fake:db')); db.transfers = db.transfers.filter(x => x.id !== 'chk-1'); localStorage.setItem('fake:db', JSON.stringify(db)); }")
         # the day arrows go on into the next phase and back
         page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Central Chile")'); page.wait_for_selector('.pcard.live .f-row[data-day]')
         page.click('.pcard.live .f-row[data-day] >> nth=-1'); page.wait_for_selector('.dpan')
@@ -760,11 +769,12 @@ try:
         db = page.evaluate('JSON.parse(localStorage.getItem("fake:db"))'); tid = page.evaluate('location.hash').split('/')[-1]
         sy = [x for x in db.get('stays', []) if x['trip_id'] == tid]; xs = [x for x in db.get('transfers', []) if x['trip_id'] == tid]
         days = sorted([d for d in db['days'] if d['trip_id'] == tid], key=lambda d: d['idx'])
-        ok(len(sy) == 1 and sy[0]['name'] == 'Hostel Natales' and sy[0]['status'] == 'booked' and sy[0]['nights'] == 2 and sy[0]['day_id'] == days[1]['id']
-           and sy[0]['check_in_date'] == '2027-02-04' and sy[0]['check_out_date'] == '2027-02-06', f'the booked stay is added on its stop, with its dates from the plan ({sy})')
-        ok(sorted((x['kind'], x['status'], x.get('ref')) for x in xs) == [('bus', 'to book', None), ('flight', 'booked', 'LA 97')] and all(x['from_route'] for x in xs)
+        hn = [x for x in sy if x['name'] == 'Hostel Natales']; hg = [x for x in sy if x['name'] == 'Hostal del Glaciar']
+        ok(len(sy) == 2 and hn and hn[0]['status'] == 'booked' and hn[0]['nights'] == 2 and hn[0]['day_id'] == days[1]['id']
+           and hn[0]['check_in_date'] == '2027-02-04' and hn[0]['check_out_date'] == '2027-02-06' and all(x.get('needs_check') for x in sy), f'stays from the plan come in booked with their dates, to check ({sy})')
+        ok(sorted((x['kind'], x['status'], x.get('ref'), bool(x.get('needs_check'))) for x in xs) == [('bus', 'to book', None, False), ('flight', 'booked', 'LA 97', True)] and all(x['from_route'] for x in xs)
            and [x for x in xs if x['kind'] == 'flight'][0]['day_id'] == days[1]['id'] and [x for x in xs if x['kind'] == 'flight'][0]['date'] == '2027-02-04', f'transfers are added as the route legs ({xs})')
-        ok('Stay from your plan, not booked yet: Hostal del Glaciar' in (days[3].get('notes') or '') and 'maybe Ushuaia' in (days[0].get('notes') or ''), 'an unbooked stay and unplaced lines go in the notes')
+        ok(hg and hg[0]['day_id'] == days[3]['id'] and 'Stay from your plan' not in (days[3].get('notes') or '') and 'maybe Ushuaia' in (days[0].get('notes') or ''), 'a stay the plan names comes in to check, unplaced lines go in the notes')
         page.click('a.crumb'); page.wait_for_selector('.trip-card')
         page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
         page.click('.nt-foot button:has-text("Import a plan you have")'); page.wait_for_selector('.imp-link')

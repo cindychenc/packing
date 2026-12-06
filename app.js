@@ -961,26 +961,37 @@
         close(); location.hash = '#/trip/' + data.id;   // close() also removes the route maps
       }
 
-      /* An imported plan's stays and transfers, on each stop's first day: booked ones as booked, the rest to book.
-         An unbooked stay keeps no name (a stay's name means it's booked): its name goes in that day's notes instead. */
-      /* Booked items need dates: with the plan's start date they come in booked, with their dates; without one, stays go
-         into the day's notes and transfers come in not booked yet. */
+      /* An imported plan's stays and transfers, on each stop's first day. With a start date, every stay the plan names and
+         every transfer it gives details for (booked, or a company or number) comes in booked but marked to check
+         (needs_check, migration 014): the day card asks "Is this booked?". Without a start date nothing can be booked:
+         stays go into the day's notes and transfers come in to book. Before migration 014 the old way: the plan's booked
+         ones booked, the rest to book, unbooked stay names in the notes. */
       async function importBookings(tripId, layout, plan, start) {
         const days = layout.phases.flatMap(q => q.days), stays = [], xfers = [], notes = [];
         const dateOf = i => start ? LAYOUT.dateAt(start, i) : null;
         const KIND = { flight: 'flight', bus: 'bus', train: 'train', car: 'car', boat: 'boat', other: 'other' };
         let at = 0;
+        const check = !!start, hasDetail = a => !!(a && (a.booked || a.company || a.number));
         plan.phases.forEach(ph => ph.stops.forEach(t => {
           const d = days[at], first = at; at += t.nights; if (!d) return;
-          if (t.stay && t.stay.booked && start) stays.push({ trip_id: tripId, status: 'booked', kind: /airbnb|vrbo/i.test(t.stay.site || '') ? 'rental' : t.stay.site ? (/direct/i.test(t.stay.site) ? 'direct' : 'site') : 'other',
-            name: t.stay.name.slice(0, 200), booked_via: (t.stay.site || 'Other').slice(0, 60), place: t.place, day_id: d.id, nights: t.nights, check_in_date: dateOf(first), check_out_date: dateOf(first + t.nights), lat: null, lng: null });
+          if (t.stay && (t.stay.booked || check) && start) stays.push({ trip_id: tripId, status: 'booked', kind: /airbnb|vrbo/i.test(t.stay.site || '') ? 'rental' : t.stay.site ? (/direct/i.test(t.stay.site) ? 'direct' : 'site') : 'other',
+            name: t.stay.name.slice(0, 200), booked_via: (t.stay.site || 'Other').slice(0, 60), place: t.place, day_id: d.id, nights: t.nights, check_in_date: dateOf(first), check_out_date: dateOf(first + t.nights), needs_check: true, _was: !!t.stay.booked, lat: null, lng: null });
           else if (t.stay) notes.push({ id: d.id, text: 'Stay from your plan, not booked yet: ' + t.stay.name });
           if (t.arrive && t.prev) xfers.push({ trip_id: tripId, day_id: d.id, from_route: true, kind: KIND[t.arrive.mode] || 'other', from_place: t.prev, to_place: t.place,
-            company: t.arrive.company, ref: t.arrive.number, departs: t.arrive.departs, status: t.arrive.booked && start ? 'booked' : 'to book', date: dateOf(first), arrive_days: 0 });
+            company: t.arrive.company, ref: t.arrive.number, departs: t.arrive.departs, status: hasDetail(t.arrive) && start ? 'booked' : 'to book', needs_check: hasDetail(t.arrive) && !!start, date: dateOf(first), arrive_days: 0, _was: !!t.arrive.booked });
         }));
         const warn = (what, r) => { if (r && r.error) console.warn(what + ' not imported', r.error.message); };
-        if (stays.length) warn('stays', await sb.from('stays').insert(stays));
-        if (xfers.length) warn('transfers', await sb.from('transfers').insert(xfers));
+        const was = xfers.map(x => x._was), swas = stays.map(x => x._was); xfers.forEach(x => delete x._was); stays.forEach(x => delete x._was);
+        const old = /needs_check/;   // migration 014 not run yet: the old way
+        if (stays.length) { let r = await sb.from('stays').insert(stays);
+          if (r && r.error && old.test(r.error.message || '')) {
+            const keep = stays.filter((x, k) => swas[k]);
+            stays.filter((x, k) => !swas[k]).forEach(x => notes.push({ id: x.day_id, text: 'Stay from your plan, not booked yet: ' + x.name }));
+            r = keep.length ? await sb.from('stays').insert(keep.map(x => { const c = Object.assign({}, x); delete c.needs_check; return c; })) : null; }
+          warn('stays', r); }
+        if (xfers.length) { let r = await sb.from('transfers').insert(xfers);
+          if (r && r.error && old.test(r.error.message || '')) r = await sb.from('transfers').insert(xfers.map((x, k) => { const c = Object.assign({}, x); delete c.needs_check; if (!was[k]) c.status = 'to book'; return c; }));
+          warn('transfers', r); }
         for (const n of notes) { const d = days.find(x => x.id === n.id); const text = [d && d.notes, n.text].filter(Boolean).join('\n'); warn('notes', await sb.from('days').update({ notes: text }).eq('id', n.id)); }
       }
 
@@ -1394,6 +1405,7 @@
             const x = stayOn(stays, off), issue = x && isBooked(x) ? stayIssue(st + s0.start + x.off, s0.place, x) : '';
             if (issue || (G.n && x === G.booked)) { stay = 'Dates don’t match'; scls = 'todo'; }
             else if (G.n && !x && off >= G.first) { stay = 'No stay this night'; scls = 'todo'; }
+            else if (x && toCheck(x)) { stay = x.off === off ? 'Check booking' : '↳ ' + (x.name || 'Check booking'); scls = x.off === off ? 'chk' : 'cont'; }
             else if (x && isBooked(x)) { stay = (x.off === off ? '' : '↳ ') + (x.name || 'Booked'); scls = x.off === off ? '' : 'cont'; adr = x.off === off && x.address ? x.address : ''; }
             else if (x) { stay = x.off === off ? 'Book on arrival' : '↳ Night ' + (off - x.off + 1) + ' of ' + x.n; scls = 'cont'; }
             else { let k = off; while (k > 0 && !stayOn(stays, k - 1)) k--; let e = off; while (e + 1 < s0.n && !stayOn(stays, e + 1)) e++;
@@ -1402,7 +1414,7 @@
           // getting there: booked, on arrival, or to book (in red, as its Book button says)
           const xs = xfersOf(L, i, j, d, j === s0.start ? leg : null, true);
           const rd = rentalDay(idx);   // every day inside a rental says so, drive or not
-          const xt = xs.map(x => { if (x.status === 'covered') return { t: rd || 'In your rental car', c: 'cont' }; const bk = x.status === 'booked', arr = x.status === 'on arrival', mode = MODE_WORD[x.icon] || 'Transfer';
+          const xt = xs.map(x => { if (x.chk) return { t: 'Check booking', c: 'chk' }; if (x.status === 'covered') return { t: rd || 'In your rental car', c: 'cont' }; const bk = x.status === 'booked', arr = x.status === 'on arrival', mode = MODE_WORD[x.icon] || 'Transfer';
             return x.issue ? { t: mode + (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route'), c: 'todo' }
               : bk ? { t: mode + ' booked', c: '' } : arr ? { t: mode + ' · book on arrival', c: 'cont' } : { t: x.icon === 'drive' ? 'Book a car' : 'Book a transfer', c: 'todo' }; });
           if (!xt.length && rd) xt.push({ t: rd, c: 'cont' });
@@ -1491,6 +1503,7 @@
     const head = h('div', { class: 'pc-head' },
       h('i', { class: 'pc-sw', style: { background: LAYOUT.pairOf(p.colour).dark } }), name,
       h('span', { class: 'pc-meta' }, (p.days.length ? span3(fmt, st, p.days.length) : 'No days yet') + (nStops ? ' · ' + plural(nStops, 'stop') : '')),
+      live ? checkLine(p) : null,
       live ? phaseMenu(L, i, p) : null);
     const flow = h('div', { class: 'flow' });
     // the stop before this phase, so its first stop can show how you get there
@@ -2159,8 +2172,11 @@
     const start = () => {
       started = true;
       ghost = el.cloneNode(true); ghost.classList.add('dp-lift'); ghost.removeAttribute('data-i');
-      Object.assign(ghost.style, { position: 'fixed', left: me.left + 'px', top: me.top + 'px', width: me.width + 'px', height: me.height + 'px', margin: 0, zIndex: 100 });
-      const pan = el.closest('.dpan') || document.body; pan.append(ghost);
+      // the day card is a transformed (tilted) sheet, so a fixed ghost inside it would be placed from the sheet, not the window:
+      // place it inside the sheet, from the sheet's own corner and scroll
+      const pan = el.closest('.dpan') || document.body, pr = pan.getBoundingClientRect();
+      Object.assign(ghost.style, { position: 'absolute', left: (me.left - pr.left - pan.clientLeft + pan.scrollLeft) + 'px', top: (me.top - pr.top - pan.clientTop + pan.scrollTop) + 'px', width: me.width + 'px', height: me.height + 'px', margin: 0, zIndex: 100 });
+      pan.append(ghost);
       el.classList.add('dp-ph'); document.body.classList.add('dp-grabbing'); say('Picked up ' + parts[i] + '.');
     };
     const move = ev => {
@@ -2244,6 +2260,9 @@
     const gap = stayGap(S, stays), iP = S.L.phases.indexOf(S.p);
     const fixes = () => [gap.atEnd ? h('button', { class: 'dp-fix', onclick: () => stopNights(iP, S.s, S.s.n - gap.n) }, 'Make the stop ' + plural(S.s.n - gap.n, 'night')) : null,
       here ? h('button', { class: 'dp-fix', onclick: () => { const id = S.p.days[S.s.start + gap.first].id; if (selDay !== id) selectDay(id); bkMenu = true; paintSel(); } }, 'Find a stay for ' + plural(gap.n, 'night')) : null];
+    if (toCheck(here)) return h('div', { class: 'dp-sec' }, sh, box('bkd chk mis', h('span', { class: 'dp-bh' }, bed(true), h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp chk' }, 'Check'),
+        h('b', { class: 'dp-bn' }, here.name || 'Stay from your plan'), h('span', { class: 'dp-bd' }, rangeText(S, here.off, here.n)), checkNote('stay', here)),
+      h('button', { class: 'dp-edit', onclick: () => { stayForm = stayFormFor(S, stays, here); bkMenu = false; paintSel(); } }, 'Edit'))));
     if (here && here.status === 'booked') { const issue = stayIssue(S.st + S.s.start + here.off, S.s.place, here);
       const note = issue ? sticky('Dates don’t match', issue, [])
         : gap.n ? sticky('Dates don’t match', 'Your stop runs to ' + md(dayDate(S.st + S.s.start + S.s.n)) + ', so ' + plural(gap.n, 'night') + (gap.n === 1 ? ' has' : ' have') + ' no stay.', fixes()) : null;
@@ -2566,7 +2585,7 @@
     const old = f.edit && (tripData.stays || []).find(x => x.id === f.edit);
     if (addr && (lat == null || (old && old.address !== addr && f.lat === old.lat))) { const at = placeAt()[S.s.place]; const hit = at ? await PLACES.findNear(addr, at, 60) : null; lat = hit ? hit.lat : null; lng = hit ? hit.lng : null; }
     const row = Object.assign({ trip_id: tripData.trip.id, status: 'booked', kind: f.kind, name, address: addr || null, booked_via: site, place: S.s.place,
-      check_in_time: f.cin || null, check_out_time: f.cout || null, lat, lng }, stayRowOf(S, f));
+      check_in_time: f.cin || null, check_out_time: f.cout || null, lat, lng }, stayRowOf(S, f), old && old.needs_check ? { needs_check: false } : {});   // saving it from the form answers the check
     setSave('saving', 'Saving…');
     let err = await clearNights(S, stays, f.start, f.n, f.edit), id = f.edit;
     if (!err) { const r = f.edit ? await sb.from('stays').update(row).eq('id', f.edit).select().single() : await sb.from('stays').insert(row).select().single(); err = r.error; if (r.data) id = r.data.id; }
@@ -2584,6 +2603,32 @@
     const { error } = await sb.from('stays').delete().eq('id', id);
     if (error) { setSave('error', 'Not saved'); toast('Couldn’t change the stay: ' + errText(error), true); return; }
     stayForm = null; await reloadBookings(); setSave('saved', 'All changes saved'); toast(msg); renderTrip('planner');
+  }
+  /* A booking an imported plan mentioned (needs_check): Yes keeps it booked; Not yet makes it something to book again
+     (a stay's name goes back into that day's notes, since a stay's name means it's booked). */
+  const toCheck = x => !!(x && x.needs_check && x.status === 'booked');
+  async function answerCheck(type, x, yes) {
+    setSave('saving', 'Saving…');
+    let r;
+    if (yes) r = await sb.from(type === 'stay' ? 'stays' : 'transfers').update({ needs_check: false }).eq('id', x.id);
+    else if (type === 'stay') {
+      r = await sb.from('stays').delete().eq('id', x.id);
+      const row = currentLayout().phases.flatMap(q => q.days).find(d => d.id === x.day_id);
+      if (!r.error && row && x.name) { row.notes = [row.notes, 'Stay from your plan, not booked yet: ' + x.name].filter(Boolean).join('\n'); await saveDayField(row.id, { notes: row.notes }); }
+    } else r = await sb.from('transfers').update({ needs_check: false, status: 'to book' }).eq('id', x.id);
+    if (r.error) { setSave('error', 'Not saved'); toast('Couldn’t save: ' + errText(r.error), true); return; }
+    await reloadBookings(); setSave('saved', 'All changes saved'); toast(yes ? 'Kept as booked' : 'Moved to To book'); renderTrip('planner');
+  }
+  const checkNote = (type, x) => sticky('Found in your plan', 'Is this booked? Check it, then tell us.', [
+    h('button', { class: 'dp-fix', onclick: () => answerCheck(type, x, true) }, 'Yes, booked'),
+    h('button', { class: 'dp-fix', onclick: () => answerCheck(type, x, false) }, 'Not yet')]);
+  // under a phase's title: how many bookings from the imported plan are still to check, and a button to the first one
+  function checkLine(p) {
+    const ids = p.days.map(d => d.id), at = x => ids.indexOf(x.day_id);
+    const list = [...(tripData.stays || []), ...(tripData.transfers || [])].filter(x => toCheck(x) && at(x) >= 0).sort((a, b) => at(a) - at(b));
+    if (!list.length) return null;
+    return h('span', { class: 'pc-chk' }, plural(list.length, 'booking') + ' from your plan to check',
+      h('button', { class: 'link-btn', onclick: () => selectDay(list[0].day_id) }, 'Check the first'));
   }
   async function onArrival(S, stays) {
     const free = []; for (let o = 0; o < S.s.n; o++) if (!stayOn(stays, o)) free.push(o);
@@ -2706,6 +2751,11 @@
       if (x.covered) { const issue = isBooked(x) ? xferIssue(S, x) : '';   // a drive inside a rental can still carry a booking of its own that no longer lines up
         return h('div', { class: 'dp-box xf-b cov' + (issue ? ' warn' : '') }, h('span', { class: 'dp-bh' }, ico('drive'), h('span', { class: 'dp-bt' }, h('b', null, 'Drive · ' + x.from_place + ' → ' + x.to_place), h('span', { class: 'muted' }, rentalDay(S.st + S.j) || 'In your rental car'), warnNote(issue)))); }
       if (xForm && xForm.key === key) dpFlow = xFormBox(S, x, k);
+      if (toCheck(x)) { const tm = v => hm5(v);
+        const sum = [tm(x.departs), [x.ref, x.company].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
+        return h('div', { class: 'dp-box xf-b bkd chk mis' }, h('span', { class: 'dp-bh' }, ico(k, true), h('span', { class: 'dp-bt' }, h('span', { class: 'dp-stamp chk' }, 'Check'),
+          h('b', null, label(x) + ' · ' + (x.from_place || '') + ' → ' + (x.to_place || '')), sum ? h('span', { class: 'muted' }, sum) : null, checkNote('transfer', x)),
+          h('button', { class: 'dp-edit', onclick: () => { xForm = xFormFor(x, key); xBk = null; paintSel(); } }, 'Edit'))); }
       if (x.status === 'booked') {
         const tm = v => hm5(v), plus = x.arrive_days ? ' (+' + x.arrive_days + ')' : '';
         const sum = [x.departs && x.arrives ? tm(x.departs) + ' → ' + tm(x.arrives) + plus : tm(x.departs), [x.ref, x.company].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') || 'Booked';
@@ -2780,6 +2830,7 @@
       const patch = { status: 'booked', company: (f.company || '').trim().slice(0, 120) || null, ref: car ? null : (f.ref || '').trim().slice(0, 40) || null, from_place: (f.from || '').trim().slice(0, 120) || null,
         to_place: (f.to || '').trim().slice(0, 120) || null, departs: f.dep || null, arrives: f.arr || null, arrive_days: f.days || 0, date: dayDate(S.st + S.j),
         booked_via: (f.via || '').trim().slice(0, 120) || null, address: (f.addr || '').trim().slice(0, 300) || null, from_code: fl ? codeOf(f.fc) : null, to_code: fl ? codeOf(f.tc) : null };
+      if (x.needs_check) patch.needs_check = false;   // saving it from the form answers the check
       const saved = await saveTransfer(x, patch, label0 + ' booked'); if (!saved) return;
       const r = await sb.from('booking_private').upsert({ trip_id: tripData.trip.id, booking_type: 'transfer', booking_id: saved.id, notes: (f.notes || '').trim().slice(0, 2000) || null, price: priceOf(f.price) }, { onConflict: 'booking_type,booking_id' });
       if (r.error) console.warn('private', r.error);
@@ -2824,10 +2875,10 @@
     if (leg) { if (!xroute) xs.push(cov ? { icon: 'drive', from: leg.from, to: leg.to, status: 'covered' }
         : rent ? { icon: 'drive', from: rent.pick, to: rent.drop, status: 'to book' } : { icon: legMode(d.plan), from: leg.from, to: leg.to, status: 'to book' });
       else if (xroute.status !== 'cancelled') { const iss = issueOf(xroute);
-        xs.push({ icon: cov ? 'drive' : XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: cov && !iss ? 'covered' : xroute.status, issue: iss }); } }
+        xs.push({ icon: cov ? 'drive' : XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || leg.from, to: xroute.to_place || leg.to, status: cov && !iss ? 'covered' : xroute.status, chk: toCheck(xroute), issue: iss }); } }
     // a route transfer whose leg isn't in the plan anymore (the stops around it changed) still shows, like the day panel shows it
-    else if (xroute && xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || '', to: xroute.to_place || '', status: xroute.status, issue: issueOf(xroute) });
-    xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status, issue: issueOf(x) }));
+    else if (xroute && xroute.status !== 'cancelled') xs.push({ icon: XICON[kindOf(xroute.kind)] || 'any', from: xroute.from_place || '', to: xroute.to_place || '', status: xroute.status, chk: toCheck(xroute), issue: issueOf(xroute) });
+    xrows.filter(x => !x.from_route && x.status !== 'cancelled').forEach(x => xs.push({ icon: XICON[kindOf(x.kind)] || 'any', from: x.from_place || '', to: x.to_place || '', status: x.status, chk: toCheck(x), issue: issueOf(x) }));
     return xs;
   }
   function flowDay(L, i, j, idx, fmt, live, free, leg, o) {
@@ -2851,6 +2902,7 @@
     if (!xs.length && live && rentalDay(idx)) xs.push({ icon: 'drive', from: '', to: '', status: 'covered' });   // every day inside a rental says so
     // as in the design: the mode and whether it's booked ("Train booked", "Bus to book"); the route is in the tooltip
     const xfer = xs.length ? h('span', { class: 'f-xfers' }, ...xs.map(x => { const bk = x.status === 'booked', arr = x.status === 'on arrival', route = [x.from, x.to].filter(Boolean).join(' → ');
+      if (x.chk) return h('span', { class: 'f-xfer chk', title: 'From your plan' + (route ? ': ' + route : '') + '. Open the day to check it', 'data-route': route || null }, h('span', { class: 'f-xic' }, svg(LEG_ICON[x.icon] || LEG_ICON.any)), h('span', { class: 'f-xt' }, 'Check booking'));
       if (x.status === 'covered') return h('span', { class: 'f-xfer ok cov', title: route ? route + ' · in your rental car' : 'In your rental car', 'data-route': route || null }, h('span', { class: 'f-xic' }, svg(LEG_ICON.drive)), h('span', { class: 'f-xt' }, rentalDay(idx) || 'In your rental car'));
       const mode = MODE_WORD[x.icon] || 'Transfer', tag = x.issue ? (/booked for /i.test(x.issue) ? ' booked on a different day' : ' booked for a different route') : bk ? ' booked' : arr ? ' · book on arrival' : '';   // a booking that no longer fits: in red, its reason in the tooltip
       return h('span', { class: 'f-xfer' + (x.issue ? ' none mis' : bk ? ' ok' : arr ? ' arr' : ' none'), title: x.issue || ((route ? route + ' · ' : '') + (bk ? 'Booked' : arr ? 'Book on arrival' : 'To book')), 'data-route': route },
@@ -2875,11 +2927,12 @@
       const G = tailGap(o.stays || [], o.n || 0);
       const issue = x && isBooked(x) ? stayIssue(idx - o.off + x.off, o.place, x) : '';   // a booking that no longer lines up: every night of it says so, in red
       const misN = issue ? 'cov' : G.n ? (x === G.booked ? 'cov' : !x && o.off >= G.first ? 'un' : '') : '';
+      const chk = toCheck(x);   // an imported booking still to check
       const lab = misN === 'cov' ? 'Dates don’t match' : misN === 'un' ? 'No stay this night'
-        : first ? (x ? (x.status === 'booked' ? x.name || 'Booked' : 'Book on arrival') : 'Book a stay') : 'Night ' + (x ? o.off - x.off + 1 : o.off - runN.k + 1) + ' of ' + (x ? x.n : runN.n);
-      const kind = misN ? ' todo mis' : !first ? ' cont' : x && x.status === 'booked' ? ' ok' : x ? ' arr' : ' todo';
+        : first ? (x ? (chk ? 'Check booking' : x.status === 'booked' ? x.name || 'Booked' : 'Book on arrival') : 'Book a stay') : 'Night ' + (x ? o.off - x.off + 1 : o.off - runN.k + 1) + ' of ' + (x ? x.n : runN.n);
+      const kind = misN ? ' todo mis' : !first ? ' cont' : chk ? ' chk' : x && x.status === 'booked' ? ' ok' : x ? ' arr' : ' todo';
       stay = h('span', { class: 'f-stay' + kind },
-        h('span', { class: 'f-stay-b' + (x && x.status === 'booked' ? '' : ' none'), title: issue || (misN ? lab + ' · open the day to fix it' : !first ? lab : x && x.status === 'booked' ? 'Stay · ' + lab : x ? 'Book on arrival' : 'No stay booked') }, first || misN ? bedI : null, lab));
+        h('span', { class: 'f-stay-b' + (x && x.status === 'booked' && !chk ? '' : ' none'), title: issue || (misN ? lab + ' · open the day to fix it' : !first ? lab : chk ? 'From your plan: ' + (x.name || 'a stay') + '. Open the day to check it' : x && x.status === 'booked' ? 'Stay · ' + lab : x ? 'Book on arrival' : 'No stay booked') }, first || misN ? bedI : null, lab));
     }
     const el = h('div', { class: rowCls + (sugg ? ' hass' : '') + (stay ? ' hasstay' : ''), 'data-day': d.id }, ...[box, col, stay].filter(Boolean));   // removing a day is in its panel
     // clicking a day opens it (its details beside, the map zoomed to its stop); clicking it again closes it

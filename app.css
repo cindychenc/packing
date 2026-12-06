@@ -1868,3 +1868,10 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* list view: weekday and date a little larger */
 .planner.fs .f-day span { font-size: 12px; }
 .planner.fs .f-day strong { font-size: 19px; }
+/* bookings from an imported plan, still to check: amber, apart from red (to book) */
+.planner.fs .f-xfer.chk, .planner.fs .f-stay.chk .f-stay-b, .itg .tg.chk { color: #9A5B00; }
+.dpan .dp-stamp.chk { color: #9A5B00; }
+.dpan .dp-box.chk .dp-bn, .dpan .dp-box.chk .dp-bt > b { color: var(--ink2); }
+.planner.fs .pc-chk { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; font-family: 'Inter', system-ui, sans-serif; font-size: 13px; font-weight: 600; color: #9A5B00; }
+.planner.fs .pc-chk .link-btn { font-size: 13px; color: #9A5B00; }
+.planner.fs .pc-head .pc-chk { grid-column: 1 / -1; grid-row: 3; margin-top: 0; }
