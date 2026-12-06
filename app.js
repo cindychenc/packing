@@ -1661,7 +1661,10 @@
     if (!p) return h('div', { class: 'pmap empty' }, h('span', { class: 'muted' }, 'Add a stop to see it on the map.'));
     const at = placeAt(), L = currentLayout();
     // each point carries how you get there, read from its stop's first day ("Fly from …", "Hike from …")
-    const pts = []; stops.forEach(s => { const x = at[s.place]; if (x && !(pts.length && pts[pts.length - 1].place === s.place)) pts.push({ place: s.place, lat: x.lat, lng: x.lng, mode: legMode(p.days[s.start] && p.days[s.start].plan) }); });
+    const p0 = LAYOUT.startIdx(L, L.phases.indexOf(p));
+    const pts = []; stops.forEach(s => { const x = at[s.place], last = pts[pts.length - 1];
+      if (x && last && last.place === s.place) last.n += s.n;   // the same place twice in a row is one pin
+      else if (x) pts.push({ place: s.place, lat: x.lat, lng: x.lng, mode: legMode(p.days[s.start] && p.days[s.start].plan), a0: p0 + s.start, n: s.n }); });
     // what's done at each place this phase, for the map's activity icons (a day hike draws a loop)
     pts.forEach(x => { const lines = []; stops.forEach(s => { if (s.place === x.place) for (let j = s.start; j < s.start + s.n; j++) lines.push(p.days[j].plan); }); x.acts = actsOf(lines); });
     if (!pts.length) return h('div', { class: 'pmap empty' }, h('span', { class: 'muted' }, stops.length ? 'These stops aren’t on the map yet.' : 'Add a stop to see it on the map.'));
@@ -1698,10 +1701,18 @@
     loadGL().then(mb => {
       pmap.mb = mb;
       const paint = m => { const d = data(); m.getSource('legs').setData(d.legs); m.getSource('pins').setData(d.pins); m.getSource('other').setData(d.other);
-        setLegColour(m, 'legs', colour); m.setPaintProperty('pins', 'circle-color', colour);
+        setLegColour(m, 'legs', colour); stopPins(mb, m);
         m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); m.resize();   // the box's size now, before fitting to it
         if (!selInfo()) m.fitBounds(pmap.bounds, { padding: mapPad(), maxZoom: 9, duration: pmap.drawn ? 500 : 0 });
         deco(m); pmap.drawn = true; paintSel(); };
+      // each stop: a pin in the phase's colour, its name and its dates ("Jan 4–7"), or its nights on a trip without dates
+      const stopPins = (mb, m) => { (pmap.pins || []).forEach(x => x.remove());
+        const when = x => { if (!tripData.trip.start_date) return plural(x.n, 'night');
+          const a = LAYOUT.dateAt(tripData.trip.start_date, x.a0), b = LAYOUT.dateAt(tripData.trip.start_date, x.a0 + x.n);
+          return a.slice(0, 7) === b.slice(0, 7) ? md(a) + '–' + +b.slice(8) : md(a) + ' – ' + md(b); };
+        pmap.pins = pts.map(x => new mb.Marker({ element: h('div', { class: 'pmk-stop', style: { '--pc': colour }, title: x.place },
+            h('span', { class: 'pmk-pin', 'aria-hidden': 'true', html: '<svg viewBox="0 0 28 36" width="28" height="36"><path d="M14 35C14 35 26 21.5 26 13A12 12 0 0 0 2 13C2 21.5 14 35 14 35Z" fill="currentColor" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="4.5" fill="#fff"/></svg>' }),
+            h('b', null, x.place), h('span', null, when(x))), anchor: 'top', offset: [0, -36] }).setLngLat([x.lng, x.lat]).addTo(m)); };
       const deco = m => { pmap.deco.forEach(x => x.remove()); const d = data();
         pmap.deco = mapDeco(mb, m, d.legs.features.map((f, k) => ({ coords: f.geometry.coordinates, mode: pts[k + 1].mode })), pts, colour); };
       if (pmap.gl) { if (pmap.gl.loaded()) paint(pmap.gl); else pmap.gl.once('load', () => paint(pmap.gl)); setTimeout(() => pmap.gl.resize(), 0); return; }
@@ -1718,11 +1729,7 @@
         addLegLayers(m, 'other', 'other', '#B9C4CC', 2);
         m.addLayer({ id: 'other-dots', type: 'circle', source: 'other', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4, 'circle-color': '#B9C4CC' } });
         addLegLayers(m, 'legs', 'legs', colour, 2.5);
-        m.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': 10, 'circle-color': colour, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
-        m.addLayer({ id: 'nums', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'n'], 'text-size': 11, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
-        m.addLayer({ id: 'names', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-optional': true },
-          paint: { 'text-color': '#333333', 'text-halo-color': '#F3EBDD', 'text-halo-width': 2 } });
-        deco(m); pmap.drawn = true; m.resize(); paintSel();
+        stopPins(mb, m); deco(m); pmap.drawn = true; m.resize(); paintSel();
       });
     }).catch(e => { pmap.still = true; if (!/fake/.test(e.message || '')) console.warn('map', e); still(); });
     return box;

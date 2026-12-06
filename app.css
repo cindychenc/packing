@@ -1886,3 +1886,9 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .planner.fs .f-xfer.chk .f-xic, .planner.fs .f-xfer.chk .f-xic svg, .planner.fs .f-stay.chk .f-stay-b svg { color: #9A5B00; }
 /* a value shown in a form row that isn't edited there (a rental's pick-up day) */
 .dpan .fcard .sf-ro { display: flex; align-items: center; color: #333; }
+/* the planner map's stops: a pin in the phase colour, the stop's name and its dates under it */
+.pmk-stop { display: flex; flex-direction: column; align-items: center; pointer-events: none; text-align: center; font-family: 'Inter', system-ui, sans-serif; line-height: 1.2; }
+.pmk-stop .pmk-pin { display: block; height: 36px; color: var(--pc); filter: drop-shadow(0 1px 1.5px rgba(43, 39, 34, .35)); }
+.pmk-stop .pmk-pin svg { display: block; }
+.pmk-stop b { margin-top: 3px; font-size: 13px; font-weight: 700; color: #2B2722; white-space: nowrap; text-shadow: 0 0 2px #F9F4EA, 0 0 3px #F9F4EA, 0 0 4px #F9F4EA; }
+.pmk-stop span:last-child { font-size: 11.5px; font-weight: 500; color: #6E685E; white-space: nowrap; text-shadow: 0 0 2px #F9F4EA, 0 0 3px #F9F4EA; }
