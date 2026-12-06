@@ -2816,7 +2816,9 @@
     const field = (label, el) => h('label', { class: 'sf-l' }, h('span', null, label), el);
     const keep = keepXForm;
     // when it arrives: the same day or a few days later (a rental: the drop-off day), shown with dates when the trip has them
-    const dayOpts = []; for (let n = 0; n <= Math.max(3, f.days); n++) dayOpts.push([n, (n === 0 ? 'Same day' : n === 1 ? 'Next day' : n + ' days later') + ' · ' + selDayName(idx + n)]);
+    // a rental can be dropped off on any day to the end of the trip; other transfers arrive within a few days
+    const lastIdx = (tripData.days || []).length - 1, upTo = car ? Math.max(f.days, lastIdx - idx) : Math.max(3, f.days);
+    const dayOpts = []; for (let n = 0; n <= upTo; n++) dayOpts.push([n, car ? selDayName(idx + n) + (n === 0 ? ' · same day' : ' · ' + plural(n, 'day') + ' later') : (n === 0 ? 'Same day' : n === 1 ? 'Next day' : n + ' days later') + ' · ' + selDayName(idx + n)]);
     const daysSel = h('select', { class: 'sf-in xf-days', 'aria-label': car ? 'Drop-off day' : 'Arrival day' }, ...dayOpts.map(([n, t]) => h('option', { value: String(n), selected: n === f.days ? true : null }, t)));
     const save = async () => { keep();
       const patch = { status: 'booked', company: (f.company || '').trim().slice(0, 120) || null, ref: car ? null : (f.ref || '').trim().slice(0, 40) || null, from_place: (f.from || '').trim().slice(0, 120) || null,
@@ -2839,7 +2841,8 @@
       fl ? h('div', { class: 'sf-two' }, field('From airport', inp('xf-fc', f.fc, 'e.g. YVR', 'From airport code')), field('To airport', inp('xf-tc', f.tc, 'e.g. XIY', 'To airport code'))) : null,
       field(car ? 'Rental office address' : fl ? 'Airport or terminal' : 'Station or pier', inp('xf-addr', f.addr, car ? 'Street, city' : fl ? 'e.g. Terminal 3' : 'e.g. Xi’an North station', car ? 'Rental office address' : 'Station or terminal')),
       h('div', { class: 'sf-two' }, field(car ? 'Pick up time' : 'Departs', inp('xf-dep', f.dep, '', car ? 'Pick up time' : 'Departs', 'time')), field(car ? 'Drop off time' : 'Arrives', inp('xf-arr', f.arr, '', car ? 'Drop off time' : 'Arrives', 'time'))),
-      field(car ? 'Drop-off day' : 'Arrives on', daysSel),
+      car ? h('div', { class: 'sf-two' }, h('div', { class: 'sf-l' }, h('span', null, 'Pick-up day'), h('span', { class: 'sf-in sf-ro' }, selDayName(idx))), field('Drop-off day', daysSel))
+        : field('Arrives on', daysSel),
       h('div', { class: 'sf-two' }, field('Booked via', inp('xf-via', f.via, car ? 'e.g. Direct' : 'e.g. Trip.com', 'Booked via')), field('Price (' + CUR + ')', priceIn('xf-price', f.price))),
       field('Notes', h('textarea', { class: 'sf-in xf-notes', rows: 2, placeholder: car ? 'Car, insurance, what to bring…' : 'Seat, platform, luggage…', 'aria-label': 'Notes' }, f.notes || '')),
       h('div', { class: 'sf-acts' }, h('button', { class: 'sf-del', onclick: () => { xForm = null; removeTransfer(x); } }, h('span', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>' }), 'Delete transfer'), h('button', { class: 'btn small primary', onclick: save }, 'Confirm')));
