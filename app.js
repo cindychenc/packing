@@ -1707,7 +1707,7 @@
         deco(m); pmap.drawn = true; paintSel(); };
       // each stop: a pin in the phase's colour, its name and its dates ("Jan 4–7"), or its nights on a trip without dates
       const stopPins = (mb, m) => { (pmap.pins || []).forEach(x => x.remove());
-        const when = x => { if (!tripData.trip.start_date) return plural(x.n, 'night');
+        const when = x => { if (!tripData.trip.start_date) return 'Day ' + (x.a0 + 1) + '–' + (x.a0 + x.n + 1);   // no dates yet: the days, arrival to leaving, like "Jan 4–7"
           const a = LAYOUT.dateAt(tripData.trip.start_date, x.a0), b = LAYOUT.dateAt(tripData.trip.start_date, x.a0 + x.n);
           return a.slice(0, 7) === b.slice(0, 7) ? md(a) + '–' + +b.slice(8) : md(a) + ' – ' + md(b); };
         pmap.pins = pts.map(x => new mb.Marker({ element: h('div', { class: 'pmk-stop', style: { '--pc': colour }, title: x.place },
