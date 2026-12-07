@@ -2030,3 +2030,18 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* What do you like?: the note under the list's label, in the phase colour */
 .dpan .fcard .pmi-intro { margin: 12px 0 4px; font-size: 15px; color: var(--ink2); }
 .dpan .fcard .pmi-intro b { font-weight: 700; }
+
+/* the sticker centred on its disc, small enough that the disc shows all round it; each keeps a slight tilt */
+.dpan .fcard .pmi-stk { width: 44px; height: 44px; }
+.dpan .fcard .pmi-r.idea:nth-child(3n+1) .pmi-stk { transform: rotate(-6deg); }
+.dpan .fcard .pmi-r.idea:nth-child(3n+2) .pmi-stk { transform: rotate(5deg); }
+.dpan .fcard .pmi-r.idea:nth-child(3n+3) .pmi-stk { transform: rotate(-3deg); }
+
+/* only the picked idea sits on a phase-colour disc; the rest have a thin outlined circle in the list and nothing on the map */
+.dpan .fcard .pmi-n::before { background: none; border: 1px solid var(--pc); }
+.dpan .fcard .pmi-r.idea.on .pmi-n::before { background: var(--pc); border: 0; }
+.pmk-i img { background: none; }
+.pmk-i.on img { background: var(--pc, #4A453D); }
+.pmk-i.on::before { content: none; }
+/* the list's label matches the section labels under it */
+.dpan .fcard .pmi-sub { font-size: 11px; }
