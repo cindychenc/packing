@@ -1923,7 +1923,7 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .dpan .fcard .pmi .fc-t h3 { margin: 0; font-family: 'Crimson Pro', Georgia, serif; font-size: 24px; font-weight: 600; line-height: 1.1; color: #333; }
 .dpan .fcard .pmi-sub { margin-top: 5px; font-family: 'Inter', system-ui, sans-serif; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
 .dpan .fcard .pmi-tabs { display: flex; flex-wrap: wrap; gap: 12px 18px; padding: 12px 8px 14px; border-bottom: 1px solid var(--ink2); }
-.dpan .pmi-tab, .dpan .pmi-tab:hover, .dpan .pmi-tab.on { gap: 6px; font-size: 15px; }
+.dpan .pmi-tab, .dpan .pmi-tab:hover, .dpan .pmi-tab.on, .dpan .fcard .pmi-tab, .dpan .fcard .pmi-tab:hover, .dpan .fcard .pmi-tab.on { gap: 6px; font-size: 15px; }
 .dpan .pmi-tab .pmi-ti { display: inline-flex; color: var(--ink2); }
 .dpan .pmi-tab .sf-ring { left: -14px; top: -6px; width: calc(100% + 28px); height: calc(100% + 12px); }
 .dpan .fcard .pmi-tbl { display: grid; }
