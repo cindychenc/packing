@@ -2058,3 +2058,6 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 
 /* See ideas under an empty day: tight under the line, 12px */
 .planner.fs .f-see { padding-top: 0; margin-top: 0; font-size: 12px; }
+
+/* in the ideas list every sticker sits on its phase-colour disc (the map keeps the disc for the picked one) */
+.dpan .fcard .pmi-n::after { opacity: 1; }
