@@ -1767,7 +1767,7 @@
     ['nature', /park|wildlife|wetland|bird|forest|garden|nature|reserve|beach|dune|hot spring|cave/i],
     ['tour', /tour|\bride|class|lesson|horse|bike|cycling|\bshow|festival|day trip/i]];
   const ideaKind = t => (IKIND.find(x => x[1].test(t)) || ['general'])[0];
-  const IICON = k => 'icons/ideas/' + k + '.svg';
+  const IICON = k => 'icons/ideas/' + k + '.svg?v=2';   // bump when the sticker files change, so browsers don't keep the old ones
   const ICLOCK = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   const IPLUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   const IMINUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>';
