@@ -2188,7 +2188,7 @@ body.fs .fs-main { top: 0; }
 .pkt .br i { font-style: normal; color: #6E685E; white-space: nowrap; }
 .pkt .br li.more b { color: #6E685E; }
 .pkt .bnone { margin: 0; font-size: 13px; color: #6E685E; }
-.pkt .pkw { position: absolute; left: 0; right: 0; bottom: 0; height: 32%; z-index: 4; pointer-events: none; filter: drop-shadow(0 -1px 0 rgba(43,39,34,.14)) drop-shadow(0 -2px 2px rgba(43,39,34,.07)); }
+.pkt .pkw { position: absolute; left: 0; right: 0; bottom: 0; height: 32%; z-index: 4; pointer-events: none; filter: drop-shadow(0 -1px 0 rgba(43,39,34,.14)) drop-shadow(1px 0 0 rgba(43,39,34,.14)) drop-shadow(0 -2px 2px rgba(43,39,34,.07)) drop-shadow(2px 0 3px rgba(43,39,34,.10)); }
 .pkt .pocket { height: 100%; clip-path: polygon(0 0, 74% 0, 100% 78%, 100% 100%, 0 100%); background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32  0 0 0 0 .28  0 0 0 0 .24  0 0 0 13 -10.2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/240px 240px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='2' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .98  0 0 0 0 .97  0 0 0 0 .94  0 0 0 13 -10.2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/240px 240px,#E6E1D5; }
 @media (max-width: 719px) {
   .ovw { flex-direction: column; overflow: auto; }
@@ -2272,3 +2272,21 @@ body.fs .fs-main { top: 0; }
 .planner.fs .tl .ftab.on { z-index: 20; }
 .planner.fs .fpage { border-radius: 12px; }
 .tact-ch svg { display: block; width: 14px; height: 14px; flex: none; }
+
+/* ── board T: many phases. Past half the folder the closed phase tabs tuck under the one before and show only their number;
+   hover or focus widens a tab to show its name, and the tabs after it slide right ── */
+.planner.fs .ftab b { display: inline-block; overflow: hidden; white-space: nowrap; max-width: 260px; vertical-align: bottom; transition: max-width .26s cubic-bezier(.3,.7,.3,1), opacity .18s; }
+.planner.fs .ftab { transition: padding .22s cubic-bezier(.3,.7,.3,1), gap .22s cubic-bezier(.3,.7,.3,1), height .22s cubic-bezier(.3,.7,.3,1); }
+.planner.fs .tl.tuck { gap: 0; }
+.planner.fs .tl.tuck .ftab { margin-left: 20px; }
+.planner.fs .tl.tuck .fall + .ftab { margin-left: 38px; }
+.planner.fs .tl.tuck .ftab:not(.on):not(.tl-all) { padding: 0 4px; gap: 0; }
+.planner.fs .tl.tuck .ftab:not(.on):not(.tl-all) small { font-size: 13px; }
+.planner.fs .tl.tuck .ftab:not(.on):not(.tl-all) b { max-width: 0; opacity: 0; }
+.planner.fs .tl.tuck .ftab:not(.on):not(.tl-all):hover, .planner.fs .tl.tuck .ftab:not(.on):not(.tl-all):focus-visible { gap: 7px; padding: 0 8px; }
+.planner.fs .tl.tuck .ftab:not(.on):not(.tl-all):hover b, .planner.fs .tl.tuck .ftab:not(.on):not(.tl-all):focus-visible b { max-width: 260px; opacity: 1; }
+.planner.fs .tl .ftab:focus-visible { outline: 0; box-shadow: -2px 0 0 #4A453D, 2px 0 0 #4A453D, 0 -2px 0 #4A453D, -2px -2px 0 #4A453D, 2px -2px 0 #4A453D; }
+@media (prefers-reduced-motion: reduce) { .planner.fs .ftab, .planner.fs .ftab b { transition: none; } }
+/* the slopes are drawn, not hit: a tab's box takes the pointer, so a tucked tab under its neighbour's slope can still be hovered */
+.planner.fs .tl .ftab::before, .planner.fs .tl .ftab::after { pointer-events: none; }
+.pkt { right: 3px; }

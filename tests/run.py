@@ -169,6 +169,15 @@ try:
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok(any(ph['name'] == 'Lisbon & Sintra' and ph['colour'] == '#E3A955' for ph in db['phases']), 'phase recoloured')
         page.screenshot(path=str(SHOTS / '06-planner.png'), full_page=True)
+        tk = page.evaluate("""(() => { const tl = document.querySelector('.planner.fs .tl'), f = tl.parentNode, ts = [...tl.querySelectorAll('.ftab')];
+          const w = ts[ts.length - 1].getBoundingClientRect().right + 31 - tl.getBoundingClientRect().left;
+          const shut = ts.filter(x => !x.classList.contains('on') && !x.classList.contains('tl-all'));
+          return { tuck: tl.classList.contains('tuck'), w, half: f.clientWidth / 2, hid: shut.every(x => x.querySelector('b').getBoundingClientRect().width < 1), n: shut.length }; })()""")
+        ok(tk['tuck'] == (tk['w'] > tk['half']) and (not tk['tuck'] or tk['hid']), f'tabs tuck only once they pass half the folder; tucked tabs show their number ({tk})')
+        if tk['tuck'] and tk['n']:
+            sel = '.planner.fs .tl .tl-ph:not(.on)'; bb = page.eval_on_selector(sel, 'e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }'); page.mouse.move(bb[0], bb[1]); page.wait_for_timeout(500)
+            ok(page.eval_on_selector(sel, 'e => e.querySelector("b").getBoundingClientRect().width') > 20, 'hovering a tucked tab shows its name')
+            page.screenshot(path=str(SHOTS / '06b-tabs-tucked.png')); page.mouse.move(700, 600)
 
         # 8a. Edit dates: move the start date — the whole trip moves, plans stay on their day of the trip
         page.evaluate("location.hash = location.hash.replace(/\\/(itinerary|bookings).*$/, '') + '/itinerary'"); page.wait_for_selector('table.itin')

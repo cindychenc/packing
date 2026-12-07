@@ -1614,10 +1614,22 @@
     return h('section', { class: 'pcard' + (live ? ' live' : ''), 'data-phase': p.id, inert: live ? null : true }, head, h('div', { class: 'pc-body' }, flow));
   }
   /* tabs wider than the list: the ones not open show only their number (the name stays in the tooltip) */
+  // board T: once the tabs at full width would pass half the folder, the closed phase tabs tuck under the one before,
+  // showing only their number; each sits above the one to its left. Hover or focus widens a tab to show its name.
   function fitTabs(tl) {
-    const fit = () => { if (!tl.isConnected) return; tl.classList.remove('short'); if (tl.scrollWidth > tl.clientWidth + 1) tl.classList.add('short'); };
-    requestAnimationFrame(fit);
-    if (!fitTabs.on) { fitTabs.on = true; window.addEventListener('resize', () => { const t = document.querySelector('.planner.fs .tl'); if (t) { t.classList.remove('short'); if (t.scrollWidth > t.clientWidth + 1) t.classList.add('short'); } }); }
+    requestAnimationFrame(() => tuckTabs(tl));
+    if (!fitTabs.on) { fitTabs.on = true; window.addEventListener('resize', () => { const t = document.querySelector('.planner.fs .tl'); if (t) tuckTabs(t); }); }
+  }
+  function tuckTabs(tl) {
+    if (!tl.isConnected) return;
+    const fold = tl.parentNode, tabs = [...tl.querySelectorAll('.ftab')];
+    tl.classList.remove('tuck', 'short');
+    tabs.forEach(t => { t.style.zIndex = ''; });
+    if (!tabs.length || !fold || innerWidth < 720) return;
+    const left = tl.getBoundingClientRect().left, right = tabs[tabs.length - 1].getBoundingClientRect().right + 31;
+    if (right - left <= fold.clientWidth / 2) return;
+    tl.classList.add('tuck');
+    tabs.forEach((t, k) => { t.style.zIndex = t.classList.contains('on') ? 30 : 10 + k; });
   }
   const span3 = (fmt, st, len) => fmt.span(st, st + len - 1) + ' · ' + plural(len, 'day');
 
