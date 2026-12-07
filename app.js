@@ -1750,7 +1750,27 @@
   // The map's label, its ideas card and markers, and its zoom, for the selected day (or the whole phase).
   /* "Find more" for a stop: For you (from the trip's saved interests) and Top visited. stop-ideas asks Claude once per
      place (shared cache), and the results are kept with the trip in stop_ideas, so opening them again costs nothing. */
-  const CATS = { you: { label: 'For you', icon: '✦', sub: 'Picked from what you like' }, top: { label: 'Top visited', icon: '★', sub: 'What most people see here' } };
+  const CATS = { you: { label: 'For you', icon: '✦', sub: 'Picked from what you like' }, top: { label: 'Popular', icon: '★', sub: 'What most people see here' } };
+  /* The ideas card's three lists, as words circled in ink like the other pickers (board I). */
+  const SVG16 = d => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+  const ITABS = [[null, 'Top pick', SVG16('M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z')],
+    ['you', 'For you', SVG16('M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z')],
+    ['top', 'Popular', SVG16('M12 21c-3.9 0-7-2.8-7-6.5 0-3 2-5 3.5-6.5.3 1.6 1.2 2.7 2.5 3 0-3.5 1.5-6.5 4-8 .2 3 1.7 4.8 3.2 6.6C19.4 11.1 19 12.6 19 14.5c0 3.7-3.1 6.5-7 6.5z')]];
+  /* Each idea gets a sticker for its kind, read from its words (first match wins: a night market is food, not shopping). */
+  const IKIND = [['religious', /temple|monaster|mosque|church|cathedral|shrine|pagoda|buddha|chapel|abbey|gompa|stupa/i],
+    ['museum', /museum|ruin|\bfort|palace|histor|gallery|castle|archae|mausoleum|tomb|terracotta|citadel|old town/i],
+    ['food', /food|\beat|restaurant|caf[eé]|noodle|dumpling|tasting|winery|wine|brewer|bakery|night market|dinner|lunch|breakfast|tea ?house|skewer/i],
+    ['market', /market|bazaar|shop|souk/i],
+    ['boat', /boat|cruise|kayak|ferry|\blake|river|fjord|sail|canoe|raft/i],
+    ['hike', /hike|hiking|trek|trail|\bwalks?\b|climb|canyon|glacier|summit|scramble/i],
+    ['viewpoint', /view|lookout|mirador|sunset|sunrise|panoram|landform|overlook|rainbow mountain/i],
+    ['nature', /park|wildlife|wetland|bird|forest|garden|nature|reserve|beach|dune|hot spring|cave/i],
+    ['tour', /tour|\bride|class|lesson|horse|bike|cycling|\bshow|festival|day trip/i]];
+  const ideaKind = t => (IKIND.find(x => x[1].test(t)) || ['general'])[0];
+  const IICON = k => 'icons/ideas/' + k + '.svg';
+  const ICLOCK = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  const IPLUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  const IMINUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>';
   const REC = x => !x.source || x.source === 'route' || x.source === 'mine' || x.source === 'claude';
   const prefLabels = () => { const p = tripData.trip.prefs || {}; const out = (p.loves || []).slice();
     if (p.fitness && /hike|trek|adventure/i.test(p.fitness)) out.push(String(p.fitness).toLowerCase());
@@ -1839,7 +1859,7 @@
         const n = normIdea(x.text), here = mine.includes(n), other = [];
         for (let jj = S.s.start; jj < S.s.start + S.s.n; jj++) if (jj !== S.j && planParts(S.p.days[jj].plan).includes(n)) other.push(selDayName(S.st + jj));
         const parts = x.note || x.len ? { title: x.text, why: x.note || '', len: x.len || '' } : ideaParts(x.text);
-        return Object.assign({ id: x.id, text: x.text, lat: pinned ? x.lat : null, lng: pinned ? x.lng : null, letter: pinned ? 'ABCDEFGHIJ'[pin++] : '•', reason: x.reason || '', here, other, st: here ? 'here' : other.length ? 'else' : 'new',
+        return Object.assign({ id: x.id, kind: ideaKind(parts.title + ' ' + (parts.why || '')), text: x.text, lat: pinned ? x.lat : null, lng: pinned ? x.lng : null, letter: pinned ? 'ABCDEFGHIJ'[pin++] : '•', reason: x.reason || '', here, other, st: here ? 'here' : other.length ? 'else' : 'new',
           status: here ? 'In ' + dn : other.length ? 'Planned on ' + other.join(', ') : '' }, parts);
       };
       rows = rec.map((x, k) => row(x, k, true));
@@ -1850,47 +1870,46 @@
       const add = x => { const cur = tripData.days.find(d => d.id === day.id) || day; if (planParts(cur.plan).includes(normIdea(x.text))) return;   // a double click adds it once
         setDayPlan(day.id, cur.plan ? cur.plan + ' · ' + x.text : x.text); };
       const remove = x => setDayPlan(day.id, String(day.plan || '').split(' · ').filter(t => normIdea(t) !== normIdea(x.text)).join(' · '));
-      const mk = x => h('span', { class: 'pmi-l ' + x.st, 'aria-hidden': 'true' }, x.here ? '✓' : x.letter);
-      const open = x => { selIdea = x.id; paintSel(); };
+      const pick = x => { selIdea = selIdea === x.id ? null : x.id; paintSel(); };
       const tag = x => x.reason ? h('span', { class: 'pmi-rs' }, h('span', { 'aria-hidden': 'true' }, '✦ '), x.reason) : null;
       const shut = h('button', { class: 'sf-x pmi-x', 'aria-label': 'Close ideas', onclick: () => { ideasOpen = false; selIdea = null; selCat = null; paintSel(); } }, '×');
-      const top = (txt, ic) => [h('div', { class: 'pmi-h' }, h('span', { class: 'f-sgi', 'aria-hidden': 'true' }, ic || '✦'), h('span', { class: 'pmi-ht' }, txt), shut),
-        h('div', { class: 'fc-t' }, h('h3', null, S.s.place), h('div', { class: 'fc-s' }, plural(S.s.n, 'night') + ' in ' + S.s.place))];
-      const tbl = xs => h('div', { class: 'pmi-tbl' }, ...list(xs));
-      const list = xs => xs.map(x => h('div', { class: 'pmi-r' + (x.here ? ' in' : ''), role: 'button', tabindex: '0', onclick: () => open(x), onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) open(x); } },
-        mk(x), h('span', { class: 'pmi-c' }, ...[h('span', { class: 'pmi-t' }, x.title), tag(x), h('span', { class: 'pmi-w' }, x.status ? h('b', null, x.status) : null, x.status && (x.why || x.len) ? ' · ' : '', x.why || x.len)].filter(Boolean)),
-        h('button', { class: 'f-use', 'aria-label': (x.here ? 'Remove ' : 'Add ') + x.title + (x.here ? ' from ' : ' to ') + dn, onclick: e => { e.stopPropagation(); if (x.here) remove(x); else add(x); } }, x.here ? 'Remove' : 'Add')));
-      const cur = rows.concat(more).find(x => x.id === selIdea);
+      const gmaps = x => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.title + ', ' + S.s.place);
+      const fallback = !rows.length && !selCat;
+      const sub = selCat ? CATS[selCat].sub : fallback ? 'Most visited here' : 'Recommended from your route';
+      const tabs = h('div', { class: 'pmi-tabs', role: 'group', 'aria-label': 'Which ideas to show' }, ...ITABS.map(([c, t, ic]) => h('button', { type: 'button', class: 'xf-opt pmi-opt pmi-tab' + (selCat === c ? ' on' : ''), 'aria-pressed': String(selCat === c),
+        title: c === 'you' && prefLabels().length ? 'From what you said you like: ' + prefLabels().join(', ') : '',
+        onclick: () => { if (selCat === c) return; selCat = c; selIdea = null; paintSel(); } }, h('span', { class: 'pmi-ti', 'aria-hidden': 'true', html: ic }), steady(t), ringFor('itab:' + (c || 'rec'), selCat === c))));
+      const head = [h('div', { class: 'pmi-h' }, h('span', { class: 'pmi-ht' }, 'Ideas for ' + dn + ' · ' + S.s.place), shut),
+        h('div', { class: 'fc-t' }, h('h3', null, S.s.place), h('div', { class: 'pmi-sub' }, sub)), tabs];
+      const card = x => h('div', { class: 'pmi-r idea ' + x.st + (selIdea === x.id ? ' on' : ''), 'data-id': x.id },
+        h('button', { type: 'button', class: 'pmi-n', tabindex: '-1', 'aria-hidden': 'true', onclick: () => pick(x) }, h('img', { class: 'pmi-stk', src: IICON(x.kind), alt: '' })),
+        h('div', { class: 'pmi-c' },
+          x.status ? h('em', { class: 'pmi-st' }, x.status) : null,
+          h('button', { type: 'button', class: 'pmi-t', 'aria-pressed': String(selIdea === x.id), onclick: () => pick(x) }, x.title),
+          tag(x),
+          x.why ? h('span', { class: 'pmi-w' }, x.why) : null,
+          x.len ? h('small', { class: 'pmi-dur' }, h('span', { 'aria-hidden': 'true', html: ICLOCK }), x.len) : null,
+          h('div', { class: 'pmi-acts' },
+            h('a', { class: 'pmi-gm', href: gmaps(x), target: '_blank', rel: 'noopener', 'aria-label': 'See reviews of ' + x.title + ' on Google Maps' }, 'See Reviews'),
+            h('button', { type: 'button', class: 'pmi-add' + (x.here ? ' in' : ''), 'aria-label': (x.here ? 'Remove ' + x.title + ' from ' : 'Add ' + x.title + (x.other.length ? ' to ' : ' to ')) + dn,
+              onclick: e => { e.stopPropagation(); if (x.here) remove(x); else add(x); } }, h('span', { 'aria-hidden': 'true', html: x.here ? IMINUS : IPLUS }), x.here ? 'Remove from Plan' : 'Add to Plan'))));
+      const tbl = xs => h('div', { class: 'pmi-tbl' }, ...xs.map(card));
       let kids;
-      if (cur) kids = [
-        h('div', { class: 'pmi-h' }, h('button', { class: 'pmi-back', onclick: () => { selIdea = null; paintSel(); } }, selCat ? '‹ ' + CATS[selCat].label : '‹ All ideas'), shut),
-        h('div', { class: 'pmi-dt' }, mk(cur), h('strong', null, cur.title)), tag(cur),
-        cur.why ? h('p', { class: 'pmi-why' }, cur.why) : null,
-        cur.len || cur.status ? h('span', { class: 'pmi-w' }, cur.len ? 'Takes ' + cur.len : '', cur.len && cur.status ? ' · ' : '', cur.status ? h('b', null, cur.status) : null) : null,
-        h('div', null, cur.here ? h('button', { class: 'btn small', onclick: () => remove(cur) }, 'Remove from ' + dn)
-          : h('button', { class: 'btn small primary', onclick: () => add(cur) }, cur.other.length ? 'Add to ' + dn + ' too' : 'Add to ' + dn))];
-      else if (selCat === 'you' && !prefLabels().length) kids = [h('button', { class: 'pmi-back', onclick: () => { selCat = null; paintSel(); } }, '‹ Back'),
-        ...top('What do you like?'), ...prefPicker()];
+      if (selCat === 'you' && !prefLabels().length) kids = [...head, ...prefPicker()];
       else if (selCat) {
         const k = S.s.place + '|' + selCat, busy = moreBusy[k], err = moreErr[k];
         if (!more.length && !busy && !err) setTimeout(() => findMore(S, selCat), 0);   // first time this list is opened for this stop
-        kids = [h('button', { class: 'pmi-back', onclick: () => { selCat = null; paintSel(); } }, '‹ Back'),
-          ...top(CATS[selCat].label + ' in ' + S.s.place, CATS[selCat].icon),
+        kids = [...head,
           more.length ? tbl(more) : null,
           busy || (!more.length && !err) ? h('p', { class: 'pmi-why muted', role: 'status' }, 'Finding ideas…') : null,
           err ? h('p', { class: 'pmi-why', role: 'alert' }, err + ' ', h('button', { class: 'pmi-back', onclick: () => { delete moreErr[k]; findMore(S, selCat); } }, 'Try again')) : null];
       } else {
         const fk = S.s.place + '|top', fBusy = fill && moreBusy[fk], fErr = fill && moreErr[fk];
         if (fill && !more.length && !fBusy && !fErr) setTimeout(() => findMore(S, 'top'), 0);
-        kids = [...top('Ideas for ' + dn + ' · ' + S.s.place),
-        rows.length ? h('div', { class: 'pmi-sec' }, 'Recommended ', h('span', null, 'from your route')) : h('div', { class: 'pmi-sec' }, 'Recommended ', h('span', null, 'most visited here')),
-        (rows.length ? rows : more).length ? tbl(rows.length ? rows : more) : null,
-        !rows.length && (fBusy || (!more.length && !fErr)) ? h('p', { class: 'pmi-why muted', role: 'status' }, 'Finding ideas…') : null,
-        !rows.length && fErr ? h('p', { class: 'pmi-why', role: 'alert' }, fErr + ' ', h('button', { class: 'pmi-back', onclick: () => { delete moreErr[fk]; findMore(S, 'top'); } }, 'Try again')) : null,
-        h('div', { class: 'pmi-sec' }, 'Find more'),
-        h('div', { class: 'pmi-cards' }, ...cats.map(c => h('button', { class: 'pmi-card ' + c, title: c === 'you' ? 'From what you said you like: ' + prefLabels().join(', ') : '',
-          onclick: () => { selCat = c; selIdea = null; paintSel(); } }, h('span', { class: 'pmi-ci', 'aria-hidden': 'true' }, CATS[c].icon), h('b', null, CATS[c].label),
-          h('span', null, c === 'you' && !prefLabels().length ? 'Tell us what you like' : CATS[c].sub))))];
+        kids = [...head,
+          (rows.length ? rows : more).length ? tbl(rows.length ? rows : more) : null,
+          !rows.length && (fBusy || (!more.length && !fErr)) ? h('p', { class: 'pmi-why muted', role: 'status' }, 'Finding ideas…') : null,
+          !rows.length && fErr ? h('p', { class: 'pmi-why', role: 'alert' }, fErr + ' ', h('button', { class: 'pmi-back', onclick: () => { delete moreErr[fk]; findMore(S, 'top'); } }, 'Try again')) : null];
       }
       pmap.card.replaceChildren(...kids.filter(Boolean));   // replaceChildren would print a null
       pmap.card.setAttribute('aria-label', 'Ideas for ' + dn + ' in ' + S.s.place);
@@ -1910,6 +1929,7 @@
     pmap.marks.forEach(x => x.remove()); pmap.marks = [];
     const pt = S && placeAt()[S.s.place];
     if (!pt) {
+      ideaGo(m, null);
       pmap.el.classList.remove('zoomed');
       if (pmap.zoomed) { pmap.zoomed = false; m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); m.fitBounds(pmap.bounds, { padding: mapPad(), maxZoom: 9, duration: 500 }); }
       return;
@@ -1928,14 +1948,39 @@
       m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
       m.fitBounds([a, b], { padding: pad, maxZoom: 12, duration: 600 });
     } else m.easeTo({ center: [pt.lng, pt.lat], zoom: 11, padding: pad, duration: 600 });
+    // ideas as their stickers, the name underneath; the picked one larger, the rest faded
+    const picked = pins.find(x => x.id === selIdea);
     pins.forEach(x => {
-      const el = h('button', { class: 'pmk-i ' + x.st + (selIdea === x.id ? ' on' : ''), title: x.title, 'aria-label': 'Idea: ' + x.title + (x.status ? ' (' + x.status + ')' : ''),
-        onclick: e => { e.stopPropagation(); selIdea = selIdea === x.id ? null : x.id; paintSel(); } }, x.here ? '✓' : x.letter);
-      pmap.marks.push(new pmap.mb.Marker({ element: el }).setLngLat([x.lng, x.lat]).addTo(m));
+      const on = !!picked && picked.id === x.id;
+      const el = h('button', { class: 'pmk-i ' + x.st + (on ? ' on' : picked ? ' dim' : ''), title: x.title, 'aria-label': 'Idea: ' + x.title + (x.status ? ' (' + x.status + ')' : ''), 'aria-pressed': String(on),
+        onclick: e => { e.stopPropagation(); selIdea = selIdea === x.id ? null : x.id; paintSel(); } }, h('img', { src: IICON(x.kind), alt: '' }), h('b', null, x.title));
+      pmap.marks.push(new pmap.mb.Marker({ element: el, anchor: 'top', offset: [0, on ? -21 : -15] }).setLngLat([x.lng, x.lat]).addTo(m));
     });
-    hotels.forEach(x => pmap.marks.push(new pmap.mb.Marker({ element: h('span', { class: 'pmk-h', title: x.title, role: 'img', 'aria-label': 'Stay: ' + x.title }, 'H') }).setLngLat([x.lng, x.lat]).addTo(m)));
+    // where you sleep: the home sticker
+    hotels.forEach(x => pmap.marks.push(new pmap.mb.Marker({ element: h('span', { class: 'pmk-i pmk-home', title: x.title, role: 'img', 'aria-label': 'Stay: ' + x.title }, h('img', { src: IICON('home'), alt: '' }), h('b', null, x.title)),
+      anchor: 'top', offset: [0, -17] }).setLngLat([x.lng, x.lat]).addTo(m)));
+    // a picked idea and a stay with a place: a dotted line between them, and a rough drive time
+    const home = picked && hotels[0];
+    ideaGo(m, home ? [home, picked] : null);
+    if (home) {
+      const R = Math.PI / 180, dLat = (picked.lat - home.lat) * R, dLng = (picked.lng - home.lng) * R;
+      const km = 6371 * 2 * Math.asin(Math.sqrt(Math.sin(dLat / 2) ** 2 + Math.cos(home.lat * R) * Math.cos(picked.lat * R) * Math.sin(dLng / 2) ** 2)) * 1.3;   // roads wind: about a third longer than straight
+      const mn = Math.max(5, Math.round(km / 50 * 60 / 5) * 5);   // about 50 km/h door to door
+      const t = (mn < 60 ? mn + ' min' : Math.floor(mn / 60) + ' h' + (mn % 60 ? ' ' + (mn % 60) + ' min' : '')) + ' by car';
+      pmap.marks.push(new pmap.mb.Marker({ element: h('span', { class: 'pmk-go', title: 'A rough guess from the distance' }, t) }).setLngLat([(home.lng + picked.lng) / 2, (home.lat + picked.lat) / 2]).addTo(m));
+    }
   }
 
+
+  // the dotted line from your stay to the picked idea (a map layer, so it sits under the stickers)
+  function ideaGo(m, ab) {
+    const data = ab ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: ab.map(x => [x.lng, x.lat]) } } : { type: 'FeatureCollection', features: [] };
+    const src = m.getSource && m.getSource('idea-go');
+    if (src) { src.setData(data); return; }
+    if (!ab || !m.isStyleLoaded || !m.isStyleLoaded()) return;
+    m.addSource('idea-go', { type: 'geojson', data });
+    m.addLayer({ id: 'idea-go', type: 'line', source: 'idea-go', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#333333', 'line-width': 2.5, 'line-dasharray': [0, 2.2] } });
+  }
 
   /* ───────────── The day panel ("5b" A on the canvas) ─────────────
      Picking a day opens its details where the map was; the map shrinks to a strip on top, zoomed to the stop.
@@ -1949,8 +1994,10 @@
   const LOCK = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   const RING = '<svg class="sf-ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M14 9C34 2 80 2 93 13C103 22 90 35 55 37C22 39 3 32 4 21C5 11 30 5 58 5C78 5 90 8 95 12"/><path pathLength="1" d="M10 13C24 4 72 1 90 11C99 18 94 31 62 35C30 38 8 33 6 24"/></svg>';   // the hand-drawn ink circle round a chosen word
   // the ring draws itself once when a word is chosen; repaints after that show it already drawn
-  const ringDrawn = new Set();
-  const ringFor = (key, on) => { if (!on) { ringDrawn.delete(key); return null; } const fresh = !ringDrawn.has(key); ringDrawn.add(key); return h('span', { class: fresh ? 'sf-rw draw' : 'sf-rw', html: RING }); };
+  const ringDrawn = new Map();   // key → when it was chosen; a repaint mid-stroke carries on from where it was
+  const ringFor = (key, on) => { if (!on) { ringDrawn.delete(key); return null; } if (!ringDrawn.has(key)) ringDrawn.set(key, Date.now());
+    const t = Date.now() - ringDrawn.get(key);
+    return t < 700 ? h('span', { class: 'sf-rw draw', style: '--rd:-' + t + 'ms', html: RING }) : h('span', { class: 'sf-rw', html: RING }); };
   // a label that keeps its bold width, so choosing a word never shifts the others
   const steady = t => h('span', { class: 'sf-st', 'data-t': t }, t);
   const KSHORT = { site: 'Booking site', rental: 'Rental', direct: 'Direct', camping: 'Camping', other: 'Other' };
