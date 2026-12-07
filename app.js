@@ -1029,7 +1029,7 @@
 
   async function tripView(id, tab) {
     if (!tripData || tripData.trip.id !== id) {
-      loading(); editingDates = false; settingStart = false; curPhase = 0; lastPhase = 0; addingPhase = false; selDay = null; selIdea = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null; resetDraft(); if (pendingStop) { draft.text = pendingStop.name; draft.pick = pendingStop; pendingStop = null; }
+      loading(); editingDates = false; settingStart = false; curPhase = 0; lastPhase = 0; allOn = false; allFull = false; allBig = false; addingPhase = false; selDay = null; selIdea = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null; resetDraft(); if (pendingStop) { draft.text = pendingStop.name; draft.pick = pendingStop; pendingStop = null; }
       try { tripData = await loadTrip(id); }
       catch (e) { show(topbar(), h('main', null, h('div', { class: 'notice warn' }, 'Couldn\'t load this trip: ' + errText(e)))); return; }
       if (!tripData) {
@@ -1084,9 +1084,23 @@
       h('button', { onclick: () => { hideMenu(); toggleArchive(); } }, trip.archived ? 'Unarchive' : 'Archive'),
       h('hr'),
       h('button', { class: 'danger', onclick: () => { hideMenu(); deleteTrip(); } }, 'Delete trip'));
-    const hideMenu = () => menuBox.classList.add('hidden');
+    // board A3: "Edit trip" opens the trip's own actions; it sits by the title on the Overview, else in the header
+    const ic = d => h('span', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>' });
+    const PEN = '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>';
+    const tactM = h('div', { class: 'tact-m', role: 'menu', 'aria-label': 'Trip options' },
+      h('button', { role: 'menuitem', onclick: () => { hideMenu(); editingDates = true; renderTrip(currentTab()); } }, ic('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'), trip.start_date ? 'Edit trip dates' : 'Add trip dates'),
+      h('button', { role: 'menuitem', onclick: () => { hideMenu(); renameModal(); } }, ic(PEN), 'Rename trip'),
+      h('button', { role: 'menuitem', onclick: () => { hideMenu(); toggleArchive(); } }, ic('<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>'), trip.archived ? 'Unarchive trip' : 'Archive trip'),
+      h('button', { class: 'del', role: 'menuitem', onclick: () => { hideMenu(); deleteTrip(); } }, ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'), 'Delete trip'));
+    const tactB = h('button', { class: 'tact-b', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
+        onclick: e => { e.stopPropagation(); const on = !tact.classList.contains('open'); hideMenu(); if (on) { tact.classList.add('open'); tactB.setAttribute('aria-expanded', 'true'); } } },
+      ic(PEN), 'Edit trip', h('span', { class: 'tact-ch', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' }));
+    tactM.addEventListener('click', e => e.stopPropagation());
+    const tact = h('div', { class: 'tact', onkeydown: e => { if (e.key === 'Escape' && tact.classList.contains('open')) { hideMenu(); tactB.focus(); } } }, tactB, tactM,
+      editingDates ? h('div', { class: 'tb-trip' }, datesEditor()) : null);
+    const hideMenu = () => { menuBox.classList.add('hidden'); tact.classList.remove('open'); tactB.setAttribute('aria-expanded', 'false'); };
     const menuBtn = h('button', { class: 'icon-btn', 'aria-label': 'Trip menu', onclick: e => { e.stopPropagation(); menuBox.classList.toggle('hidden'); } }, svg(ICON.more));
-    document.onclick = () => { hideMenu(); document.querySelectorAll('.tsw-menu').forEach(m => { m.classList.add('hidden'); const b = m.previousElementSibling; if (b) b.setAttribute('aria-expanded', 'false'); }); if (bkPop && tab === 'bookings') { bkPop = null; renderTrip('bookings'); return; } if (openMenu) { openMenu = null; document.querySelectorAll('.pmenu').forEach(m => m.classList.add('hidden')); } };
+    document.onclick = () => { hideMenu(); document.querySelectorAll('.tsw-menu').forEach(m => { m.classList.add('hidden'); m.parentNode.classList.remove('open'); const b = m.previousElementSibling; if (b) b.setAttribute('aria-expanded', 'false'); }); if (bkPop && tab === 'bookings') { bkPop = null; renderTrip('bookings'); return; } if (openMenu) { openMenu = null; document.querySelectorAll('.pmenu').forEach(m => m.classList.add('hidden')); } };
 
     const counts = [];
     days.forEach(d => { const last = counts[counts.length - 1]; if (last && last.id === (d.phase_id || '')) last.n++; else counts.push({ id: d.phase_id || '', n: 1 }); });
@@ -1107,10 +1121,12 @@
       compact ? null : h('div', { class: 'spacer' }),
       compact ? null : h('div', { class: 'menu-wrap' }, menuBtn, menuBox));
     const planner = tab === 'planner';
-    if (planner) saveState = h('span', { class: 'save-state saved' }, 'All changes saved');
+    if (planner) { saveState = h('span', { class: 'save-state saved svd', role: 'status' }); setSave('saved'); }
     document.body.classList.toggle('fs', planner);
-    const sw = tripSwitch(trip, [metaText(trip), planner ? ' · ' : '', planner ? saveState : null], editingDates ? h('div', { class: 'tb-trip' }, datesEditor()) : null);
-    show(tripBar(trip, tab, [sw, tab !== 'itinerary' ? h('div', { class: 'menu-wrap' }, menuBtn, menuBox) : null]),
+    const sw = tripSwitch(trip, metaText(trip));
+    // on the Overview, Edit trip sits by the title; elsewhere (and before the trip has phases) it is in the header
+    tripActs = planner && phaseCount() ? tact : null;
+    show(tripBar(trip, tab, [planner ? saveState : null, sw, tab !== 'itinerary' && !tripActs ? tact : null]),
       tab === 'bookings' ? h('main', { class: 'bk-main' }, bookingsTab()) : planner ? h('main', { class: 'fs-main' }, plannerTab()) : h('main', null,
         tripHead(false),
         used.length ? [
@@ -1124,10 +1140,12 @@
 
   /* ───────────── Itinerary tab ───────────── */
   let saveState;
+  const TICK_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   function setSave(state, text) {
     if (!saveState) return;
-    saveState.className = 'save-state ' + state;
-    saveState.textContent = text;
+    saveState.className = 'save-state ' + state + (saveState.classList.contains('svd') ? ' svd' : '');
+    if (state === 'saved') saveState.replaceChildren(h('span', { 'aria-hidden': 'true', html: TICK_ICON }), 'Saved');
+    else saveState.textContent = text;
   }
   let pending = 0;
   async function saveDays(rows) {
@@ -1465,12 +1483,12 @@
       h('div', { class: 'itw' }, h('table', { class: 'itg' },
         h('thead', null, h('tr', null, ...['Date', 'Stop', 'Plan', 'Notes'].map((x, k) => h('th', { class: k === 0 ? 'idt' : '', scope: 'col' }, x)))), h('tbody', null, ...rowsOf.map(row)))),
       h('button', { class: 'ov-go', onclick: () => { allFull = true; renderTrip('planner'); } }, 'Open the itinerary ', h('span', { 'aria-hidden': 'true' }, '→')));
-    const left = h('div', { class: 'ov-l' },
+    const left = h('div', { class: 'ov-l' }, tripActs,
       h('h1', { class: 'all-t' }, t.name || 'Trip'), h('div', { class: 'all-meta' }, metaL),
       t.subtitle ? h('p', { class: 'all-desc' }, t.subtitle) : null,
       ovPocket());
     return h('section', { class: 'planner fs all ov' + (allBig ? ' bigmap' : ''), style: { '--pc': '#4A453D', '--pl': '#ECE8DF', '--pt': '#F6F3EC' } },
-      h('div', { class: 'pfold' }, tl, h('div', { class: 'fpage' }, h('div', { class: 'fpaper' }, h('div', { class: 'ov' }, left, h('div', { class: 'ov-r' }, card))))), tripRoute(L));
+      h('div', { class: 'pfold' }, tl, h('div', { class: 'fpage' }, h('div', { class: 'fpaper' }, h('div', { class: 'ovw' }, left, h('div', { class: 'ov-r' }, card))))), tripRoute(L));
   }
   // the pocket: a checklist sheet (coming soon) and the bookings on one form sheet, a box for each kind; it opens Bookings
   function ovPocket() {
@@ -4048,32 +4066,37 @@
       av ? h('div', { class: 'menu-wrap' }, av, you) : null);
   }
   // the trip's name is a switcher: your other trips, then All trips and New trip
-  let tripsCache = null;
-  function tripSwitch(trip, sub, extra) {
+  let tripsCache = null, tripActs = null;
+  const phaseCount = () => (tripData.phases || []).length;
+  function tripSwitch(trip, sub) {
     const list = h('ul', { role: 'none' });
-    const menu = h('div', { class: 'tsw-menu hidden', role: 'menu', 'aria-label': 'Trips' }, h('div', { class: 'tsw-k' }, 'Your trips'), list,
-      h('div', { class: 'tsw-ft' },
-        h('a', { class: 'tsw-b', role: 'menuitem', href: '#/' }, h('span', { 'aria-hidden': 'true', html: GRID_ICON }), 'All trips'),
-        h('button', { class: 'tsw-b', role: 'menuitem', onclick: () => { shut(); newTripModal(); } }, '+ New trip')));
+    const menu = h('div', { class: 'tsw-menu hidden', role: 'menu', 'aria-label': 'Trips' },
+      h('div', { class: 'tsw-top' }, h('a', { class: 'tsw-t tsw-all', role: 'menuitem', href: '#/' }, h('span', { class: 'tsw-gi', 'aria-hidden': 'true', html: GRID_ICON }), h('span', { class: 'tsw-n' }, 'All trips'))),
+      h('div', { class: 'tsw-k' }, 'Your trips'), list);
     const fill = async () => {
       const draw = ts => list.replaceChildren(...ts.map(x => h('li', { role: 'none' }, h('a', { class: 'tsw-t' + (x.id === trip.id ? ' on' : ''), role: 'menuitem', href: '#/trip/' + x.id, 'aria-current': x.id === trip.id ? 'true' : null },
+        h('span', { class: 'tsw-dot', style: { background: x.dot || '#C9C2B4' } }),
         h('span', { class: 'tsw-n' }, x.name || 'Untitled trip', h('small', null, metaText(x))), x.id === trip.id ? h('span', { class: 'tsw-ck', 'aria-hidden': 'true' }, '✓') : null))));
       draw(tripsCache || [trip]);
-      const { data, error } = await sb.from('trips').select('id,name,start_date,end_date,length_days,archived').eq('archived', false).order('start_date', { ascending: true, nullsFirst: false });
-      if (error || !data) return;
-      tripsCache = data.some(x => x.id === trip.id) ? data : [trip].concat(data);
+      const [t, p] = await Promise.all([
+        sb.from('trips').select('id,name,start_date,end_date,length_days,archived').eq('archived', false).order('start_date', { ascending: true, nullsFirst: false }),
+        sb.from('phases').select('trip_id, colour, sort')]);
+      if (t.error || !t.data) return;
+      const first = {};   // each trip's dot: its first phase's colour
+      (p.data || []).forEach(x => { if (x.colour && (!first[x.trip_id] || x.sort < first[x.trip_id].sort)) first[x.trip_id] = x; });
+      const ts = t.data.some(x => x.id === trip.id) ? t.data : [trip].concat(t.data);
+      tripsCache = ts.map(x => Object.assign({}, x, { dot: first[x.id] ? LAYOUT.pairOf(first[x.id].colour).dark : null }));
       if (menu.isConnected) draw(tripsCache);
     };
-    const shut = () => { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
+    const shut = () => { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); btn.parentNode && btn.parentNode.classList.remove('open'); };
     const btn = h('button', { class: 'tsw-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'Switch trip',
-        onclick: e => { e.stopPropagation(); if (menu.classList.toggle('hidden')) { shut(); return; } btn.setAttribute('aria-expanded', 'true'); fill(); } },
-      h('span', { class: 'tsw-g', 'aria-hidden': 'true', html: GRID_ICON }),
+        onclick: e => { e.stopPropagation(); if (menu.classList.toggle('hidden')) { shut(); return; } btn.setAttribute('aria-expanded', 'true'); btn.parentNode.classList.add('open'); fill(); } },
       h('span', { class: 'tsw-nm' }, h('b', null, trip.name || 'Trip'), h('small', null, sub)),
       h('span', { class: 'tsw-ch', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' }));
     menu.addEventListener('click', e => e.stopPropagation());
     menu.addEventListener('keydown', e => { if (e.key === 'Escape') { shut(); btn.focus(); } });
     btn.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
-    return h('div', { class: 'tsw' }, btn, menu, extra);
+    return h('div', { class: 'tsw' }, btn, menu);
   }
   const GRID_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>';
   function bottomNav(trip, tab) {

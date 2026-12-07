@@ -2124,15 +2124,14 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 body.fs .tbar { position: fixed; top: 10px; right: 24px; left: auto; height: 42px; padding: 0; border: 0; background: none; width: max-content; z-index: 45; }
 body.fs .fs-main { top: 0; }
 .planner.fs .pfold { top: 20px; }
-.planner.fs .pmap { top: 62px; }
-.planner.fs .tr-mini { top: 88px; }
+.planner.fs .tr-mini { top: 90px; right: 52px; }
 .planner.fs.all .tl { padding-right: 520px; }
-@media (max-width: 719px) { body.fs .tbar { right: 12px; } .tsw-nm small { display: none; } .tsw-btn { max-width: 180px; } .planner.fs.all .tl { padding-right: 0; } }
+@media (max-width: 719px) { .planner.fs .pmap { top: 62px; } body.fs .tbar { right: 12px; } .tsw-nm small { display: none; } .tsw-btn { max-width: 180px; } .planner.fs.all .tl { padding-right: 0; } }
 
 /* ── Overview (board A3) ── */
 .planner.fs.ov .fpage { -webkit-mask: none; mask: none; padding-left: 14px; }
 .planner.fs.ov .fpaper::before, .planner.fs.ov .fpaper::after { content: none; }
-.ov { position: relative; flex: 1; min-height: 0; display: flex; }
+.ovw { position: relative; flex: 1; min-height: 0; display: flex; }
 .ov-l, .ov-r { position: absolute; top: 0; bottom: 0; }
 .ov-l { left: 0; right: calc(50% + 10px); padding: 26px 28px 0; overflow: hidden; isolation: isolate; }
 .ov-r { left: calc(50% + 17px); right: 0; }
@@ -2192,12 +2191,61 @@ body.fs .fs-main { top: 0; }
 .pkt .pkw { position: absolute; left: 0; right: 0; bottom: 0; height: 32%; z-index: 4; pointer-events: none; filter: drop-shadow(0 -1px 0 rgba(43,39,34,.14)) drop-shadow(0 -2px 2px rgba(43,39,34,.07)); }
 .pkt .pocket { height: 100%; clip-path: polygon(0 0, 74% 0, 100% 78%, 100% 100%, 0 100%); background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32  0 0 0 0 .28  0 0 0 0 .24  0 0 0 13 -10.2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/240px 240px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='2' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .98  0 0 0 0 .97  0 0 0 0 .94  0 0 0 13 -10.2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/240px 240px,#E6E1D5; }
 @media (max-width: 719px) {
-  .ov { flex-direction: column; overflow: auto; }
+  .ovw { flex-direction: column; overflow: auto; }
   .ov-l, .ov-r { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
   .ov-l { min-height: 520px; }
   .ov-r { min-height: 480px; margin-top: 14px; }
 }
-/* on the Overview the route is clipped to the top of the left sheet, clear of the itinerary card */
-.planner.fs.ov .tr-mini { right: calc(50% + 40px); top: 84px; width: 190px; height: 190px; }
-.planner.fs.ov .ov-l .all-t, .planner.fs.ov .ov-l .all-meta, .planner.fs.ov .ov-l .all-desc { margin-right: 210px; }
-@media (max-width: 719px) { .planner.fs.ov .ov-l .all-t, .planner.fs.ov .ov-l .all-meta, .planner.fs.ov .ov-l .all-desc { margin-right: 0; } }
+
+/* ── board A3 update: the switcher is the trip's name and dates; Saved sits before it; Edit trip holds the trip's actions ── */
+.tsw-btn { gap: 10px; height: auto; min-height: 42px; padding: 4px 10px 4px 12px; border-radius: 10px; background: none; text-align: right; }
+.tsw-btn:hover, .tsw.open .tsw-btn { border-color: #4A453D; background: #FCFBF8; }
+.tsw-nm { align-items: flex-end; }
+.tsw-ch { color: #8E887D; transition: transform .15s; }
+.tsw.open .tsw-ch { transform: rotate(180deg); }
+.tsw-menu { width: 280px; padding: 8px; box-shadow: 0 10px 30px -10px rgba(43,39,34,.35); border-color: #E2DDD1; }
+.tsw-top { margin: 0 0 6px; padding: 0 0 8px; border-bottom: 1px solid #E2DDD1; }
+.tsw-k { padding: 6px 8px 4px; font-weight: 800; letter-spacing: .14em; }
+.tsw-t { min-height: 44px; padding: 6px 8px; box-sizing: border-box; }
+.tsw-t:hover, .tsw-t:focus-visible { background: #F1EEE7; }
+.tsw-gi { display: grid; color: #6E685E; }
+.tsw-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.tsw-ck { color: #4A453D; }
+.tsw-btn:focus-visible, .tsw-t:focus-visible { outline: 2px solid #4A453D; outline-offset: 2px; }
+.tbar .svd { display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; font-size: 12px; font-weight: 500; color: #6E685E; white-space: nowrap; }
+.tbar .svd > span { display: grid; }
+.tbar .svd.saving { color: #6E685E; }
+.tbar .svd.error { color: #C2401A; }
+.tact { position: relative; z-index: 8; }
+.ov-l > .tact { position: absolute; top: 22px; right: 28px; }
+.tact-b { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 1.5px solid #E2E0DB; border-radius: 10px; background: #FCFBF8; color: #333; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.tbar .tact-b { height: 42px; }
+.tact-b > span { display: grid; color: #4A453D; }
+.tact-b .tchev { color: #8E887D; transition: transform .15s; }
+.tact.open .tact-b .tchev { transform: rotate(180deg); }
+.tact-b:hover, .tact.open .tact-b { border-color: #4A453D; }
+.tact-m { display: none; position: absolute; right: 0; top: calc(100% + 6px); width: 220px; padding: 6px; box-sizing: border-box; background: #FCFBF8; border: 1px solid #E2DDD1; border-radius: 10px; box-shadow: 0 10px 30px -10px rgba(43,39,34,.35); z-index: 20; }
+.tact.open .tact-m { display: grid; gap: 2px; }
+.tact-m button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 14px; font-weight: 500; color: #333; text-align: left; cursor: pointer; }
+.tact-m button > span { display: grid; color: #6E685E; }
+.tact-m button:hover { background: #F1EEE7; }
+.tact-m .del { color: #C2401A; border-top: 1px solid #E2DDD1; border-radius: 0 0 6px 6px; margin-top: 4px; }
+.tact-m .del > span { color: #C2401A; }
+.tact-b:focus-visible, .tact-m button:focus-visible { outline: 2px solid #4A453D; outline-offset: 2px; }
+.tact > .tb-trip { position: absolute; right: 0; top: 100%; }
+
+/* the map lines up with the folder board (board A3: 62px from the top) */
+@media (min-width: 720px) { .planner.fs { --ptop: 52px; } }
+/* Overview: Edit trip at the top right of the left sheet; the title leaves it room */
+.planner.fs.ov .ov-l .all-t { margin-right: 150px; }
+/* the phase list: the board has no holes; the paper reaches further left and carries the hole punch and a dashed tear line */
+.planner.fs:not(.ov) .fpage { -webkit-mask: none; mask: none; padding-left: 10px; }
+.planner.fs:not(.ov):not(.all) .fpaper { padding-left: 28px; }
+.planner.fs:not(.ov) .fpaper::before { background: repeating-linear-gradient(#E6E1D6 0 5px, transparent 5px 10px) 36px 0/1.5px 100% no-repeat, #FCFBF8; }
+.planner.fs:not(.ov) .fpaper::before, .planner.fs:not(.ov) .fpaper::after { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='110'%3E%3Cpath fill-rule='evenodd' d='M0 0H40V110H0ZM12 55A8 8 0 1 0 28 55A8 8 0 1 0 12 55Z'/%3E%3C/svg%3E") 0 0/40px 110px repeat-y,linear-gradient(#000 0 0) 40px 0/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='110'%3E%3Cpath fill-rule='evenodd' d='M0 0H40V110H0ZM12 55A8 8 0 1 0 28 55A8 8 0 1 0 12 55Z'/%3E%3C/svg%3E") 0 0/40px 110px repeat-y,linear-gradient(#000 0 0) 40px 0/100% 100% no-repeat }
+.tact-ch { display: grid; width: 14px; height: 14px; color: #8E887D; transition: transform .15s; }
+.tact.open .tact-ch { transform: rotate(180deg); }
+.tbar .svd::before { content: none; }
+/* Overview: a fold crease down the middle of the folder, between the two sheets */
+.ovw::after { content: ""; position: absolute; top: -14px; bottom: -14px; left: calc(50% + 3.5px); width: 28px; margin-left: -14px; pointer-events: none; z-index: 5; background: linear-gradient(90deg, rgba(51,51,51,0) 0, rgba(51,51,51,.04) 38%, rgba(51,51,51,.13) 49%, rgba(255,255,255,.55) 51%, rgba(255,255,255,.12) 64%, rgba(255,255,255,0) 100%); }
+@media (max-width: 719px) { .ovw::after { content: none; } }

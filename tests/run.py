@@ -104,10 +104,11 @@ try:
         tt = page.text_content('.pcard.start'); ok("Let's get started." in tt and '14 days to plan' in tt, f'new trip opens on the Planner, empty ({tt[:60]!r})')
         ok(not page.query_selector('.tb-word') and not page.query_selector('.fnav') and page.is_visible('.tsw-btn .tsw-nm b') and page.is_visible('.tb-shr'), 'header: no wordmark or nav; the trip switcher and Share')
         page.click('.tsw-btn'); page.wait_for_selector('.tsw-menu:not(.hidden) .tsw-t.on'); page.wait_for_timeout(300)
-        ok(page.is_visible('.tsw-t.on .tsw-ck') and page.is_visible('.tsw-b:has-text("All trips")') and page.is_visible('.tsw-b:has-text("New trip")'), 'the switcher lists your trips, this one ticked, with All trips and New trip')
+        ok(page.is_visible('.tsw-t.on .tsw-ck') and page.is_visible('.tsw-t.on .tsw-dot') and page.is_visible('.tsw-all:has-text("All trips")'), 'the switcher: All trips, then your trips with this one ticked')
         page.screenshot(path=str(SHOTS / '04c-switcher.png'))
         page.keyboard.press('Escape'); ok(page.is_hidden('.tsw-menu'), 'Escape closes the switcher')
-        page.click('.tbar .menu-wrap .icon-btn'); ok(page.is_visible('.tbar .menu button:has-text("Edit dates")'), 'Edit dates is in the trip menu'); page.mouse.click(600, 500)
+        page.click('.tbar .tact-b'); ok(page.is_visible('.tact-m button:has-text("Edit trip dates")') and page.is_visible('.tact-m .del:has-text("Delete trip")'), 'before the trip has phases, Edit trip is in the header'); page.keyboard.press('Escape')
+        ok(not page.is_visible('.tact-m'), 'Escape closes Edit trip')
         page.evaluate("location.hash = location.hash.replace(/\\/(itinerary|bookings).*$/, '') + '/itinerary'"); page.wait_for_selector('.itin-empty')
         ok('Nothing on the itinerary yet' in page.inner_text('.itin-empty'), 'empty itinerary')
         ok('Mon, Apr 5 – Sun, Apr 18, 2027 · 14 days' in page.inner_text('.trip-head .meta'), f"header meta ({page.inner_text('.trip-head .meta')!r})")
@@ -208,7 +209,7 @@ try:
         ok(not page.is_visible('.dates-editor'), 'Done closes the date editor')
 
         # 9. My trips card
-        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
         ok('Portugal' in page.inner_text('.trip-card'), 'trip card shown')
         page.screenshot(path=str(SHOTS / '08-trips.png'))
 
@@ -219,7 +220,7 @@ try:
         page.click('.modal button:has-text("Next →")'); page.wait_for_selector('.fsec'); page.click('.modal .empty-start'); page.wait_for_selector('.planner')
         ok(page.input_value('#firststop') == 'Tokyo' and page.text_content('.start-t') == 'Japan', 'a single city becomes the first stop, ready to add')
         ok('14 days · no dates yet' in page.inner_text('.tsw-nm small'), 'rough trip created without dates')
-        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card >> nth=1')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card >> nth=1')
         card = page.inner_text('.trip-card:has-text("Tokyo")')
         ok('no dates yet' in card.lower() and '14 days · dates open' in card, f'undated trip card ({card!r})')
         page.click('.trip-card:has-text("Tokyo")'); page.wait_for_selector('.planner')
@@ -227,7 +228,7 @@ try:
         ok(page.is_visible('.f-row.gh .f-day:has-text("DAY")') and len(page.query_selector_all('.f-row.gh')) == 2, 'undated trip: days are DAY 1, DAY 2…')
         page.evaluate("location.hash = location.hash.replace(/\\/(itinerary|bookings).*$/, '') + '/itinerary'"); page.wait_for_selector('.itin-empty')
         ok('14 days · no dates yet' in page.inner_text('.itin-empty'), 'undated empty itinerary')
-        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
 
         # 9c. apply_layout in the fake backend (same rules as the database)
         res = page.evaluate("""async () => {
@@ -300,6 +301,8 @@ try:
         mk = page.evaluate("getComputedStyle(document.querySelector('.ov-it')).maskImage || getComputedStyle(document.querySelector('.ov-it')).webkitMaskImage")
         fm = page.evaluate("getComputedStyle(document.querySelector('.planner.fs.ov .fpage')).maskImage || getComputedStyle(document.querySelector('.planner.fs.ov .fpage')).webkitMaskImage")
         ok('svg' in mk and fm == 'none', f'the itinerary card is punched; the board is not ({fm[:20]!r})')
+        ok(page.is_visible('.ov-l .tact-b') and not page.query_selector('.tbar .tact') and page.is_visible('.tbar .svd:has-text("Saved")'), f"Overview: Edit trip by the title; the header shows Saved ({page.is_visible('.ov-l .tact-b')} {page.query_selector('.tbar .tact') is None} {page.inner_text('.tbar')!r})")
+        page.click('.ov-l .tact-b'); page.wait_for_selector('.tact.open .tact-m'); page.screenshot(path=str(SHOTS / 'v-overview-edit.png')); page.mouse.click(700, 880)
         page.screenshot(path=str(SHOTS / 'v-overview.png'))
         ovn = len(page.query_selector_all('.ov-it .itg tbody tr'))
         page.click('.ov-go'); page.wait_for_selector('.all-head .itg, .planner.fs.all:not(.ov) .itg')
@@ -368,7 +371,7 @@ try:
         page.set_viewport_size({'width': 420, 'height': 860}); page.wait_for_timeout(200)
         page.screenshot(path=str(SHOTS / '12-planner-phone.png'), full_page=True)
         page.set_viewport_size({'width': 1360, 'height': 900})
-        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
 
         # 9e. the form → draft-trip (faked) → three routes in a table → tweak one → Build my trip
         page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
@@ -791,11 +794,11 @@ try:
         ok('Fitz Roy' not in mt, 'a booking the change puts back on its date is not listed')
         n0 = len(page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")['days']); page.click('.modal.ask button:has-text("Keep as is")'); page.wait_for_timeout(300)
         ok(len(page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")['days']) == n0, 'Keep as is changes nothing')
-        page.click('.n-done'); page.click('.tbar .menu-wrap .icon-btn'); page.click('.tbar .menu button:has-text("Edit dates")'); page.fill('.dates-editor input.date-chip', '2027-01-12'); page.dispatch_event('.dates-editor input.date-chip', 'change')
+        page.click('.n-done'); page.click('.tl-all'); page.click('.ov-l .tact-b'); page.click('.tact-m button:has-text("Edit trip dates")'); page.fill('.dates-editor input.date-chip', '2027-01-12'); page.dispatch_event('.dates-editor input.date-chip', 'change')
         page.wait_for_selector('.modal.ask'); mt = page.inner_text('.modal.ask')
         ok('Start the trip on Jan 12?' in mt and 'booked items to update' in mt.lower() and 'Bus · Pucón → El Chaltén' in mt, f'a new start date with booked items asks first ({mt!r})')
         page.click('.modal.ask button:has-text("Keep dates")')
-        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
 
         # 9f. import: a link (private, then a shared sheet), a PDF, then an .xlsx file read in the browser
         page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
@@ -824,7 +827,7 @@ try:
         ok(sorted((x['kind'], x['status'], x.get('ref'), bool(x.get('needs_check'))) for x in xs) == [('bus', 'to book', None, False), ('flight', 'booked', 'LA 97', True)] and all(x['from_route'] for x in xs)
            and [x for x in xs if x['kind'] == 'flight'][0]['day_id'] == days[1]['id'] and [x for x in xs if x['kind'] == 'flight'][0]['date'] == '2027-02-04', f'transfers are added as the route legs ({xs})')
         ok(hg and hg[0]['day_id'] == days[3]['id'] and 'Stay from your plan' not in (days[3].get('notes') or '') and 'maybe Ushuaia' in (days[0].get('notes') or ''), 'a stay the plan names comes in to check, unplaced lines go in the notes')
-        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
         page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
         page.click('.nt-foot button:has-text("Import a plan you have")'); page.wait_for_selector('.imp-link')
         page.set_input_files('.newtrip input[type=file]', files=[{'name': 'Trip.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 fake'}]); page.wait_for_selector('.imp-pl')
@@ -847,11 +850,11 @@ try:
         page.click('.nt-foot button:has-text("Import plan")'); page.wait_for_selector('.pcard.live')
         ok([e.query_selector('b').text_content() for e in page.query_selector_all('.tl-ph')] == ['Coast', 'Andes'] and 'Apr 5 – Apr 7, 2027' in page.inner_text('.tsw-nm small').replace('Mon, ', '').replace('Wed, ', ''), f"imported trip ({page.inner_text('.tsw-nm small')!r})")
         ok(page.text_content('.trip-head h1') == 'Peru plan' if page.query_selector('.trip-head h1') else True, 'named after the file')
-        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
 
         # 10. delete
         page.click('.trip-card:has-text("Portugal")'); page.wait_for_selector('.planner')
-        page.click('button[aria-label="Trip menu"]'); page.click('.menu button:has-text("Delete trip")')
+        page.click('.tl-all'); page.click('.ov-l .tact-b'); page.click('.tact-m .del')
         page.click('.modal .btn.danger'); page.wait_for_selector('.trip-card')
         ok('Portugal' not in page.inner_text('main'), 'trip gone from My trips')
         ok(True, 'trip deleted')
