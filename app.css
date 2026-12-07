@@ -2055,3 +2055,6 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .dpan .fcard .pmi-n::after { content: ''; position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--pc); opacity: 0; transition: opacity .15s; }
 .dpan .fcard .pmi-r.idea.on .pmi-n::after { opacity: 1; }
 .dpan .fcard .pmi-stk { z-index: 1; width: 44px; height: 44px; }
+
+/* See ideas under an empty day: tight under the line, 12px */
+.planner.fs .f-see { padding-top: 0; margin-top: 0; font-size: 12px; }
