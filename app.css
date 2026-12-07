@@ -1923,7 +1923,7 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .dpan .fcard .pmi .fc-t h3 { margin: 0; font-family: 'Crimson Pro', Georgia, serif; font-size: 24px; font-weight: 600; line-height: 1.1; color: #333; }
 .dpan .fcard .pmi-sub { margin-top: 5px; font-family: 'Inter', system-ui, sans-serif; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
 .dpan .fcard .pmi-tabs { display: flex; flex-wrap: wrap; gap: 12px 18px; padding: 12px 8px 14px; border-bottom: 1px solid var(--ink2); }
-.dpan .pmi-tab, .dpan .pmi-tab:hover, .dpan .pmi-tab.on { gap: 6px; font-size: 14px; }
+.dpan .pmi-tab, .dpan .pmi-tab:hover, .dpan .pmi-tab.on { gap: 6px; font-size: 15px; }
 .dpan .pmi-tab .pmi-ti { display: inline-flex; color: var(--ink2); }
 .dpan .pmi-tab .sf-ring { left: -14px; top: -6px; width: calc(100% + 28px); height: calc(100% + 12px); }
 .dpan .fcard .pmi-tbl { display: grid; }
@@ -1980,3 +1980,12 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .dpan .dp-idrow .dp-see .u { text-decoration: underline dotted; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
 .dpan .dp-idrow .dp-see .hand { display: block; width: 35px; height: auto; flex: none; }
 @media (prefers-reduced-motion: reduce) { .dpan .dp-idrow .dp-see { transition: none; } }
+
+/* the whole idea is the thing to click: a pointer everywhere, no underline on the name */
+.dpan .fcard .pmi-r.idea { cursor: pointer; }
+.dpan .fcard .pmi-r.idea .pmi-t:hover { text-decoration: none; }
+
+/* header: the place, the three lists, then where this list comes from, ruled off */
+.dpan .fcard .pmi .fc-t { padding: 16px 0 2px; border-bottom: 0; }
+.dpan .fcard .pmi-tabs { padding: 12px 8px 8px; border-bottom: 0; }
+.dpan .fcard .pmi-sub { margin: 0; padding: 4px 8px 14px; border-bottom: 1px solid var(--ink2); }

@@ -1758,7 +1758,7 @@
     ['top', 'Popular', SVG16('M12 21c-3.9 0-7-2.8-7-6.5 0-3 2-5 3.5-6.5.3 1.6 1.2 2.7 2.5 3 0-3.5 1.5-6.5 4-8 .2 3 1.7 4.8 3.2 6.6C19.4 11.1 19 12.6 19 14.5c0 3.7-3.1 6.5-7 6.5z')]];
   /* Each idea gets a sticker for its kind, read from its words (first match wins: a night market is food, not shopping). */
   const IKIND = [['religious', /temple|monaster|mosque|church|cathedral|shrine|pagoda|buddha|chapel|abbey|gompa|stupa/i],
-    ['museum', /museum|ruin|\bfort|palace|histor|gallery|castle|archae|mausoleum|tomb|terracotta|citadel|old town/i],
+    ['museum', /museum|mus[eé]e|cultural cent|ruin|\bfort|palace|histor|gallery|castle|archae|mausoleum|tomb|terracotta|citadel|old town/i],
     ['food', /food|\beat|restaurant|caf[eé]|noodle|dumpling|tasting|winery|wine|brewer|bakery|night market|dinner|lunch|breakfast|tea ?house|skewer/i],
     ['market', /market|bazaar|shop|souk/i],
     ['boat', /boat|cruise|kayak|ferry|\blake|river|fjord|sail|canoe|raft/i],
@@ -1882,8 +1882,9 @@
         title: c === 'you' && prefLabels().length ? 'From what you said you like: ' + prefLabels().join(', ') : '',
         onclick: () => { if (selCat === c) return; selCat = c; selIdea = null; paintSel(); } }, h('span', { class: 'pmi-ti', 'aria-hidden': 'true', html: ic }), steady(t), ringFor('itab:' + (c || 'rec'), selCat === c))));
       const head = [h('div', { class: 'pmi-h' }, h('span', { class: 'pmi-ht' }, 'Ideas for ' + dn + ' · ' + S.s.place), shut),
-        h('div', { class: 'fc-t' }, h('h3', null, S.s.place), h('div', { class: 'pmi-sub' }, sub)), tabs];
-      const card = x => h('div', { class: 'pmi-r idea ' + x.st + (selIdea === x.id ? ' on' : ''), 'data-id': x.id },
+        h('div', { class: 'fc-t' }, h('h3', null, S.s.place)), tabs, h('div', { class: 'pmi-sub' }, sub)];   // the place, the lists, then where this list comes from
+      // the whole idea picks it, except its two buttons
+      const card = x => h('div', { class: 'pmi-r idea ' + x.st + (selIdea === x.id ? ' on' : ''), 'data-id': x.id, onclick: e => { if (!e.target.closest('.pmi-acts, .pmi-t, .pmi-n')) pick(x); } },
         h('button', { type: 'button', class: 'pmi-n', tabindex: '-1', 'aria-hidden': 'true', onclick: () => pick(x) }, h('img', { class: 'pmi-stk', src: IICON(x.kind), alt: '' })),
         h('div', { class: 'pmi-c' },
           x.status || x.reason ? h('em', { class: 'pmi-st' }, [x.status, forYou(x.reason)].filter(Boolean).join(' • ')) : null,
