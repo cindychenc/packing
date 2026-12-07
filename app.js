@@ -1883,8 +1883,8 @@
       const add = x => { const cur = tripData.days.find(d => d.id === day.id) || day; if (planParts(cur.plan).includes(normIdea(x.text))) return;   // a double click adds it once
         setDayPlan(day.id, cur.plan ? cur.plan + ' · ' + x.text : x.text); };
       const remove = x => setDayPlan(day.id, String(day.plan || '').split(' · ').filter(t => normIdea(t) !== normIdea(x.text)).join(' · '));
-      // why a For you idea is here, on the line above its name: "Day Hike Pick For You"
-      const forYou = r => { const k = String(r || '').replace(/^you like\s+/i, '').trim(); return k ? (k + ' pick for you').replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()) : ''; };
+      // why a For you idea is here, on the line above its name: "Day Hikes Picked For You"
+      const forYou = r => { const k = String(r || '').replace(/^you like\s+/i, '').trim(); return k ? (k + ' picked for you').replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()) : ''; };
       const pick = x => { selIdea = selIdea === x.id ? null : x.id; paintSel(); };
       const tag = x => x.reason ? h('span', { class: 'pmi-rs' }, h('span', { 'aria-hidden': 'true' }, '✦ '), x.reason) : null;
       const shut = h('button', { class: 'sf-x pmi-x', 'aria-label': 'Close ideas', onclick: () => { ideasOpen = false; selIdea = null; selCat = null; paintSel(); } }, '×');

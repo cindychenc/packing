@@ -496,7 +496,7 @@ try:
         inv = page.evaluate('window.__lastInvoke')
         ok(inv['name'] == 'stop-ideas' and inv['body']['kind'] == 'you' and inv['body']['place'] == 'Puerto Natales' and inv['body']['prefs'] == ['outdoor adventure', 'markets', 'multi-day treks']
            and 'Grey Glacier boat' in inv['body']['have'], 'For you asks for that stop with their interests, and what it has')
-        ok('Outdoor Adventure Pick For You' in page.inner_text('.pmi-r:has-text("Sea kayak in the fjord") .pmi-st') and not page.query_selector('.pmi-r:has-text("Grey Glacier boat")') and 'picked from what you like' in page.inner_text('.pmi').lower(),
+        ok('Outdoor Adventure Picked For You' in page.inner_text('.pmi-r:has-text("Sea kayak in the fjord") .pmi-st') and not page.query_selector('.pmi-r:has-text("Grey Glacier boat")') and 'picked from what you like' in page.inner_text('.pmi').lower(),
            'each idea says why, and ones the stop already has are left out')
         page.click('.pmi-r:has-text("Sea kayak in the fjord") .pmi-add'); page.wait_for_timeout(400)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
@@ -507,6 +507,14 @@ try:
         page.click('.pmi-tab:has-text("Popular")'); page.wait_for_selector('.pmi-r:has-text("Mirador Dorotea hike")')
         ok(page.evaluate('window.__lastInvoke')['body']['kind'] == 'top' and page.get_attribute('.pmi-r:has-text("Mirador Dorotea hike") .pmi-stk', 'data-kind') == 'hike', 'Popular asks for the top list')
         page.screenshot(path=str(SHOTS / 'v-ideas-popular.png'))
+        # map stickers: the off-white edge and the phase-colour icon line up (picked, not picked, home)
+        boxes = page.evaluate("""() => { const w = document.createElement('div'); w.id = 'mk-test'; w.style.cssText = 'position:fixed;left:20px;bottom:20px;display:flex;gap:40px;padding:20px;background:#e8efe8;z-index:99';
+          const one = (k, cls, ic) => `<span class="pmk-i ${cls}"><span class="stk" style="--ico:url(&quot;icons/ideas/${k}-ico.svg?v=3&quot;)${ic ? ';--ic:' + ic : ''}"><img src="icons/ideas/${k}-cut.svg?v=3" alt=""><span class="stk-i"></span></span><b>${k}</b></span>`;
+          w.innerHTML = one('boat', '') + one('hike', 'on') + one('home', 'pmk-home', '#2B2B23'); document.querySelector('.planner.fs').appendChild(w);
+          return [...w.querySelectorAll('.stk')].map(s => { const a = s.querySelector('img').getBoundingClientRect(), b = s.querySelector('.stk-i').getBoundingClientRect(); return [a.x - b.x, a.y - b.y, a.width - b.width, a.height - b.height].map(Math.round); }); }""")
+        page.wait_for_timeout(300); page.screenshot(path=str(SHOTS / 'v-map-stickers.png'), clip={'x': 0, 'y': 700, 'width': 500, 'height': 200})
+        ok(all(v == [0, 0, 0, 0] for v in boxes), f'map stickers: edge and icon line up ({boxes})')
+        page.evaluate("document.getElementById('mk-test').remove()")
         page.click('.pmi-tab:has-text("Top pick")')
         page.click('.dp-crumb'); page.wait_for_timeout(100)
         ok(not page.is_visible('.pmi') and not page.query_selector('.f-row.sel') and not page.query_selector('.dpan'), 'whole phase clears the day')

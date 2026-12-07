@@ -2084,3 +2084,7 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* See Reviews and Add to Plan: outlined pills in the phase colour, no fill */
 .dpan .fcard .pmi-gm, .dpan .fcard .pmi-add { background: none; border: 1.3px solid var(--pc); }
 .dpan .fcard .pmi-gm:hover, .dpan .fcard .pmi-add:hover { background: color-mix(in srgb, var(--pc) 10%, transparent); }
+
+/* map stickers: the older img rules must not reach the edge image inside the sticker box */
+.pmk-i > .stk > img, .pmk-i.on > .stk > img, .pmk-home > .stk > img { box-sizing: border-box; padding: 0; margin: 0; background: none; border-radius: 0; transform: none; filter: none;
+  top: 6px; left: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
