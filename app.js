@@ -1938,7 +1938,8 @@
     }
     pmap.zoomed = true; pmap.el.classList.toggle('zoomed', rows.length > 0);
     // the stop and its pinned ideas fit in the top part of the map, above the ideas card
-    const pins = rows.concat(pmap.morePins || []).filter(x => x.lat != null);
+    // idea stickers only while the ideas are open (See ideas); the stay's home sticker always
+    const pins = ideasOpen || selIdea ? rows.concat(pmap.morePins || []).filter(x => x.lat != null) : [];
     // where you sleep at this stop: booked stays with a place on the map, and the one being filled in
     const hotels = stopStays(S).filter(x => x.status === 'booked' && x.lat != null).map(x => ({ lat: x.lat, lng: x.lng, title: x.name }));
     if (stayForm && stayForm.lat != null && stayForm.day === selDay) hotels.push({ lat: stayForm.lat, lng: stayForm.lng, title: stayForm.name || 'Your stay' });
