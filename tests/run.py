@@ -459,7 +459,7 @@ try:
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         mc = [x for x in db['stop_ideas'] if x['text'] == 'Milodon Cave'][0]; gg = [x for x in db['stop_ideas'] if x['text'] == 'Grey Glacier boat'][0]
         ok(mc.get('lat') == -51.57 and mc.get('geo_tried') and gg.get('lat') is None and gg.get('geo_tried'), f'ideas are placed only when found near the stop ({mc.get("lat")}, {gg.get("lat")})')
-        ok(page.get_attribute('.pmi-r:has-text("Grey Glacier boat") .pmi-stk', 'src').endswith('ideas/boat.svg?v=2') and page.get_attribute('.pmi-r:has-text("Milodon Cave") .pmi-stk', 'src').endswith('ideas/nature.svg?v=2'),
+        ok(page.get_attribute('.pmi-r:has-text("Grey Glacier boat") .pmi-stk', 'data-kind') == 'boat' and page.get_attribute('.pmi-r:has-text("Milodon Cave") .pmi-stk', 'data-kind') == 'nature',
            'each idea has a sticker for its kind')
         gm = page.get_attribute('.pmi-r:has-text("Grey Glacier boat") .pmi-gm', 'href')
         ok(gm.startswith('https://www.google.com/maps/search/') and 'Grey%20Glacier%20boat' in gm and 'Puerto%20Natales' in gm, f'See Reviews searches Google Maps for it ({gm})')
@@ -505,7 +505,7 @@ try:
         n = len(db['stop_ideas']); page.click('.pmi-tab:has-text("Top pick")'); page.click('.pmi-tab:has-text("For you")'); page.wait_for_timeout(300)
         ok(len(page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")['stop_ideas']) == n and page.is_visible('.pmi-r:has-text("Sea kayak")'), 'opening it again uses what was kept')
         page.click('.pmi-tab:has-text("Popular")'); page.wait_for_selector('.pmi-r:has-text("Mirador Dorotea hike")')
-        ok(page.evaluate('window.__lastInvoke')['body']['kind'] == 'top' and page.get_attribute('.pmi-r:has-text("Mirador Dorotea hike") .pmi-stk', 'src').endswith('ideas/hike.svg?v=2'), 'Popular asks for the top list')
+        ok(page.evaluate('window.__lastInvoke')['body']['kind'] == 'top' and page.get_attribute('.pmi-r:has-text("Mirador Dorotea hike") .pmi-stk', 'data-kind') == 'hike', 'Popular asks for the top list')
         page.screenshot(path=str(SHOTS / 'v-ideas-popular.png'))
         page.click('.pmi-tab:has-text("Top pick")')
         page.click('.dp-crumb'); page.wait_for_timeout(100)

@@ -1767,7 +1767,10 @@
     ['nature', /park|wildlife|wetland|bird|forest|garden|nature|reserve|beach|dune|hot spring|cave/i],
     ['tour', /tour|\bride|class|lesson|horse|bike|cycling|\bshow|festival|day trip/i]];
   const ideaKind = t => (IKIND.find(x => x[1].test(t)) || ['general'])[0];
-  const IICON = k => 'icons/ideas/' + k + '.svg?v=2';   // bump when the sticker files change, so browsers don't keep the old ones
+  const IICON = k => 'icons/ideas/' + k + '.svg?v=3';   // bump when the sticker files change, so browsers don't keep the old ones
+  // a sticker: its off-white cut-out edge, and the icon on top painted in the phase colour (or --ic)
+  const stk = (k, cls, ic) => h('span', { class: 'stk' + (cls ? ' ' + cls : ''), 'data-kind': k, style: Object.assign({ '--ico': 'url("icons/ideas/' + k + '-ico.svg?v=3")' }, ic ? { '--ic': ic } : {}) },
+    h('img', { src: 'icons/ideas/' + k + '-cut.svg?v=3', alt: '' }), h('span', { class: 'stk-i' }));
   const ICLOCK = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   const IPLUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   const IMINUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>';
@@ -1895,7 +1898,7 @@
         h('div', { class: 'fc-t' }, h('h3', null, S.s.place)), tabs, h('div', { class: 'pmi-sub' }, sub)];   // the place, the lists, then where this list comes from
       // the whole idea picks it, except its two buttons
       const card = x => h('div', { class: 'pmi-r idea ' + x.st + (selIdea === x.id ? ' on' : ''), 'data-id': x.id, onclick: e => { if (!e.target.closest('.pmi-acts, .pmi-t, .pmi-n')) pick(x); } },
-        h('button', { type: 'button', class: 'pmi-n', tabindex: '-1', 'aria-hidden': 'true', onclick: () => pick(x) }, h('img', { class: 'pmi-stk', src: IICON(x.kind), alt: '' })),
+        h('button', { type: 'button', class: 'pmi-n', tabindex: '-1', 'aria-hidden': 'true', onclick: () => pick(x) }, stk(x.kind, 'pmi-stk')),
         h('div', { class: 'pmi-c' },
           x.status || x.reason ? h('em', { class: 'pmi-st' }, [x.status, forYou(x.reason)].filter(Boolean).join(' • ')) : null,
           h('button', { type: 'button', class: 'pmi-t', 'aria-pressed': String(selIdea === x.id), onclick: () => pick(x) }, x.title),
@@ -1966,11 +1969,11 @@
     pins.forEach(x => {
       const on = !!picked && picked.id === x.id;
       const el = h('button', { class: 'pmk-i ' + x.st + (on ? ' on' : picked ? ' dim' : ''), title: x.title, 'aria-label': 'Idea: ' + x.title + (x.status ? ' (' + x.status + ')' : ''), 'aria-pressed': String(on),
-        onclick: e => { e.stopPropagation(); selIdea = selIdea === x.id ? null : x.id; paintSel(); } }, h('img', { src: IICON(x.kind), alt: '' }), h('b', null, x.title));
+        onclick: e => { e.stopPropagation(); selIdea = selIdea === x.id ? null : x.id; paintSel(); } }, stk(x.kind), h('b', null, x.title));
       pmap.marks.push(new pmap.mb.Marker({ element: el, anchor: 'top', offset: [0, on ? -29 : -23] }).setLngLat([x.lng, x.lat]).addTo(m));
     });
     // where you sleep: the home sticker
-    hotels.forEach(x => pmap.marks.push(new pmap.mb.Marker({ element: h('span', { class: 'pmk-i pmk-home', title: x.title, role: 'img', 'aria-label': 'Stay: ' + x.title }, h('img', { src: IICON('home'), alt: '' }), h('b', null, x.title)),
+    hotels.forEach(x => pmap.marks.push(new pmap.mb.Marker({ element: h('span', { class: 'pmk-i pmk-home', title: x.title, role: 'img', 'aria-label': 'Stay: ' + x.title }, stk('home', '', '#2B2B23'), h('b', null, x.title)),
       anchor: 'top', offset: [0, -25] }).setLngLat([x.lng, x.lat]).addTo(m)));
     // a picked idea and a stay with a place: a dotted line between them, and a rough drive time
     const home = picked && hotels[0];

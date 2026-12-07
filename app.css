@@ -2061,3 +2061,14 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 
 /* in the ideas list every sticker sits on its phase-colour disc (the map keeps the disc for the picked one) */
 .dpan .fcard .pmi-n::after { opacity: 1; }
+
+/* stickers in the phase colour: the cut-out edge is an image, the icon a mask painted with the phase colour */
+.stk { position: relative; display: block; flex: none; }
+.stk > img, .stk > .stk-i { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stk > .stk-i { background: var(--ic, var(--pc, #4A453D)); -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
+.dpan .fcard .pmi-stk { filter: drop-shadow(0 1px 1px rgba(43,39,34,.16)); }
+/* on the map: the sticker box carries the size, the disc when picked, the tilt and the shadow */
+.pmk-i > .stk { width: 34px; height: 34px; box-sizing: content-box; padding: 6px; border-radius: 50%; background: none; transform: rotate(-5deg); filter: drop-shadow(0 1px 1px rgba(43,39,34,.16)); }
+.pmk-i > .stk > img, .pmk-i > .stk > .stk-i { inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
+.pmk-i.on > .stk { width: 46px; height: 46px; background: var(--pc, #4A453D); }
+.pmk-home > .stk { width: 38px; height: 38px; transform: rotate(3deg); }
