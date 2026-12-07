@@ -2045,3 +2045,4 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .pmk-i.on::before { content: none; }
 /* the list's label matches the section labels under it */
 .dpan .fcard .pmi-sub { font-size: 11px; }
+.dpan .fcard .xf-opt.pmi-tab:hover > span:not(.xf-ic), .dpan .fcard .xf-opt.pmi-opt:hover > span:not(.xf-ic) { text-decoration: none; }
