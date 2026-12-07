@@ -1080,12 +1080,13 @@
 
     const menuBox = h('div', { class: 'menu hidden' },
       h('button', { onclick: () => { hideMenu(); renameModal(); } }, 'Rename'),
+      h('button', { onclick: () => { hideMenu(); editingDates = true; renderTrip(currentTab()); } }, trip.start_date ? 'Edit dates' : 'Add dates'),
       h('button', { onclick: () => { hideMenu(); toggleArchive(); } }, trip.archived ? 'Unarchive' : 'Archive'),
       h('hr'),
       h('button', { class: 'danger', onclick: () => { hideMenu(); deleteTrip(); } }, 'Delete trip'));
     const hideMenu = () => menuBox.classList.add('hidden');
     const menuBtn = h('button', { class: 'icon-btn', 'aria-label': 'Trip menu', onclick: e => { e.stopPropagation(); menuBox.classList.toggle('hidden'); } }, svg(ICON.more));
-    document.onclick = () => { hideMenu(); if (bkPop && tab === 'bookings') { bkPop = null; renderTrip('bookings'); return; } if (openMenu) { openMenu = null; document.querySelectorAll('.pmenu').forEach(m => m.classList.add('hidden')); } };
+    document.onclick = () => { hideMenu(); document.querySelectorAll('.tsw-menu').forEach(m => { m.classList.add('hidden'); const b = m.previousElementSibling; if (b) b.setAttribute('aria-expanded', 'false'); }); if (bkPop && tab === 'bookings') { bkPop = null; renderTrip('bookings'); return; } if (openMenu) { openMenu = null; document.querySelectorAll('.pmenu').forEach(m => m.classList.add('hidden')); } };
 
     const counts = [];
     days.forEach(d => { const last = counts[counts.length - 1]; if (last && last.id === (d.phase_id || '')) last.n++; else counts.push({ id: d.phase_id || '', n: 1 }); });
@@ -1108,7 +1109,8 @@
     const planner = tab === 'planner';
     if (planner) saveState = h('span', { class: 'save-state saved' }, 'All changes saved');
     document.body.classList.toggle('fs', planner);
-    show(tripBar(trip, tab, tab !== 'itinerary' ? [tripHead(true), h('div', { class: 'menu-wrap' }, menuBtn, menuBox)] : null),
+    const sw = tripSwitch(trip, [metaText(trip), planner ? ' · ' : '', planner ? saveState : null], editingDates ? h('div', { class: 'tb-trip' }, datesEditor()) : null);
+    show(tripBar(trip, tab, [sw, tab !== 'itinerary' ? h('div', { class: 'menu-wrap' }, menuBtn, menuBox) : null]),
       tab === 'bookings' ? h('main', { class: 'bk-main' }, bookingsTab()) : planner ? h('main', { class: 'fs-main' }, plannerTab()) : h('main', null,
         tripHead(false),
         used.length ? [
@@ -1328,7 +1330,7 @@
   const PLACES = window.SuitcasePlaces;
   const LISTING = window.LISTING;
   let curPhase = 0;          // index of the phase card in focus
-  let allOn = false, allBig = false;   // the All tab: the whole trip as one itinerary; its route map opened
+  let allOn = false, allBig = false, allFull = false;   // the Overview tab; its route map opened; the full itinerary opened from it
   let lastPhase = 0;         // for the slide-in direction
   let addingPhase = false;   // the blank "Add a phase" card is in focus
   let nightsOpen = null;
@@ -1350,14 +1352,14 @@
     if (curPhase > n - 1) curPhase = Math.max(0, n - 1);
     if (!L.free.length) addingPhase = false;
     const blankOn = !n || addingPhase;
-    const pick = i => { allOn = false; allBig = false; lastPhase = curPhase; curPhase = i; selDay = null; selIdea = null; addingPhase = false; openMenu = null; renderTrip('planner'); };
+    const pick = i => { allOn = false; allBig = false; allFull = false; lastPhase = curPhase; curPhase = i; selDay = null; selIdea = null; addingPhase = false; openMenu = null; renderTrip('planner'); };
 
     /* the phases as folder tabs: a number and the name, in the phase's colour */
     const pc = i => LAYOUT.pairOf(L.phases[i] && L.phases[i].colour);
     if (!n) allOn = false;
     const tl = h('div', { class: 'tl', role: 'tablist', 'aria-label': 'Phases' },
-      n ? h('button', { class: 'tl-all ftab' + (allOn ? ' on' : ''), role: 'tab', 'aria-selected': String(allOn), title: 'The whole trip as one itinerary',
-        onclick: () => { if (allOn) return; allOn = true; allBig = false; selDay = null; selIdea = null; addingPhase = false; openMenu = null; renderTrip('planner'); } }, h('b', null, 'All')) : null,
+      n ? h('button', { class: 'tl-all ftab' + (allOn ? ' on' : ''), role: 'tab', 'aria-selected': String(allOn), title: 'The trip at a glance',
+        onclick: () => { if (allOn && !allFull) return; allOn = true; allFull = false; allBig = false; selDay = null; selIdea = null; addingPhase = false; openMenu = null; renderTrip('planner'); } }, h('b', null, 'Overview')) : null,
       L.phases.map((p, i) => {
         const st = LAYOUT.startIdx(L, i), on = i === curPhase && !blankOn && !allOn, c = pc(i);
         return h('button', { class: 'tl-ph ftab' + (on ? ' on' : ''), role: 'tab', style: { '--tc': c.dark, '--tl': c.light },
@@ -1424,6 +1426,8 @@
     });
     const open = r => { allOn = false; allBig = false; curPhase = r.i; locEdit = null; selDay = r.d.id; selIdea = null; selCat = null; ideasOpen = false; bkMenu = false; stayForm = null; rngOpen = false; xChoose = null; xBk = null; xForm = null; renderTrip('planner'); };
     const dash = v => v ? v : h('span', { class: 'none' }, '-');
+    const metaL = (t.start_date ? md(fmt.dateAt(0)) + ' – ' + md(fmt.dateAt(Math.max(0, total - 1))) + ' · ' : '') + plural(total, 'day') + ' · ' + plural(stopsN, 'stop');
+    if (!allFull) return overview(L, tl, rowsOf, open, dash, metaL);
     const body = h('tbody', null, ...rowsOf.map(r => {
       const tr = h('tr', { class: r.phs ? 'phs' : '', style: { '--pc': r.c }, tabindex: '0', 'aria-label': 'Open ' + (r.date ? md(r.date) : 'day ' + (r.idx + 1)) + ' in ' + r.phase, onclick: () => open(r),
           onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } } },
@@ -1439,11 +1443,57 @@
     const table = h('div', { class: 'itw' }, h('table', { class: 'itg' },
       h('thead', null, h('tr', null, ...['Date', 'Stop', 'Plan', 'Stay', 'Getting there', 'Notes', 'Key times'].map((x, k) => h('th', { class: k === 0 ? 'idt' : '', scope: 'col' }, x)))), body));
     const meta = (t.start_date ? md(fmt.dateAt(0)) + ' – ' + md(fmt.dateAt(Math.max(0, total - 1))) + ' · ' : '') + plural(total, 'day') + ' · ' + plural(stopsN, 'stop');
-    const head = h('div', { class: 'all-head' }, h('h1', { class: 'all-t' }, t.name || 'Trip'), h('div', { class: 'all-meta' }, meta),
-      t.subtitle ? h('p', { class: 'all-desc' }, t.subtitle) : null,
+    const head = h('div', { class: 'all-head' }, h('button', { class: 'all-back', onclick: () => { allFull = false; renderTrip('planner'); } }, '‹ Overview'),
+      h('h1', { class: 'all-t' }, 'Full itinerary'), h('div', { class: 'all-meta' }, (t.name || 'Trip') + ' · ' + meta),
       h('p', { class: 'all-note' }, 'This table is view only. Click a day to open it in its phase, where you can change it.'));
     return h('section', { class: 'planner fs all' + (allBig ? ' bigmap' : ''), style: { '--pc': '#4A453D', '--pl': '#ECE8DF', '--pt': '#F6F3EC' } },
       h('div', { class: 'pfold' }, tl, h('div', { class: 'fpage' }, h('div', { class: 'fpaper' }, head, table)), tripRoute(L)));
+  }
+
+  /* Overview (board A3): the trip's name and story on the left, its bookings and checklist tucked into a kraft pocket;
+     on the right a grid sheet with the full itinerary on a punched card; the route map clipped to the top corner. */
+  function overview(L, tl, rowsOf, open, dash, metaL) {
+    const t = tripData.trip;
+    const row = r => h('tr', { class: r.phs ? 'phs' : '', style: { '--pc': r.c }, tabindex: '0', 'aria-label': 'Open ' + (r.date ? md(r.date) : 'day ' + (r.idx + 1)) + ' in ' + r.phase, onclick: () => open(r),
+        onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } } },
+      h('td', { class: 'idt' }, r.date ? [md(r.date), h('span', { class: 'iwd' }, wd(r.date)), h('span', { class: 'idn' }, 'Day ' + (r.idx + 1))] : 'Day ' + (r.idx + 1)),
+      h('td', { class: 'stp' }, h('span', { class: 'phc' }, r.phase), r.place ? h('span', { class: 'loc' }, r.place) : null),
+      h('td', { class: 'pln' }, r.plan ? String(r.plan).split(' · ').filter(Boolean).map((x, k) => h('span', { class: k ? 'pp more' : 'pp' }, x)) : dash('')),
+      h('td', { class: 'nte' }, r.notes ? h('span', { class: 'clamp' }, r.notes) : dash('')));
+    const card = h('div', { class: 'ov-it' },
+      h('div', { class: 'ov-k' }, h('span', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>' }), 'Full itinerary'),
+      h('div', { class: 'itw' }, h('table', { class: 'itg' },
+        h('thead', null, h('tr', null, ...['Date', 'Stop', 'Plan', 'Notes'].map((x, k) => h('th', { class: k === 0 ? 'idt' : '', scope: 'col' }, x)))), h('tbody', null, ...rowsOf.map(row)))),
+      h('button', { class: 'ov-go', onclick: () => { allFull = true; renderTrip('planner'); } }, 'Open the itinerary ', h('span', { 'aria-hidden': 'true' }, '→')));
+    const left = h('div', { class: 'ov-l' },
+      h('h1', { class: 'all-t' }, t.name || 'Trip'), h('div', { class: 'all-meta' }, metaL),
+      t.subtitle ? h('p', { class: 'all-desc' }, t.subtitle) : null,
+      ovPocket());
+    return h('section', { class: 'planner fs all ov' + (allBig ? ' bigmap' : ''), style: { '--pc': '#4A453D', '--pl': '#ECE8DF', '--pt': '#F6F3EC' } },
+      h('div', { class: 'pfold' }, tl, h('div', { class: 'fpage' }, h('div', { class: 'fpaper' }, h('div', { class: 'ov' }, left, h('div', { class: 'ov-r' }, card))))), tripRoute(L));
+  }
+  // the pocket: a checklist sheet (coming soon) and the bookings on one form sheet, a box for each kind; it opens Bookings
+  function ovPocket() {
+    const stats = bookingStats(bookingRows()).filter(x => x.n);
+    const short = { stays: 'Stays', flights: 'Flights', other: 'Trains & buses', cars: 'Car rental', acts: 'Activities' };
+    const fv = (r, k) => (r.f && r.f[k] && (r.f[k].show || r.f[k].v)) || '';
+    const lab = r => r.sec === 'stays' ? [r.stop, fv(r, 'name') || r.nn].filter(Boolean).join(' · ')
+      : r.sec === 'acts' ? (fv(r, 'name') || (r.ty && r.ty.label) || 'Activity')
+      : [r.x && r.x.from_place, r.x && r.x.to_place].filter(Boolean).join(' → ') || (r.ty && r.ty.label) || '';
+    const when = r => r.d1 && r.d1.date ? md(r.d1.date) : r.d1 && r.d1.day != null ? 'Day ' + (r.d1.day + 1) : '';
+    const yes = r => r.st === 'ok' || r.st === 'att';
+    const box = x => h('div', { class: 'bx' },
+      h('div', { class: 'bl' }, h('span', { class: 'bt' }, short[x.key] || x.name), h('span', { class: 'bn' }, x.b + ' of ' + x.n + ' booked'),
+        h('span', { class: 'dots', 'aria-hidden': 'true' }, ...x.rows.slice(0, 8).map(r => h('span', { class: 'o' + (yes(r) ? ' y' : '') })))),
+      h('ul', { class: 'br' }, ...x.rows.slice(0, 2).map(r => h('li', null, h('b', null, lab(r)), h('i', null, when(r)))),
+        x.n > 2 ? h('li', { class: 'more' }, h('b', null, '+ ' + (x.n - 2) + ' more')) : null));
+    const b = stats.reduce((a, x) => a + x.b, 0), n = stats.reduce((a, x) => a + x.n, 0);
+    return h('div', { class: 'pkt' },
+      h('div', { class: 'csheet', title: 'The checklist is coming soon' }, h('h4', null, 'Checklist'), h('span', { class: 'soonst' }, 'Soon'),
+        h('ul', { class: 'cl', 'aria-hidden': 'true' }, ...[0, 1, 2, 3, 4, 5].map(() => h('li', null, h('span', { class: 'cb' }))))),
+      h('a', { class: 'bsheet', href: bkHash(), 'aria-label': 'Bookings: ' + b + ' of ' + n + ' booked. Open bookings' },
+        h('h4', null, 'Bookings'), stats.length ? stats.map(box) : h('p', { class: 'bnone' }, 'Nothing to book yet. Stays and transfers show here once the trip has stops.')),
+      h('div', { class: 'pkw', 'aria-hidden': 'true' }, h('div', { class: 'pocket' })));
   }
 
   /* The whole trip's route: a small square map clipped to the folder; clicked, it opens over the sheet; × closes it. */
@@ -3986,13 +4036,46 @@
     const you = h('div', { class: 'menu hidden you-menu' }, session ? h('span', { class: 'you-mail' }, session.user.email) : null, h('button', { onclick: signOut }, 'Sign out'));
     const av = session ? h('button', { class: 'tb-av', 'aria-label': 'You: ' + session.user.email, onclick: e => { e.stopPropagation(); you.classList.toggle('hidden'); } }, (session.user.email || '?').slice(0, 1).toUpperCase()) : null;
     document.addEventListener('click', () => you.classList.add('hidden'), { once: true });
+    // as on board A3: no wordmark or section links; the trip (a switcher), its menu, Share (soon) and you, at the right of the tabs row.
+    // Bookings and the itinerary are reached from the Overview, so their pages get a way back to the Planner.
+    const share = h('button', { class: 'tb-shr', 'aria-label': 'Share (coming soon)', title: 'Sharing is coming soon', 'aria-disabled': 'true', onclick: () => toast('Sharing is coming soon') },
+      h('span', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>' }));
     return h('header', { class: 'tbar' },
-      h('a', { class: 'tb-word crumb', href: '#/', 'aria-label': 'My trips' }, 'suitcase', h('i', { 'aria-hidden': 'true' }, '✶')),
-      bottomNav(trip, tab),
+      tab !== 'planner' ? h('a', { class: 'tb-back', href: '#/trip/' + trip.id }, h('span', { 'aria-hidden': 'true' }, '‹ '), 'Planner') : null,
       h('div', { class: 'spacer' }),
       right,
+      share,
       av ? h('div', { class: 'menu-wrap' }, av, you) : null);
   }
+  // the trip's name is a switcher: your other trips, then All trips and New trip
+  let tripsCache = null;
+  function tripSwitch(trip, sub, extra) {
+    const list = h('ul', { role: 'none' });
+    const menu = h('div', { class: 'tsw-menu hidden', role: 'menu', 'aria-label': 'Trips' }, h('div', { class: 'tsw-k' }, 'Your trips'), list,
+      h('div', { class: 'tsw-ft' },
+        h('a', { class: 'tsw-b', role: 'menuitem', href: '#/' }, h('span', { 'aria-hidden': 'true', html: GRID_ICON }), 'All trips'),
+        h('button', { class: 'tsw-b', role: 'menuitem', onclick: () => { shut(); newTripModal(); } }, '+ New trip')));
+    const fill = async () => {
+      const draw = ts => list.replaceChildren(...ts.map(x => h('li', { role: 'none' }, h('a', { class: 'tsw-t' + (x.id === trip.id ? ' on' : ''), role: 'menuitem', href: '#/trip/' + x.id, 'aria-current': x.id === trip.id ? 'true' : null },
+        h('span', { class: 'tsw-n' }, x.name || 'Untitled trip', h('small', null, metaText(x))), x.id === trip.id ? h('span', { class: 'tsw-ck', 'aria-hidden': 'true' }, '✓') : null))));
+      draw(tripsCache || [trip]);
+      const { data, error } = await sb.from('trips').select('id,name,start_date,end_date,length_days,archived').eq('archived', false).order('start_date', { ascending: true, nullsFirst: false });
+      if (error || !data) return;
+      tripsCache = data.some(x => x.id === trip.id) ? data : [trip].concat(data);
+      if (menu.isConnected) draw(tripsCache);
+    };
+    const shut = () => { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
+    const btn = h('button', { class: 'tsw-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'Switch trip',
+        onclick: e => { e.stopPropagation(); if (menu.classList.toggle('hidden')) { shut(); return; } btn.setAttribute('aria-expanded', 'true'); fill(); } },
+      h('span', { class: 'tsw-g', 'aria-hidden': 'true', html: GRID_ICON }),
+      h('span', { class: 'tsw-nm' }, h('b', null, trip.name || 'Trip'), h('small', null, sub)),
+      h('span', { class: 'tsw-ch', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' }));
+    menu.addEventListener('click', e => e.stopPropagation());
+    menu.addEventListener('keydown', e => { if (e.key === 'Escape') { shut(); btn.focus(); } });
+    btn.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+    return h('div', { class: 'tsw' }, btn, menu, extra);
+  }
+  const GRID_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>';
   function bottomNav(trip, tab) {
     return h('nav', { class: 'fnav', 'aria-label': 'Trip sections' },
       h('a', { class: 'fn' + (tab === 'planner' ? ' on' : ''), href: '#/trip/' + trip.id, 'aria-current': tab === 'planner' ? 'page' : null }, 'Planner'),

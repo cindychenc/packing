@@ -102,7 +102,12 @@ try:
         page.click('.modal .empty-start')
         page.wait_for_selector('.planner .pcard.start'); page.mouse.move(5, 5)
         tt = page.text_content('.pcard.start'); ok("Let's get started." in tt and '14 days to plan' in tt, f'new trip opens on the Planner, empty ({tt[:60]!r})')
-        ok(page.is_visible('.fnav .fn.on:has-text("Planner")') and page.is_visible('.fnav a.fn:has-text("Bookings")') and page.is_visible('.fnav .fn.off:has-text("Checklist")'), 'bottom nav: Planner on, Bookings, Checklist soon')
+        ok(not page.query_selector('.tb-word') and not page.query_selector('.fnav') and page.is_visible('.tsw-btn .tsw-nm b') and page.is_visible('.tb-shr'), 'header: no wordmark or nav; the trip switcher and Share')
+        page.click('.tsw-btn'); page.wait_for_selector('.tsw-menu:not(.hidden) .tsw-t.on'); page.wait_for_timeout(300)
+        ok(page.is_visible('.tsw-t.on .tsw-ck') and page.is_visible('.tsw-b:has-text("All trips")') and page.is_visible('.tsw-b:has-text("New trip")'), 'the switcher lists your trips, this one ticked, with All trips and New trip')
+        page.screenshot(path=str(SHOTS / '04c-switcher.png'))
+        page.keyboard.press('Escape'); ok(page.is_hidden('.tsw-menu'), 'Escape closes the switcher')
+        page.click('.tbar .menu-wrap .icon-btn'); ok(page.is_visible('.tbar .menu button:has-text("Edit dates")'), 'Edit dates is in the trip menu'); page.mouse.click(600, 500)
         page.evaluate("location.hash = location.hash.replace(/\\/(itinerary|bookings).*$/, '') + '/itinerary'"); page.wait_for_selector('.itin-empty')
         ok('Nothing on the itinerary yet' in page.inner_text('.itin-empty'), 'empty itinerary')
         ok('Mon, Apr 5 – Sun, Apr 18, 2027 · 14 days' in page.inner_text('.trip-head .meta'), f"header meta ({page.inner_text('.trip-head .meta')!r})")
@@ -203,7 +208,7 @@ try:
         ok(not page.is_visible('.dates-editor'), 'Done closes the date editor')
 
         # 9. My trips card
-        page.click('a.crumb'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
         ok('Portugal' in page.inner_text('.trip-card'), 'trip card shown')
         page.screenshot(path=str(SHOTS / '08-trips.png'))
 
@@ -213,8 +218,8 @@ try:
         page.click('.seg-btn:has-text("Not yet")'); page.click('.len-pill:has-text("2 weeks")')
         page.click('.modal button:has-text("Next →")'); page.wait_for_selector('.fsec'); page.click('.modal .empty-start'); page.wait_for_selector('.planner')
         ok(page.input_value('#firststop') == 'Tokyo' and page.text_content('.start-t') == 'Japan', 'a single city becomes the first stop, ready to add')
-        ok('14 days · no dates yet' in page.inner_text('.trip-head .meta'), 'rough trip created without dates')
-        page.click('a.crumb'); page.wait_for_selector('.trip-card >> nth=1')
+        ok('14 days · no dates yet' in page.inner_text('.tsw-nm small'), 'rough trip created without dates')
+        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card >> nth=1')
         card = page.inner_text('.trip-card:has-text("Tokyo")')
         ok('no dates yet' in card.lower() and '14 days · dates open' in card, f'undated trip card ({card!r})')
         page.click('.trip-card:has-text("Tokyo")'); page.wait_for_selector('.planner')
@@ -222,7 +227,7 @@ try:
         ok(page.is_visible('.f-row.gh .f-day:has-text("DAY")') and len(page.query_selector_all('.f-row.gh')) == 2, 'undated trip: days are DAY 1, DAY 2…')
         page.evaluate("location.hash = location.hash.replace(/\\/(itinerary|bookings).*$/, '') + '/itinerary'"); page.wait_for_selector('.itin-empty')
         ok('14 days · no dates yet' in page.inner_text('.itin-empty'), 'undated empty itinerary')
-        page.click('a.crumb'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
 
         # 9c. apply_layout in the fake backend (same rules as the database)
         res = page.evaluate("""async () => {
@@ -289,9 +294,17 @@ try:
         # All: the whole trip as one itinerary, view only; a row opens its day in its phase; the route map opens and closes
         ok(not page.query_selector('.fnav a:has-text("Itinerary")'), 'the top bar has no Itinerary')
         was = page.get_attribute('.pcard.live .f-row.sel', 'data-day'); phase_was = page.inner_text('.tl-ph.on b')
-        page.click('.tl-all'); page.wait_for_selector('.planner.fs.all .itg')
+        page.click('.tl-all'); page.wait_for_selector('.planner.fs.all.ov .ov-it .itg')
+        ok(page.inner_text('.tl-all') == 'Overview', 'the tab is called Overview')
+        bs = page.inner_text('.pkt .bsheet'); ok('BOOKINGS' in bs.upper() and 'booked' in bs and page.get_attribute('.pkt .bsheet', 'href').endswith('/bookings') and 'Soon' in page.inner_text('.pkt .csheet'), f'Overview: the pocket holds the bookings (live) and the checklist (soon) ({bs[:80]!r})')
+        mk = page.evaluate("getComputedStyle(document.querySelector('.ov-it')).maskImage || getComputedStyle(document.querySelector('.ov-it')).webkitMaskImage")
+        fm = page.evaluate("getComputedStyle(document.querySelector('.planner.fs.ov .fpage')).maskImage || getComputedStyle(document.querySelector('.planner.fs.ov .fpage')).webkitMaskImage")
+        ok('svg' in mk and fm == 'none', f'the itinerary card is punched; the board is not ({fm[:20]!r})')
+        page.screenshot(path=str(SHOTS / 'v-overview.png'))
+        ovn = len(page.query_selector_all('.ov-it .itg tbody tr'))
+        page.click('.ov-go'); page.wait_for_selector('.all-head .itg, .planner.fs.all:not(.ov) .itg')
         nrows = len(page.query_selector_all('.itg tbody tr')); tot = page.evaluate("JSON.parse(localStorage.getItem('fake:db')).trips.find(t => location.hash.includes(t.id)).length_days")
-        ok(nrows > 5 and not page.query_selector('.planner.fs.all .pmap') and 'This table is view only' in page.inner_text('.all-head') and page.is_visible('.tr-mini'), f'All: a row a day ({nrows}), no map, the view-only note and the route map')
+        ok(nrows > 5 and nrows == ovn and not page.query_selector('.planner.fs.all .pmap') and 'This table is view only' in page.inner_text('.all-head') and page.is_visible('.tr-mini'), f'Open the itinerary: a row a day ({nrows}), no map, the view-only note and the route map')
         page.screenshot(path=str(SHOTS / 'v-all.png'))
         page.click('.tr-mini'); page.wait_for_selector('.tr-big'); page.screenshot(path=str(SHOTS / 'v-all-route.png')); page.click('.tr-x'); page.wait_for_selector('.tr-mini')
         ok(not page.query_selector('.tr-big'), 'the route map opens and closes')
@@ -355,7 +368,7 @@ try:
         page.set_viewport_size({'width': 420, 'height': 860}); page.wait_for_timeout(200)
         page.screenshot(path=str(SHOTS / '12-planner-phone.png'), full_page=True)
         page.set_viewport_size({'width': 1360, 'height': 900})
-        page.click('a.crumb'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
 
         # 9e. the form → draft-trip (faked) → three routes in a table → tweak one → Build my trip
         page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
@@ -778,11 +791,11 @@ try:
         ok('Fitz Roy' not in mt, 'a booking the change puts back on its date is not listed')
         n0 = len(page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")['days']); page.click('.modal.ask button:has-text("Keep as is")'); page.wait_for_timeout(300)
         ok(len(page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")['days']) == n0, 'Keep as is changes nothing')
-        page.click('.n-done'); page.click('.trip-head .link-btn:has-text("Edit dates")'); page.fill('.dates-editor input.date-chip', '2027-01-12'); page.dispatch_event('.dates-editor input.date-chip', 'change')
+        page.click('.n-done'); page.click('.tbar .menu-wrap .icon-btn'); page.click('.tbar .menu button:has-text("Edit dates")'); page.fill('.dates-editor input.date-chip', '2027-01-12'); page.dispatch_event('.dates-editor input.date-chip', 'change')
         page.wait_for_selector('.modal.ask'); mt = page.inner_text('.modal.ask')
         ok('Start the trip on Jan 12?' in mt and 'booked items to update' in mt.lower() and 'Bus · Pucón → El Chaltén' in mt, f'a new start date with booked items asks first ({mt!r})')
         page.click('.modal.ask button:has-text("Keep dates")')
-        page.click('a.crumb'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
 
         # 9f. import: a link (private, then a shared sheet), a PDF, then an .xlsx file read in the browser
         page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
@@ -811,7 +824,7 @@ try:
         ok(sorted((x['kind'], x['status'], x.get('ref'), bool(x.get('needs_check'))) for x in xs) == [('bus', 'to book', None, False), ('flight', 'booked', 'LA 97', True)] and all(x['from_route'] for x in xs)
            and [x for x in xs if x['kind'] == 'flight'][0]['day_id'] == days[1]['id'] and [x for x in xs if x['kind'] == 'flight'][0]['date'] == '2027-02-04', f'transfers are added as the route legs ({xs})')
         ok(hg and hg[0]['day_id'] == days[3]['id'] and 'Stay from your plan' not in (days[3].get('notes') or '') and 'maybe Ushuaia' in (days[0].get('notes') or ''), 'a stay the plan names comes in to check, unplaced lines go in the notes')
-        page.click('a.crumb'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
         page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
         page.click('.nt-foot button:has-text("Import a plan you have")'); page.wait_for_selector('.imp-link')
         page.set_input_files('.newtrip input[type=file]', files=[{'name': 'Trip.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 fake'}]); page.wait_for_selector('.imp-pl')
@@ -832,9 +845,9 @@ try:
            f'xlsx: read in the browser, own phases, start date ({pv[:200]!r})')
         page.screenshot(path=str(SHOTS / '14-import.png'))
         page.click('.nt-foot button:has-text("Import plan")'); page.wait_for_selector('.pcard.live')
-        ok([e.query_selector('b').text_content() for e in page.query_selector_all('.tl-ph')] == ['Coast', 'Andes'] and 'Apr 5 – Apr 7, 2027' in page.inner_text('.trip-head .meta').replace('Mon, ', '').replace('Wed, ', ''), f"imported trip ({page.inner_text('.trip-head .meta')!r})")
+        ok([e.query_selector('b').text_content() for e in page.query_selector_all('.tl-ph')] == ['Coast', 'Andes'] and 'Apr 5 – Apr 7, 2027' in page.inner_text('.tsw-nm small').replace('Mon, ', '').replace('Wed, ', ''), f"imported trip ({page.inner_text('.tsw-nm small')!r})")
         ok(page.text_content('.trip-head h1') == 'Peru plan' if page.query_selector('.trip-head h1') else True, 'named after the file')
-        page.click('a.crumb'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-b:has-text("All trips")'); page.wait_for_selector('.trip-card')
 
         # 10. delete
         page.click('.trip-card:has-text("Portugal")'); page.wait_for_selector('.planner')
@@ -882,7 +895,7 @@ try:
         cards = [c.inner_text().replace('\n', ' ') for c in page.query_selector_all('.bkc')]
         ok(len(cards) == 5 and 'Stays' in cards[0] and '1 needs attention' in cards[0] and 'CA$ 312 booked so far' in cards[0]
            and 'Flights' in cards[1] and '1 to book' in cards[1] and 'Car rentals' in cards[3] and 'Nothing here yet' in cards[3] and 'Activities' in cards[4] and 'CA$ 40' in cards[4], f'a card for each kind, activities too ({cards})')
-        ok(page.text_content('.fnav .fn.on') == 'Bookings', 'Bookings is on in the bottom nav')
+        ok(page.is_visible('.tb-back:has-text("Planner")'), 'Bookings has a way back to the Planner')
         page.screenshot(path=str(SHOTS / '15-bookings.png'))
         page.click('.bkc:has-text("Stays")'); page.wait_for_selector('.bkt')
         rows = page.query_selector_all('.bkt-r[data-key]')
