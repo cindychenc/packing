@@ -1762,7 +1762,7 @@
     if (!prefDraft) prefDraft = { loves: (p.loves || []).slice(), fitness: p.fitness || null };
     const NTF = window.SuitcaseNewTrip.FORM;
     // the same picker as a transfer's Type: plain words, the chosen ones circled in ink
-    const chip = (on, label, fn) => h('button', { type: 'button', class: 'xf-opt pmi-opt' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: fn }, h('span', null, label), on ? h('span', { html: RING }) : null);
+    const chip = (on, label, fn) => h('button', { type: 'button', class: 'xf-opt pmi-opt' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: fn }, steady(label), ringFor('pm:' + label, on));
     const save = async () => {
       const prefs = Object.assign({}, p, { loves: prefDraft.loves, fitness: prefDraft.fitness });
       const { error } = await sb.from('trips').update({ prefs }).eq('id', tripData.trip.id);
@@ -1947,7 +1947,12 @@
   let rngOpen = false, rngPick = null, rngMo = 0;   // the stay's date calendar, its first click, and months moved from the one it opened on
   const BED = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 15h18M7 10V7h4v3"/></svg>';
   const LOCK = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-  const RING = '<svg class="sf-ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M14 9C34 2 80 2 93 13C103 22 90 35 55 37C22 39 3 32 4 21C5 11 30 5 58 5C78 5 90 8 95 12"/><path d="M10 13C24 4 72 1 90 11C99 18 94 31 62 35C30 38 8 33 6 24"/></svg>';   // the hand-drawn ink circle round a chosen word
+  const RING = '<svg class="sf-ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M14 9C34 2 80 2 93 13C103 22 90 35 55 37C22 39 3 32 4 21C5 11 30 5 58 5C78 5 90 8 95 12"/><path pathLength="1" d="M10 13C24 4 72 1 90 11C99 18 94 31 62 35C30 38 8 33 6 24"/></svg>';   // the hand-drawn ink circle round a chosen word
+  // the ring draws itself once when a word is chosen; repaints after that show it already drawn
+  const ringDrawn = new Set();
+  const ringFor = (key, on) => { if (!on) { ringDrawn.delete(key); return null; } const fresh = !ringDrawn.has(key); ringDrawn.add(key); return h('span', { class: fresh ? 'sf-rw draw' : 'sf-rw', html: RING }); };
+  // a label that keeps its bold width, so choosing a word never shifts the others
+  const steady = t => h('span', { class: 'sf-st', 'data-t': t }, t);
   const KSHORT = { site: 'Booking site', rental: 'Rental', direct: 'Direct', camping: 'Camping', other: 'Other' };
   const KINDS = [['site', 'Booking site'], ['rental', 'Home rental'], ['direct', 'Direct with the hotel'], ['camping', 'Camping'], ['other', 'Other']];
   const BOOK_SITES = ['Booking.com', 'Hostelworld', 'Agoda', 'Expedia', 'Hotels.com', 'Trip.com', 'Other site'];
@@ -2312,7 +2317,7 @@
     // Booked on: the kinds as words, the chosen one circled in ink
     const kindSel = h('div', { class: 'sf-pick' }, h('span', { class: 'sf-pkl' }, 'Booked on'),
       h('div', { class: 'sf-pkw', role: 'radiogroup', 'aria-label': 'Booked on' }, ...KINDS.map(([v, t]) => h('button', { class: 'sf-k' + (v === K ? ' on' : ''), role: 'radio', 'aria-checked': String(v === K), 'data-k': v,
-        onclick: () => { if (v === K) return; keepForm(); f.kind = v; paintSel(); } }, h('span', null, KSHORT[v] || t), v === K ? h('span', { html: RING }) : null))));
+        onclick: () => { if (v === K) return; keepForm(); f.kind = v; paintSel(); } }, steady(KSHORT[v] || t), ringFor('bk:' + v, v === K)))));
     const urlIn = inp('sf-url', f.url, 'Paste the link', K === 'rental' ? 'Listing URL' : 'Booking URL', 'url');
     urlIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); autoFill(S); } });
     const urlRow = link ? field(K === 'rental' ? 'Listing URL' : 'Booking URL', h('span', { class: 'sf-urlrow' }, urlIn,
@@ -2796,7 +2801,7 @@
       h('label', { class: 'sf-l' }, h('span', null, 'From'), nIn('xf-nfrom', 'from', 'Where from?', 'From')),
       h('label', { class: 'sf-l' }, h('span', null, 'To'), nIn('xf-nto', 'to', 'Where to?', 'To')),
       h('span', { class: 'xf-tl' }, 'Type'),
-      h('div', { class: 'xf-opts', role: 'radiogroup', 'aria-label': 'Type' }, ...XTYPES.map(([k, t]) => h('button', { class: 'xf-opt' + (nf.kind === k ? ' on' : ''), role: 'radio', 'aria-checked': String(nf.kind === k), onclick: () => { nf.kind = k; paintSel(); } }, ico(k), h('span', null, t), nf.kind === k ? h('span', { html: RING }) : null))),
+      h('div', { class: 'xf-opts', role: 'radiogroup', 'aria-label': 'Type' }, ...XTYPES.map(([k, t]) => h('button', { class: 'xf-opt' + (nf.kind === k ? ' on' : ''), role: 'radio', 'aria-checked': String(nf.kind === k), onclick: () => { nf.kind = k; paintSel(); } }, ico(k), steady(t), ringFor('xt:' + k, nf.kind === k)))),
       h('div', { class: 'sf-acts' }, h('button', { class: 'btn primary xf-go', disabled: nf.kind ? null : true, onclick: async () => {
         if (!nf.kind) return; const v = { ...nf }; xChoose = null; xNew = null;
         await saveTransfer({ day_id: row.id, kind: v.kind, from_place: (v.from || '').trim().slice(0, 120) || null, to_place: (v.to || '').trim().slice(0, 120) || null }, {}); paintSel(); } }, 'Add'))) : null;

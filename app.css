@@ -1897,3 +1897,13 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* map stop pins: no shadow; name and dates in #333 */
 .pmk-stop .pmk-pin { filter: none; }
 .pmk-stop b, .pmk-stop span:last-child { color: rgb(51, 51, 51); }
+
+/* chosen words: the label reserves its bold width so nothing moves when one is picked */
+.sf-st { display: inline-grid; }
+.sf-rw { display: contents; }   /* the ring takes no room in the row */
+.sf-st::after { content: attr(data-t); font-weight: 600; height: 0; overflow: hidden; visibility: hidden; user-select: none; pointer-events: none; }
+/* the ink ring draws itself in, two strokes, the first time a word is chosen */
+.sf-rw.draw .sf-ring path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sf-ink .42s cubic-bezier(.5, 0, .3, 1) forwards; }
+.sf-rw.draw .sf-ring path + path { animation-delay: .3s; animation-duration: .3s; }
+@keyframes sf-ink { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .sf-rw.draw .sf-ring path { animation: none; stroke-dashoffset: 0; } }
