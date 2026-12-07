@@ -2080,3 +2080,7 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* the shadow sits under the whole round sticker (the disc), not just the icon */
 .dpan .fcard .pmi-stk { filter: none; }
 .dpan .fcard .pmi-n::after { box-shadow: 0 1.5px 3px rgba(43,39,34,.18), 0 0 0 .5px rgba(43,39,34,.06); }
+
+/* See Reviews and Add to Plan: outlined pills in the phase colour, no fill */
+.dpan .fcard .pmi-gm, .dpan .fcard .pmi-add { background: none; border: 1.3px solid var(--pc); }
+.dpan .fcard .pmi-gm:hover, .dpan .fcard .pmi-add:hover { background: color-mix(in srgb, var(--pc) 10%, transparent); }
