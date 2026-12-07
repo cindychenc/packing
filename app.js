@@ -1376,6 +1376,7 @@
     const pc = i => LAYOUT.pairOf(L.phases[i] && L.phases[i].colour);
     if (!n) allOn = false;
     const tl = h('div', { class: 'tl', role: 'tablist', 'aria-label': 'Phases' },
+      h('a', { class: 'fall', href: '#/', role: 'link', title: 'View all trips', 'aria-label': 'View all trips', html: GRID_ICON }),
       n ? h('button', { class: 'tl-all ftab' + (allOn ? ' on' : ''), role: 'tab', 'aria-selected': String(allOn), title: 'The trip at a glance',
         onclick: () => { if (allOn && !allFull) return; allOn = true; allFull = false; allBig = false; selDay = null; selIdea = null; addingPhase = false; openMenu = null; renderTrip('planner'); } }, h('b', null, 'Overview')) : null,
       L.phases.map((p, i) => {

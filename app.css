@@ -2249,3 +2249,26 @@ body.fs .fs-main { top: 0; }
 /* Overview: a fold crease down the middle of the folder, between the two sheets */
 .ovw::after { content: ""; position: absolute; top: -14px; bottom: -14px; left: calc(50% + 3.5px); width: 28px; margin-left: -14px; pointer-events: none; z-index: 5; background: linear-gradient(90deg, rgba(51,51,51,0) 0, rgba(51,51,51,.04) 38%, rgba(51,51,51,.13) 49%, rgba(255,255,255,.55) 51%, rgba(255,255,255,.12) 64%, rgba(255,255,255,0) 100%); }
 @media (max-width: 719px) { .ovw::after { content: none; } }
+
+/* ── board A3 tabs: a View all trips circle leads the row; the tabs slope on both ends and overlap, the open one outlined as one shape ── */
+.planner.fs .tl { gap: 38px; }
+.planner.fs .tl.short { gap: 34px; }
+.planner.fs .tl .fall { flex: none; align-self: center; position: relative; left: 2px; margin-right: -6px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #EEEAE2; color: #4A453D; text-decoration: none; }
+.planner.fs .tl .fall:hover { background: #E2DDD1; color: #2B2722; }
+.planner.fs .tl .fall:focus-visible { outline: 2px solid #4A453D; outline-offset: 2px; }
+.planner.fs .tl .fall svg { width: 17px; height: 17px; }
+.planner.fs .tl .fall + .ftab { left: 2px; }
+.planner.fs .ftab { border-radius: 0; padding: 0 8px; filter: drop-shadow(0 -1px 2px rgba(51,51,51,.10)); }
+.planner.fs .tl.short .ftab:not(.on), .planner.fs .tl.short .tl-all:not(.on) { padding: 0 6px; }
+.planner.fs .ftab::before { content: ""; position: absolute; top: 0; bottom: 0; left: -31px; right: auto; width: 32px; background: #DBD5C8; transform: scaleX(-1); -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 42' preserveAspectRatio='none'%3E%3Cpath d='M0 0H7C11 0 13.5 2 14.5 5.5L22 35.5C23.2 40 26.5 42 32 42H0Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 42' preserveAspectRatio='none'%3E%3Cpath d='M0 0H7C11 0 13.5 2 14.5 5.5L22 35.5C23.2 40 26.5 42 32 42H0Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat }
+.planner.fs .ftab.on, .planner.fs .tl-all.on, .planner.fs .tl-free.on { border: 0; box-shadow: none; filter: drop-shadow(0 -1px 0 #D8D2C5) drop-shadow(-1px 0 0 #D8D2C5) drop-shadow(1px 0 0 #D8D2C5) drop-shadow(0 -1px 3px rgba(51,51,51,.10)); }
+.planner.fs .ftab.on::before, .planner.fs .tl-all.on::before { top: 0; right: auto; left: -31px; background: #E6E1D5; }
+.planner.fs .ftab.on::after, .planner.fs .tl-all.on::after, .planner.fs .tl-free.on::after { top: 0; background: #E6E1D5; }
+.planner.fs .tl .ftab:nth-child(2) { z-index: 14; } .planner.fs .tl .ftab:nth-child(3) { z-index: 13; } .planner.fs .tl .ftab:nth-child(4) { z-index: 12; }
+.planner.fs .tl .ftab:nth-child(5) { z-index: 11; } .planner.fs .tl .ftab:nth-child(6) { z-index: 10; } .planner.fs .tl .ftab:nth-child(7) { z-index: 9; }
+.planner.fs .tl .ftab:nth-child(8) { z-index: 8; } .planner.fs .tl .ftab:nth-child(9) { z-index: 7; } .planner.fs .tl .ftab:nth-child(10) { z-index: 6; }
+.planner.fs .tl .ftab:nth-child(11) { z-index: 5; } .planner.fs .tl .ftab:nth-child(12) { z-index: 4; } .planner.fs .tl .ftab:nth-child(13) { z-index: 3; }
+.planner.fs .tl .ftab:nth-child(n+14) { z-index: 2; }
+.planner.fs .tl .ftab.on { z-index: 20; }
+.planner.fs .fpage { border-radius: 12px; }
+.tact-ch svg { display: block; width: 14px; height: 14px; flex: none; }
