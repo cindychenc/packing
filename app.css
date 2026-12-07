@@ -2072,3 +2072,7 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .pmk-i > .stk > img, .pmk-i > .stk > .stk-i { inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
 .pmk-i.on > .stk { width: 46px; height: 46px; background: var(--pc, #4A453D); }
 .pmk-home > .stk { width: 38px; height: 38px; transform: rotate(3deg); }
+
+/* ideas not picked: a lighter phase-colour disc and ring; the picked one keeps the full colour */
+.dpan .fcard .pmi-r.idea:not(.on) .pmi-n::after { background: color-mix(in srgb, var(--pc) 42%, #FCFBF8); }
+.dpan .fcard .pmi-r.idea:not(.on) .pmi-n::before { border-color: color-mix(in srgb, var(--pc) 55%, #FCFBF8); }
