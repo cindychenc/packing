@@ -1,4 +1,11 @@
 @font-face {
+  font-family: 'Courier Prime';
+  src: url('fonts/courier-prime-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
   font-family: 'Inter';
   src: url('fonts/inter-latin.woff2') format('woff2');
   font-weight: 100 900;
@@ -1962,3 +1969,13 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .pmk-home img { width: 34px; height: 34px; transform: rotate(3deg); }
 .pmk-home b { font-weight: 700; }
 .pmk-go { padding: 3px 7px; border-radius: 3px; background: #333; color: #fff; font-family: 'Inter', system-ui, sans-serif; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+
+/* See ideas (board Day): a blue sticker, typed, with an engraved pointing hand, tucked under the plan at the sheet's right edge */
+.dpan .dp-idrow { position: relative; z-index: 2; display: flex; justify-content: flex-end; margin: -12px -22px 0 0; padding: 0 6px 2px 0; }
+.dpan .dp-idrow .dp-see { display: inline-flex; align-items: center; gap: 8px; min-height: 0; padding: 7px 16px; border: 0; border-radius: 999px; background: #8EC3E6; color: #1F3B5A;
+  font-family: 'Courier Prime', 'Courier New', monospace; font-size: 13px; font-weight: 400; line-height: 1.2; white-space: nowrap; cursor: pointer; transform: rotate(-1.5deg); transition: transform .12s; }
+.dpan .dp-idrow .dp-see:hover { background: #8EC3E6; transform: rotate(0deg) translateY(-1px); }
+.dpan .dp-idrow .dp-see:focus-visible { outline: 2px solid #1F3B5A; outline-offset: 3px; }
+.dpan .dp-idrow .dp-see .u { text-decoration: underline dotted; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
+.dpan .dp-idrow .dp-see .hand { display: block; width: 35px; height: auto; flex: none; }
+@media (prefers-reduced-motion: reduce) { .dpan .dp-idrow .dp-see { transition: none; } }

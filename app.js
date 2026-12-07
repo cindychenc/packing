@@ -2299,11 +2299,12 @@
     const add = h('input', { class: 'dp-in', placeholder: 'Add to the plan…', 'aria-label': 'Add to the plan for ' + selDayName(S.st + S.j) });
     add.addEventListener('keydown', e => { if (e.key === 'Enter' && add.value.trim()) { const v = add.value.trim(); add.value = ''; save(parts.concat([v])); setTimeout(() => { const a = document.querySelector('.dpan .dp-add .dp-in'); if (a) a.focus(); }, 30); } });
     const nIdeas = ideasFor(S.s.place, S.p.id).length;
-    const see = h('button', { class: 'dp-see', 'aria-expanded': String(ideasOpen || !!selIdea), onclick: () => { ideasOpen = !(ideasOpen || selIdea); selIdea = null; selCat = null; paintSel(); } },
-      h('span', { class: 'f-sgi', 'aria-hidden': 'true' }, '✦'), ' ' + (ideasOpen || selIdea ? 'Hide ideas' : 'See ideas'));
+    // See ideas: a blue sticker under the plan, typed, with an engraved pointing hand
+    const see = h('div', { class: 'dp-idrow' }, h('button', { class: 'dp-see', 'aria-expanded': String(ideasOpen || !!selIdea), onclick: () => { ideasOpen = !(ideasOpen || selIdea); selIdea = null; selCat = null; paintSel(); } },
+      h('span', { class: 'u' }, ideasOpen || selIdea ? 'hide ideas' : 'see ideas'), h('img', { class: 'hand', src: 'icons/hand.png', alt: '', width: '35', height: '16' })));
     return h('div', { class: 'dp-sec' }, h('div', { class: 'dp-sh' }, 'Plan', h('span', null, parts.length > 1 ? 'Drag ⋮⋮ to reorder' : '')),
       h('span', { id: 'dp-move-help', class: 'vh' }, 'Press Space to pick up, the arrow keys to move, Space again to drop, Escape to cancel.'),
-      h('div', { class: 'dp-list' }, ...fixed.map(lock), ...lines, ...late.map(lock), h('div', { class: 'dp-row dp-add' }, h('span', { class: 'dp-grip', 'aria-hidden': 'true' }, '+'), add, nIdeas || S.s.place ? see : null)));
+      h('div', { class: 'dp-list' }, ...fixed.map(lock), ...lines, ...late.map(lock), h('div', { class: 'dp-row dp-add' }, h('span', { class: 'dp-grip', 'aria-hidden': 'true' }, '+'), add)), nIdeas || S.s.place ? see : null);
   }
 
   /* Where you sleep: nothing yet (search a site, mark it booked, or book on arrival), the form, or the stay with Edit. */
