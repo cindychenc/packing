@@ -2325,3 +2325,8 @@ body.fs .fs-main { top: 0; }
 .planner.fs .tl.tuck .ftab:not(.on):not(.tl-all):hover, .planner.fs .tl.tuck .ftab:not(.on):not(.tl-all):hover b { transition-delay: .3s; }
 /* the trip switcher is a pill, like the round Share and avatar beside it */
 .tbar .tsw-btn { border-radius: 999px; padding: 4px 14px 4px 16px; }
+/* the ticket stays clear of the pocket: the story keeps to two lines (as on board A3) */
+.tk-msg { padding: 10px 20px 0; margin-bottom: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ov-hd.tk { padding: 22px 22px 24px; }
+.tk-top { padding: 2px 0 10px; }
+.tk-row { padding: 8px 0; }

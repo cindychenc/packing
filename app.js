@@ -1490,7 +1490,7 @@
       h('div', { class: 'ov-hd tk' }, h('div', { class: 'tk-sh', 'aria-hidden': 'true' }, h('div', { class: 'tk-bg' })),
         h('div', { class: 'tk-top' }, h('h1', { class: 'tk-t' }, t.name || 'Trip'), tripActs),
         h('dl', { class: 'tk-row' }, h('div', null, h('dt', null, 'From'), h('dd', null, datesL)), h('div', null, h('dt', null, 'To'), h('dd', null, stopsL))),
-        t.subtitle ? h('p', { class: 'tk-msg' }, t.subtitle) : null,
+        t.subtitle ? h('p', { class: 'tk-msg', title: t.subtitle }, t.subtitle) : null,
         h('div', { class: 'tk-row tk-ft' }, h('span', null, 'boringcase'), h('span', null, 'trip planner'))),
       ovPocket());
     return h('section', { class: 'planner fs all ov' + (allBig ? ' bigmap' : ''), style: { '--pc': '#4A453D', '--pl': '#ECE8DF', '--pt': '#F6F3EC' } },
