@@ -1958,14 +1958,19 @@
     if (stayForm && stayForm.lat != null && stayForm.day === selDay) hotels.push({ lat: stayForm.lat, lng: stayForm.lng, title: stayForm.name || 'Your stay' });
     const fit = pins.concat(hotels);
     const pad = mapPad(true);   // the folder and the day's card cover the left of the map
-    if (fit.length) {
+    const picked = pins.find(x => x.id === selIdea), home = picked && hotels[0];
+    if (picked && home) {   // a picked idea with a stay: the stay, the idea and the line between them, centred
+      m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+      m.fitBounds([[Math.min(home.lng, picked.lng), Math.min(home.lat, picked.lat)], [Math.max(home.lng, picked.lng), Math.max(home.lat, picked.lat)]], { padding: pad, maxZoom: 14, duration: 600 });
+    } else if (picked) {    // a picked idea alone: centred, no further out than now
+      m.easeTo({ center: [picked.lng, picked.lat], zoom: Math.max(m.getZoom(), 12), padding: pad, duration: 600 });
+    } else if (fit.length) {
       let a = [pt.lng, pt.lat], b = [pt.lng, pt.lat];
       fit.forEach(x => { a = [Math.min(a[0], x.lng), Math.min(a[1], x.lat)]; b = [Math.max(b[0], x.lng), Math.max(b[1], x.lat)]; });
       m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
       m.fitBounds([a, b], { padding: pad, maxZoom: 12, duration: 600 });
     } else m.easeTo({ center: [pt.lng, pt.lat], zoom: 11, padding: pad, duration: 600 });
     // ideas as their stickers, the name underneath; the picked one larger, the rest faded
-    const picked = pins.find(x => x.id === selIdea);
     pins.forEach(x => {
       const on = !!picked && picked.id === x.id;
       const el = h('button', { class: 'pmk-i ' + x.st + (on ? ' on' : picked ? ' dim' : ''), title: x.title, 'aria-label': 'Idea: ' + x.title + (x.status ? ' (' + x.status + ')' : ''), 'aria-pressed': String(on),
@@ -1976,7 +1981,6 @@
     hotels.forEach(x => pmap.marks.push(new pmap.mb.Marker({ element: h('span', { class: 'pmk-i pmk-home', title: x.title, role: 'img', 'aria-label': 'Stay: ' + x.title }, stk('home', '', '#2B2B23'), h('b', null, x.title)),
       anchor: 'top', offset: [0, -25] }).setLngLat([x.lng, x.lat]).addTo(m)));
     // a picked idea and a stay with a place: a dotted line between them, and a rough drive time
-    const home = picked && hotels[0];
     ideaGo(m, home ? [home, picked] : null);
     if (home) {
       const R = Math.PI / 180, dLat = (picked.lat - home.lat) * R, dLng = (picked.lng - home.lng) * R;
