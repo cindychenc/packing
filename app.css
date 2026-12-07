@@ -2290,3 +2290,9 @@ body.fs .fs-main { top: 0; }
 /* the slopes are drawn, not hit: a tab's box takes the pointer, so a tucked tab under its neighbour's slope can still be hovered */
 .planner.fs .tl .ftab::before, .planner.fs .tl .ftab::after { pointer-events: none; }
 .pkt { right: 3px; }
+
+/* Overview (board A3): the trip title and details sit on their own sheet of paper, over the left grid sheet */
+.ov-hd { position: relative; z-index: 2; isolation: isolate; padding-bottom: 24px; }
+.ov-hd::before { content: ""; position: absolute; left: -16px; right: -14px; top: -14px; bottom: 2px; z-index: -1; background: #FCFBF8; border: 1px solid #E6E1D6; border-radius: 2px; transform: rotate(-.5deg); box-shadow: 0 1px 2px rgba(43,39,34,.12), 0 6px 14px -8px rgba(43,39,34,.3); }
+.ov-l > .ov-hd > .tact { position: absolute; top: -2px; right: 0; }
+.ov-hd .all-desc { margin-bottom: 0; }

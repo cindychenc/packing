@@ -1484,9 +1484,10 @@
       h('div', { class: 'itw' }, h('table', { class: 'itg' },
         h('thead', null, h('tr', null, ...['Date', 'Stop', 'Plan', 'Notes'].map((x, k) => h('th', { class: k === 0 ? 'idt' : '', scope: 'col' }, x)))), h('tbody', null, ...rowsOf.map(row)))),
       h('button', { class: 'ov-go', onclick: () => { allFull = true; renderTrip('planner'); } }, 'Open the itinerary ', h('span', { 'aria-hidden': 'true' }, '→')));
-    const left = h('div', { class: 'ov-l' }, tripActs,
-      h('h1', { class: 'all-t' }, t.name || 'Trip'), h('div', { class: 'all-meta' }, metaL),
-      t.subtitle ? h('p', { class: 'all-desc' }, t.subtitle) : null,
+    const left = h('div', { class: 'ov-l' },
+      h('div', { class: 'ov-hd' }, tripActs,   // the title and details on their own sheet of paper, over the grid sheet
+        h('h1', { class: 'all-t' }, t.name || 'Trip'), h('div', { class: 'all-meta' }, metaL),
+        t.subtitle ? h('p', { class: 'all-desc' }, t.subtitle) : null),
       ovPocket());
     return h('section', { class: 'planner fs all ov' + (allBig ? ' bigmap' : ''), style: { '--pc': '#4A453D', '--pl': '#ECE8DF', '--pt': '#F6F3EC' } },
       h('div', { class: 'pfold' }, tl, h('div', { class: 'fpage' }, h('div', { class: 'fpaper' }, h('div', { class: 'ovw' }, left, h('div', { class: 'ov-r' }, card))))), tripRoute(L));
