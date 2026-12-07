@@ -517,7 +517,8 @@ try:
           if (el.classList.contains('f-stop')) on = el.textContent.includes('El Chaltén'); else if (on && el.dataset.day) out.push(el.dataset.day); } return out; }''')
         if 'El Chaltén' not in have and ec:
             page.click(f'.f-row[data-day="{ec[-1]}"]'); page.click('.dp-see'); page.wait_for_selector('.pmi-r:has-text("Mirador Dorotea hike")')
-            ok('most visited here' in page.inner_text('.pmi').lower(), 'no route ideas: Top visited stands in')
+            ok('what most people see here' in page.inner_text('.pmi').lower() and not page.query_selector('.pmi-tab:has-text("Top pick")') and page.is_visible('.pmi-tab.on:has-text("Popular")'),
+               'no route ideas: no Top pick, Popular opens instead')
             page.click('.dp-crumb')
         else: ok(True, '(El Chaltén has route ideas in this run)')
         ok(sugg == '', 'no suggestion while every day at the stop is planned')

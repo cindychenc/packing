@@ -1796,7 +1796,7 @@
     // how active: ticked by hand, more than one if you like
     const tick = label => { const v = label.toLowerCase(), on = prefDraft.fit.includes(v);
       return h('label', { class: 'pmi-ck' }, h('input', { type: 'checkbox', checked: on, onchange: () => { const i = prefDraft.fit.indexOf(v); if (i < 0) prefDraft.fit.push(v); else prefDraft.fit.splice(i, 1); paintSel(); } }), label); };
-    return [h('p', { class: 'pmi-intro' }, 'Pick a few. They’re saved with this trip and shape ', h('b', null, 'For you'), ' at every stop.'),
+    return [h('p', { class: 'pmi-intro' }, 'Choose a few things you enjoy. ', h('b', null, 'For you'), ' will suggest ideas to match at every stop on this trip.'),
       h('div', { class: 'pmi-psec' }, 'Interests'),
       h('div', { class: 'pmi-prefs', role: 'group', 'aria-label': 'Interests' }, ...NTF.loves.map(x => chip(prefDraft.loves.includes(x), x, () => { const i = prefDraft.loves.indexOf(x); if (i < 0) prefDraft.loves.push(x); else prefDraft.loves.splice(i, 1); paintSel(); }))),
       h('div', { class: 'pmi-psec' }, 'How active'),
@@ -1855,6 +1855,7 @@
     const rec = all.filter(REC).slice(0, 6), cats = S ? ['you', 'top'] : [];
     if (S) setTimeout(() => placeIdeas(S.s.place), 0);
     if (selCat && !cats.includes(selCat)) selCat = null;
+    if (S && !rec.length && !selCat) selCat = 'top';   // no ideas from the route here: no Top pick, Popular opens instead
     const whole = closeDay;
     // a day open: the pill on the map goes back to the whole phase (hidden while the stop's location is being edited)
     pmap.tag.replaceChildren(S ? h('button', { class: 'dp-crumb', onclick: whole }, '‹ ' + pmap.phaseTag + ' · whole phase') : pmap.phaseTag + ' · ' + plural(pmap.nStops, 'stop'));
@@ -1887,7 +1888,7 @@
       const gmaps = x => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.title + ', ' + S.s.place);
       const fallback = !rows.length && !selCat;
       const sub = selCat ? CATS[selCat].sub : fallback ? 'Most visited here' : 'Recommended from your route';
-      const tabs = h('div', { class: 'pmi-tabs', role: 'group', 'aria-label': 'Which ideas to show' }, ...ITABS.map(([c, t, ic]) => h('button', { type: 'button', class: 'xf-opt pmi-opt pmi-tab' + (selCat === c ? ' on' : ''), 'aria-pressed': String(selCat === c),
+      const tabs = h('div', { class: 'pmi-tabs', role: 'group', 'aria-label': 'Which ideas to show' }, ...ITABS.filter(([c]) => c || rows.length).map(([c, t, ic]) => h('button', { type: 'button', class: 'xf-opt pmi-opt pmi-tab' + (selCat === c ? ' on' : ''), 'aria-pressed': String(selCat === c),
         title: c === 'you' && prefLabels().length ? 'From what you said you like: ' + prefLabels().join(', ') : '',
         onclick: () => { if (selCat === c) return; selCat = c; selIdea = null; paintSel(); } }, h('span', { class: 'pmi-ti', 'aria-hidden': 'true', html: ic }), steady(t), ringFor('itab:' + (c || 'rec'), selCat === c))));
       const head = [h('div', { class: 'pmi-h' }, h('span', { class: 'pmi-ht' }, 'Ideas for ' + dn + ' · ' + S.s.place), shut),
