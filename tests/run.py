@@ -531,6 +531,21 @@ try:
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")
         ok([d for d in db['days'] if d['id'] == pn[2]][0]['plan'] == 'Grey Glacier boat' and not any(page.query_selector(f'.f-row[data-day="{d}"] .f-see') for d in pn), 'adding the idea puts it on the day')
 
+        # no interests saved yet: For you asks first (interests circled, how active ticked), then saves them with the trip
+        page.evaluate("""() => { const db = JSON.parse(localStorage.getItem('fake:db')); db.trips.find(t => t.name === 'Patagonia').prefs = {}; localStorage.setItem('fake:db', JSON.stringify(db)); }""")
+        page.reload(); page.wait_for_selector('.pcard.live'); page.click('.tl-ph:has-text("Patagonia")'); page.wait_for_selector(f'.f-row[data-day="{pn[0]}"]')
+        page.click(f'.f-row[data-day="{pn[0]}"]'); page.click('.dp-see'); page.click('.pmi-tab:has-text("For you")'); page.wait_for_selector('.pmi-psec')
+        ok([t.strip() for t in page.eval_on_selector_all('.pmi-psec', 'els => els.map(e => e.textContent)')] == ['Interests', 'How active'] and page.is_disabled('.pmi-pgo'),
+           'For you with no interests: pick them first, the button waits')
+        page.click('.pmi-prefs .pmi-opt:has-text("markets")'); page.click('.pmi-ck:has-text("Day hikes")'); page.click('.pmi-ck:has-text("Multi-day treks")')
+        ok(page.inner_text('.pmi-pcount') == '3 picked' and page.is_checked('.pmi-ck:has-text("Day hikes") input'), 'picks are counted, and more than one level of activity can be ticked')
+        page.screenshot(path=str(SHOTS / 'v-prefs.png'))
+        page.click('.pmi-pgo'); page.wait_for_timeout(400)
+        db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))"); pr = [t for t in db['trips'] if t['name'] == 'Patagonia'][0]['prefs']
+        ok(pr.get('loves') == ['markets'] and pr.get('fitness') == 'day hikes, multi-day treks', f'the picks are saved with the trip ({pr!r})')
+        page.wait_for_selector('.pmi-r'); ok(page.is_visible('.pmi-tab.on:has-text("For you")') and not page.query_selector('.pmi-psec'), 'then For you shows its ideas')
+        page.click('.dp-crumb')
+
         # where you sleep: book a stay from a day (search sites, mark booked with a link, auto fill), edit, delete; book on arrival
         page.click(f'.f-row[data-day="{pn[1]}"]'); page.wait_for_selector('.dpan')
         ok('No stay booked' in page.inner_text('.dpan') and page.is_visible('.bk-b'), 'no stay: a Book a stay menu')

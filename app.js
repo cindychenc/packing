@@ -1773,27 +1773,36 @@
   const IMINUS = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>';
   const REC = x => !x.source || x.source === 'route' || x.source === 'mine' || x.source === 'claude';
   const prefLabels = () => { const p = tripData.trip.prefs || {}; const out = (p.loves || []).slice();
-    if (p.fitness && /hike|trek|adventure/i.test(p.fitness)) out.push(String(p.fitness).toLowerCase());
+    fitList(p.fitness).filter(x => /hike|trek|adventure/.test(x)).forEach(x => out.push(x));
     return out.map(x => String(x).toLowerCase()).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 8); };
+  // how active: one or more, kept as "day hikes, multi-day treks" (a trip made with one keeps working)
+  const fitList = v => (Array.isArray(v) ? v : String(v || '').split(/\s*,\s*/)).map(x => String(x).trim().toLowerCase()).filter(Boolean);
   /* For trips made before interests were saved (or without any): pick them here, once for the whole trip. */
   let prefDraft = null;
   function prefPicker() {
     const p = tripData.trip.prefs || {};
-    if (!prefDraft) prefDraft = { loves: (p.loves || []).slice(), fitness: p.fitness || null };
+    if (!prefDraft) prefDraft = { loves: (p.loves || []).slice(), fit: fitList(p.fitness) };
     const NTF = window.SuitcaseNewTrip.FORM;
-    // the same picker as a transfer's Type: plain words, the chosen ones circled in ink
+    // interests: plain words, the chosen ones circled in ink (board I2)
     const chip = (on, label, fn) => h('button', { type: 'button', class: 'xf-opt pmi-opt' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: fn }, steady(label), ringFor('pm:' + label, on));
     const save = async () => {
-      const prefs = Object.assign({}, p, { loves: prefDraft.loves, fitness: prefDraft.fitness });
+      const prefs = Object.assign({}, p, { loves: prefDraft.loves, fitness: prefDraft.fit.join(', ') || null });
       const { error } = await sb.from('trips').update({ prefs }).eq('id', tripData.trip.id);
       if (error) { console.warn('preferences not saved', error.message); }   // still used for this visit
       tripData.trip.prefs = prefs; prefDraft = null; paintSel();
     };
-    const any = prefDraft.loves.length || (prefDraft.fitness && /hike|trek|adventure/i.test(prefDraft.fitness));
-    return [h('p', { class: 'pmi-why' }, 'Pick a few. They’re saved with this trip and used for For you at every stop.'),
-      h('div', { class: 'pmi-prefs' }, ...NTF.loves.map(x => chip(prefDraft.loves.includes(x), x, () => { const i = prefDraft.loves.indexOf(x); if (i < 0) prefDraft.loves.push(x); else prefDraft.loves.splice(i, 1); paintSel(); }))),
-      h('div', { class: 'pmi-prefs' }, ...NTF.fitness.map(x => chip(prefDraft.fitness === x, x, () => { prefDraft.fitness = prefDraft.fitness === x ? null : x; paintSel(); }))),
-      h('div', null, h('button', { class: 'btn small primary', disabled: !any, onclick: save }, 'Show ideas for me'))];
+    const n = prefDraft.loves.length + prefDraft.fit.length;
+    const any = prefDraft.loves.length || prefDraft.fit.some(x => /hike|trek|adventure/.test(x));
+    // how active: ticked by hand, more than one if you like
+    const tick = label => { const v = label.toLowerCase(), on = prefDraft.fit.includes(v);
+      return h('label', { class: 'pmi-ck' }, h('input', { type: 'checkbox', checked: on, onchange: () => { const i = prefDraft.fit.indexOf(v); if (i < 0) prefDraft.fit.push(v); else prefDraft.fit.splice(i, 1); paintSel(); } }), label); };
+    return [h('p', { class: 'pmi-intro' }, 'Pick a few. They’re saved with this trip and shape ', h('b', null, 'For you'), ' at every stop.'),
+      h('div', { class: 'pmi-psec' }, 'Interests'),
+      h('div', { class: 'pmi-prefs', role: 'group', 'aria-label': 'Interests' }, ...NTF.loves.map(x => chip(prefDraft.loves.includes(x), x, () => { const i = prefDraft.loves.indexOf(x); if (i < 0) prefDraft.loves.push(x); else prefDraft.loves.splice(i, 1); paintSel(); }))),
+      h('div', { class: 'pmi-psec' }, 'How active'),
+      h('div', { class: 'pmi-chk', role: 'group', 'aria-label': 'How active' }, ...NTF.fitness.map(tick)),
+      h('div', { class: 'pmi-pfoot' }, h('span', { class: 'pmi-pcount', 'aria-live': 'polite' }, n ? n + ' picked' : 'Nothing picked yet'),
+        h('button', { class: 'pmi-pgo', disabled: !any, onclick: save }, 'Show ideas for me'))];
   }
   let selCat = null;            // the open "Find more" list (you / top), or null for the card's top view
   const moreBusy = {}, moreErr = {};

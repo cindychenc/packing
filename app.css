@@ -1995,3 +1995,27 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .pmk-i img { width: 34px; height: 34px; filter: drop-shadow(0 1px 1px rgba(43,39,34,.16)); }
 .pmk-i.on img { width: 46px; height: 46px; }
 .pmk-home img { width: 38px; height: 38px; }
+
+/* What do you like? (board I2): a note, the interests circled in ink, how active ticked by hand, a count and the button */
+.dpan .fcard .pmi-intro { margin: 14px 0 4px; font-size: 14px; line-height: 1.5; color: #333; }
+.dpan .fcard .pmi-intro b { font-weight: 600; }
+.dpan .fcard .pmi-psec { margin-top: 18px; padding-bottom: 6px; border-bottom: 1px solid var(--ink2); font-family: 'Crimson Pro', Georgia, serif; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); }
+.dpan .fcard .pmi .pmi-prefs { display: flex; flex-wrap: wrap; gap: 16px 26px; padding: 16px 14px 6px; }
+.dpan .fcard .pmi .pmi-prefs .pmi-opt { height: auto; padding: 0; font-size: 14px; line-height: 1.5; }
+.dpan .fcard .pmi .pmi-prefs .pmi-opt .sf-ring { left: -14px; top: -10px; width: calc(100% + 28px); height: calc(100% + 20px); }
+.dpan .fcard .pmi .pmi-prefs .pmi-opt:hover > span:first-child { text-decoration: none; }
+.dpan .fcard .pmi-chk { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 0 0; }
+.dpan .fcard .pmi-ck { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: #333; cursor: pointer; }
+.dpan .fcard .pmi-ck input { appearance: none; -webkit-appearance: none; position: relative; width: 18px; height: 18px; margin: 0; flex: none; border: 1.5px solid #333; border-radius: 0; background: transparent; cursor: pointer; }
+.dpan .fcard .pmi-ck input:checked::after { content: ""; position: absolute; left: 0; top: -9px; width: 24px; height: 24px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 13.2c1.7.7 3.3 2.7 4.8 5.6.3.5.8.5 1.1 0C11.6 12.4 15.4 6.6 21.5 2.2' fill='none' stroke='%232B2722' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M4.6 14.4c1.4.9 2.6 2.4 3.6 4' fill='none' stroke='%232B2722' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat; }
+.dpan .fcard .pmi-ck input:focus-visible { outline: 2px solid #333; outline-offset: 2px; }
+.dpan .fcard .pmi-pfoot { display: flex; align-items: center; gap: 14px; margin-top: 22px; padding: 16px 0; border-top: 1px solid var(--ink2); }
+.dpan .fcard .pmi-pcount { font-size: 13px; color: #6E685E; }
+.dpan .fcard .pmi-pgo { margin-left: auto; height: 40px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--ink2); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.dpan .fcard .pmi-pgo:disabled { opacity: .45; cursor: default; }
+.dpan .fcard .pmi-pgo:focus-visible { outline: 2px solid var(--ink2); outline-offset: 2px; }
+
+/* the three lists: no underline on hover, the icon in the text colour */
+.dpan .fcard .pmi-tab:hover > span, .dpan .fcard .pmi-tab:hover .sf-st { text-decoration: none; }
+.dpan .fcard .pmi-tab .pmi-ti { color: inherit; }
