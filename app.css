@@ -2019,3 +2019,6 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* the three lists: no underline on hover, the icon in the text colour */
 .dpan .fcard .pmi-tab:hover > span, .dpan .fcard .pmi-tab:hover .sf-st { text-decoration: none; }
 .dpan .fcard .pmi-tab .pmi-ti { color: inherit; }
+
+/* where the list comes from: a serif label like the sheet's other section heads */
+.dpan .fcard .pmi-sub { padding: 6px 0 12px; font-family: 'Crimson Pro', Georgia, serif; font-size: 12px; font-weight: 800; letter-spacing: .14em; }
