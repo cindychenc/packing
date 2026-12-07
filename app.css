@@ -2046,3 +2046,12 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 /* the list's label matches the section labels under it */
 .dpan .fcard .pmi-sub { font-size: 11px; }
 .dpan .fcard .xf-opt.pmi-tab:hover > span:not(.xf-ic), .dpan .fcard .xf-opt.pmi-opt:hover > span:not(.xf-ic) { text-decoration: none; }
+
+/* sticker on its circle, as in the reference: a thin ring set a little off-centre behind, the sticker centred;
+   the picked idea fills a phase-colour disc under the sticker, with the ring peeping out */
+.dpan .fcard .pmi-n::before { width: 56px; height: 56px; margin: -28px 0 0 -28px; background: none; border: 1.2px solid var(--pc); transform: translate(3px, 3px); }
+.dpan .fcard .pmi-r.idea:nth-child(even) .pmi-n::before { transform: translate(-3px, 3px); }
+.dpan .fcard .pmi-r.idea.on .pmi-n::before { background: none; border: 1.2px solid var(--pc); }
+.dpan .fcard .pmi-n::after { content: ''; position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--pc); opacity: 0; transition: opacity .15s; }
+.dpan .fcard .pmi-r.idea.on .pmi-n::after { opacity: 1; }
+.dpan .fcard .pmi-stk { z-index: 1; width: 44px; height: 44px; }
