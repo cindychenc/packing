@@ -2022,3 +2022,11 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 
 /* where the list comes from: a serif label like the sheet's other section heads */
 .dpan .fcard .pmi-sub { padding: 6px 0 12px; font-family: 'Crimson Pro', Georgia, serif; font-size: 12px; font-weight: 800; letter-spacing: .14em; }
+
+/* stickers sit on a disc of the phase colour, in the list and on the map */
+.dpan .fcard .pmi-n::before { width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 0; background: var(--pc); }
+.pmk-i img { box-sizing: content-box; padding: 6px; border-radius: 50%; background: var(--pc, #4A453D); }
+
+/* What do you like?: the note under the list's label, in the phase colour */
+.dpan .fcard .pmi-intro { margin: 12px 0 4px; font-size: 15px; color: var(--ink2); }
+.dpan .fcard .pmi-intro b { font-weight: 700; }

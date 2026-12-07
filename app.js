@@ -1966,11 +1966,11 @@
       const on = !!picked && picked.id === x.id;
       const el = h('button', { class: 'pmk-i ' + x.st + (on ? ' on' : picked ? ' dim' : ''), title: x.title, 'aria-label': 'Idea: ' + x.title + (x.status ? ' (' + x.status + ')' : ''), 'aria-pressed': String(on),
         onclick: e => { e.stopPropagation(); selIdea = selIdea === x.id ? null : x.id; paintSel(); } }, h('img', { src: IICON(x.kind), alt: '' }), h('b', null, x.title));
-      pmap.marks.push(new pmap.mb.Marker({ element: el, anchor: 'top', offset: [0, on ? -23 : -17] }).setLngLat([x.lng, x.lat]).addTo(m));
+      pmap.marks.push(new pmap.mb.Marker({ element: el, anchor: 'top', offset: [0, on ? -29 : -23] }).setLngLat([x.lng, x.lat]).addTo(m));
     });
     // where you sleep: the home sticker
     hotels.forEach(x => pmap.marks.push(new pmap.mb.Marker({ element: h('span', { class: 'pmk-i pmk-home', title: x.title, role: 'img', 'aria-label': 'Stay: ' + x.title }, h('img', { src: IICON('home'), alt: '' }), h('b', null, x.title)),
-      anchor: 'top', offset: [0, -19] }).setLngLat([x.lng, x.lat]).addTo(m)));
+      anchor: 'top', offset: [0, -25] }).setLngLat([x.lng, x.lat]).addTo(m)));
     // a picked idea and a stay with a place: a dotted line between them, and a rough drive time
     const home = picked && hotels[0];
     ideaGo(m, home ? [home, picked] : null);
