@@ -1910,8 +1910,9 @@ body.dp-grabbing, body.dp-grabbing * { cursor: grabbing !important; user-select:
 .sf-rw { display: contents; }   /* the ring takes no room in the row */
 .sf-st::after { content: attr(data-t); display: block; font-weight: 600; height: 0; visibility: hidden; user-select: none; pointer-events: none; speak: never; }
 /* the ink ring draws itself in, two strokes, the first time a word is chosen */
-.sf-rw.draw .sf-ring path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sf-ink .42s cubic-bezier(.5, 0, .3, 1) var(--rd, 0ms) forwards; }
-.sf-rw.draw .sf-ring path + path { animation-delay: calc(var(--rd, 0ms) + .3s); animation-duration: .3s; }
+/* one quick loop of the pen: the second stroke picks up just before the first lands, so it reads as one motion */
+.sf-rw.draw .sf-ring path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sf-ink .24s cubic-bezier(.45, .05, .55, .95) var(--rd, 0ms) both; }
+.sf-rw.draw .sf-ring path + path { animation-delay: calc(var(--rd, 0ms) + .19s); animation-duration: .16s; animation-timing-function: cubic-bezier(.2, .6, .35, 1); }
 @keyframes sf-ink { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .sf-rw.draw .sf-ring path { animation: none; stroke-dashoffset: 0; } }
 

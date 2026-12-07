@@ -496,7 +496,7 @@ try:
         inv = page.evaluate('window.__lastInvoke')
         ok(inv['name'] == 'stop-ideas' and inv['body']['kind'] == 'you' and inv['body']['place'] == 'Puerto Natales' and inv['body']['prefs'] == ['outdoor adventure', 'markets', 'multi-day treks']
            and 'Grey Glacier boat' in inv['body']['have'], 'For you asks for that stop with their interests, and what it has')
-        ok('You like outdoor adventure' in page.inner_text('.pmi') and not page.query_selector('.pmi-r:has-text("Grey Glacier boat")') and 'picked from what you like' in page.inner_text('.pmi').lower(),
+        ok('Outdoor Adventure Pick For You' in page.inner_text('.pmi-r:has-text("Sea kayak in the fjord") .pmi-st') and not page.query_selector('.pmi-r:has-text("Grey Glacier boat")') and 'picked from what you like' in page.inner_text('.pmi').lower(),
            'each idea says why, and ones the stop already has are left out')
         page.click('.pmi-r:has-text("Sea kayak in the fjord") .pmi-add'); page.wait_for_timeout(400)
         db = page.evaluate("JSON.parse(localStorage.getItem('fake:db'))")

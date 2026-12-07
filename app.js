@@ -1870,6 +1870,8 @@
       const add = x => { const cur = tripData.days.find(d => d.id === day.id) || day; if (planParts(cur.plan).includes(normIdea(x.text))) return;   // a double click adds it once
         setDayPlan(day.id, cur.plan ? cur.plan + ' · ' + x.text : x.text); };
       const remove = x => setDayPlan(day.id, String(day.plan || '').split(' · ').filter(t => normIdea(t) !== normIdea(x.text)).join(' · '));
+      // why a For you idea is here, on the line above its name: "Day Hike Pick For You"
+      const forYou = r => { const k = String(r || '').replace(/^you like\s+/i, '').trim(); return k ? (k + ' pick for you').replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()) : ''; };
       const pick = x => { selIdea = selIdea === x.id ? null : x.id; paintSel(); };
       const tag = x => x.reason ? h('span', { class: 'pmi-rs' }, h('span', { 'aria-hidden': 'true' }, '✦ '), x.reason) : null;
       const shut = h('button', { class: 'sf-x pmi-x', 'aria-label': 'Close ideas', onclick: () => { ideasOpen = false; selIdea = null; selCat = null; paintSel(); } }, '×');
@@ -1884,9 +1886,8 @@
       const card = x => h('div', { class: 'pmi-r idea ' + x.st + (selIdea === x.id ? ' on' : ''), 'data-id': x.id },
         h('button', { type: 'button', class: 'pmi-n', tabindex: '-1', 'aria-hidden': 'true', onclick: () => pick(x) }, h('img', { class: 'pmi-stk', src: IICON(x.kind), alt: '' })),
         h('div', { class: 'pmi-c' },
-          x.status ? h('em', { class: 'pmi-st' }, x.status) : null,
+          x.status || x.reason ? h('em', { class: 'pmi-st' }, [x.status, forYou(x.reason)].filter(Boolean).join(' • ')) : null,
           h('button', { type: 'button', class: 'pmi-t', 'aria-pressed': String(selIdea === x.id), onclick: () => pick(x) }, x.title),
-          tag(x),
           x.why ? h('span', { class: 'pmi-w' }, x.why) : null,
           x.len ? h('small', { class: 'pmi-dur' }, h('span', { 'aria-hidden': 'true', html: ICLOCK }), x.len) : null,
           h('div', { class: 'pmi-acts' },
@@ -1997,7 +1998,7 @@
   const ringDrawn = new Map();   // key → when it was chosen; a repaint mid-stroke carries on from where it was
   const ringFor = (key, on) => { if (!on) { ringDrawn.delete(key); return null; } if (!ringDrawn.has(key)) ringDrawn.set(key, Date.now());
     const t = Date.now() - ringDrawn.get(key);
-    return t < 700 ? h('span', { class: 'sf-rw draw', style: '--rd:-' + t + 'ms', html: RING }) : h('span', { class: 'sf-rw', html: RING }); };
+    return t < 400 ? h('span', { class: 'sf-rw draw', style: '--rd:-' + t + 'ms', html: RING }) : h('span', { class: 'sf-rw', html: RING }); };
   // a label that keeps its bold width, so choosing a word never shifts the others
   const steady = t => h('span', { class: 'sf-st', 'data-t': t }, t);
   const KSHORT = { site: 'Booking site', rental: 'Rental', direct: 'Direct', camping: 'Camping', other: 'Other' };
