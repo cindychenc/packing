@@ -2296,3 +2296,32 @@ body.fs .fs-main { top: 0; }
 .ov-hd::before { content: ""; position: absolute; left: -16px; right: -14px; top: -14px; bottom: 2px; z-index: -1; background: #FCFBF8; border: 1px solid #E6E1D6; border-radius: 2px; transform: rotate(-.5deg); box-shadow: 0 1px 2px rgba(43,39,34,.12), 0 6px 14px -8px rgba(43,39,34,.3); }
 .ov-l > .ov-hd > .tact { position: absolute; top: -2px; right: 0; }
 .ov-hd .all-desc { margin-bottom: 0; }
+
+/* ── Overview: the trip's details as a ticket (perforated top and bottom, ruled rows, handwritten values) ── */
+@font-face { font-family: 'La Belle Aurore'; src: url('fonts/la-belle-aurore-latin.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+.ov-hd.tk { padding: 30px 22px 30px; margin: 0 -4px; color: #3A3833; }
+.ov-hd.tk::before { content: none; }
+.tk-sh { position: absolute; inset: 0; z-index: -1; transform: rotate(-.5deg); filter: drop-shadow(0 1px 1px rgba(43,39,34,.14)) drop-shadow(0 6px 10px rgba(43,39,34,.12)); pointer-events: none; }
+.tk-bg { position: absolute; inset: 0; border-radius: 10px; background: #F2F0E8;
+  -webkit-mask: linear-gradient(#000 0 0) 0 9px/100% calc(100% - 18px) no-repeat, repeating-linear-gradient(90deg, #000 0 11px, transparent 11px 18px) 8px 0/calc(100% - 16px) 10px no-repeat, repeating-linear-gradient(90deg, #000 0 11px, transparent 11px 18px) 8px 100%/calc(100% - 16px) 10px no-repeat;
+          mask: linear-gradient(#000 0 0) 0 9px/100% calc(100% - 18px) no-repeat, repeating-linear-gradient(90deg, #000 0 11px, transparent 11px 18px) 8px 0/calc(100% - 16px) 10px no-repeat, repeating-linear-gradient(90deg, #000 0 11px, transparent 11px 18px) 8px 100%/calc(100% - 16px) 10px no-repeat; }
+.tk-top { display: flex; align-items: center; gap: 12px; padding: 6px 0 14px; }
+.tk-t { flex: 1; min-width: 0; margin: 0; font-family: 'Inter', system-ui, sans-serif; font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: .005em; text-transform: uppercase; color: #3A3833; overflow-wrap: anywhere; }
+.ov-hd.tk .tact { flex: none; }
+.ov-hd.tk .tact-l, .ov-hd.tk .tact-ch { display: none; }
+.ov-hd.tk .tact-b { width: 40px; height: 40px; padding: 0; justify-content: center; border: 0; border-radius: 50%; background: none; }
+.ov-hd.tk .tact-b > span { color: #3A3833; }
+.ov-hd.tk .tact-b svg { width: 20px; height: 20px; }
+.ov-hd.tk .tact-b:hover, .ov-hd.tk .tact.open .tact-b { background: rgba(58,56,51,.08); }
+.tk-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0; padding: 10px 0; border-top: 1.5px solid #6A665E; }
+.tk-row > div { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.tk-row dt { flex: none; font-family: 'Inter', system-ui, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #4A4740; }
+.tk-row dd { margin: 0; min-width: 0; font-family: 'La Belle Aurore', 'Segoe Script', cursive; font-size: 19px; line-height: 1.5; color: #2B2722; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-msg { margin: 0; padding: 16px 24px 18px; border-top: 1.5px solid #6A665E; font-family: 'La Belle Aurore', 'Segoe Script', cursive; font-size: 19px; line-height: 1.6; color: #2B2722; }
+.tk-ft { display: flex; justify-content: space-between; border-bottom: 1.5px solid #6A665E; font-family: 'Inter', system-ui, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #4A4740; }
+/* every tab's number is the same size, open or tucked (board T) */
+.planner.fs .tl .ftab small, .planner.fs .tl .ftab.on small { font-size: 13px; }
+/* a tucked tab opens only after the pointer rests on it for .3s; it closes straight away */
+.planner.fs .tl.tuck .ftab:not(.on):not(.tl-all):hover, .planner.fs .tl.tuck .ftab:not(.on):not(.tl-all):hover b { transition-delay: .3s; }
+/* the trip switcher is a pill, like the round Share and avatar beside it */
+.tbar .tsw-btn { border-radius: 999px; padding: 4px 14px 4px 16px; }
