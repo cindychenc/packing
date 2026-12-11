@@ -169,69 +169,92 @@
     tripData = null; location.hash = '#/';
   }
 
-  /* ───────────── My trips ───────────── */
+  /* ───────────── My trips ─────────────
+     Board "1 · My trips": each trip a folder (a punched sheet, its phases as tabs down the right edge, a coloured slip of
+     facts clipped on, a few round stickers); Create new trip is a typed sheet and a date slip in a vellum sleeve. */
+  function homeBar() {
+    const you = h('div', { class: 'menu hidden you-menu' }, session ? h('span', { class: 'you-mail' }, session.user.email) : null, h('button', { onclick: signOut }, 'Sign out'));
+    const av = session ? h('button', { class: 'tb-av', 'aria-label': 'You: ' + session.user.email, onclick: e => { e.stopPropagation(); you.classList.toggle('hidden'); } }, (session.user.email || '?').slice(0, 1).toUpperCase()) : null;
+    document.addEventListener('click', () => you.classList.add('hidden'), { once: true });
+    return h('header', { class: 'mt-top' }, h('a', { class: 'mt-word', href: '#/', 'aria-label': 'Suitcase, my trips' }, 'suitcase', h('i', { 'aria-hidden': 'true' }, '✶')),
+      h('div', { class: 'spacer' }), av ? h('div', { class: 'menu-wrap' }, av, you) : null);
+  }
+  const STICKERS = [[[5, 4], [87, 16], [8, 84]], [[88, 4], [6, 70], [84, 88]], [[50, 3], [86, 60], [7, 90]]];
+  const SLIPS = [['#F1E3B4', -2.5, '#A9CDE0'], ['#D6E4DC', 2, '#E9B9A4'], ['#EADCE6', -1.5, '#B9D3B0']];
   async function tripsView() {
     loading();
     const [t, p, d] = await Promise.all([
       sb.from('trips').select('*').order('start_date', { ascending: true, nullsFirst: false }),
-      sb.from('phases').select('id, trip_id, colour, sort'),
-      sb.from('days').select('trip_id, phase_id')
+      sb.from('phases').select('id, trip_id, name, colour, sort'),
+      sb.from('days').select('trip_id, phase_id, idx, location')
     ]);
     const err = t.error || p.error || d.error;
-    if (err) { show(topbar(), h('main', null, h('div', { class: 'notice warn' }, 'Couldn\'t load your trips: ' + errText(err)))); return; }
+    if (err) { show(homeBar(), h('main', { class: 'mt' }, h('div', { class: 'notice warn' }, 'Couldn\'t load your trips: ' + errText(err)))); return; }
     const trips = t.data, today = todayIso();
-    const stripFor = trip => {
-      const days = d.data.filter(x => x.trip_id === trip.id);
-      const counts = {};
-      days.forEach(x => { counts[x.phase_id || ''] = (counts[x.phase_id || ''] || 0) + 1; });
-      const ph = p.data.filter(x => x.trip_id === trip.id);
-      return h('div', { class: 'strip' }, Object.keys(counts).filter(Boolean).map(id => {
-        const phase = ph.find(x => x.id === id);
-        return h('span', { style: { flex: counts[id], background: (phase && phase.colour) || '#C9C9C9' } });
-      }), counts[''] ? h('span', { style: { flex: counts[''], background: 'transparent' } }) : null);
-    };
-    const card = trip => {
+    const pdark = c => { try { return LAYOUT.pairOf(c).dark; } catch (e) { return c || '#6E685E'; } };
+    const stars = n => '* '.repeat(n).trim();
+    const folder = (trip, k) => {
       const total = trip.length_days;
-      let kicker, pill = null;
-      if (!trip.start_date) kicker = 'No dates yet';
-      else if (today < trip.start_date) { const n = diffDays(today, trip.start_date); kicker = n === 1 ? 'Tomorrow' : 'In ' + n + ' days'; }
-      else if (today <= trip.end_date) { kicker = 'Day ' + (diffDays(trip.start_date, today) + 1) + ' of ' + total; pill = h('span', { class: 'pill now dot' }, 'On the trip'); }
-      else kicker = 'Finished';
-      const phaseCount = p.data.filter(x => x.trip_id === trip.id).length;
-      return h('a', { class: 'trip-card', href: '#/trip/' + trip.id },
-        stripFor(trip),
-        h('div', { class: 'body' },
-          h('div', { class: 'kicker' }, kicker),
-          h('div', { class: 'name' }, trip.name),
-          h('div', { class: 'dates' }, trip.start_date ? range(trip.start_date, trip.end_date) : plural(total, 'day') + ' · dates open'),
-          h('div', { class: 'foot' }, pill, h('span', { class: 'pill' }, plural(total, 'day')),
-            phaseCount ? h('span', { class: 'pill' }, plural(phaseCount, 'phase')) : null)));
+      const days = d.data.filter(x => x.trip_id === trip.id).sort((a, b) => a.idx - b.idx);
+      const phases = p.data.filter(x => x.trip_id === trip.id).sort((a, b) => a.sort - b.sort);
+      const stops = [];   // a stop is a run of days in one place
+      days.forEach(x => { const l = (x.location || '').trim(); if (l && stops[stops.length - 1] !== l) stops.push(l); });
+      const short = l => l.split(',')[0].trim();
+      let when;
+      if (!trip.start_date) when = 'Dates open, about ' + plural(total, 'day');
+      else when = range(trip.start_date, trip.end_date);
+      let soon = null;
+      if (trip.start_date && today < trip.start_date) { const n = diffDays(today, trip.start_date); soon = n === 1 ? 'tomorrow' : 'in ' + n + ' days'; }
+      else if (trip.start_date && today <= trip.end_date) soon = 'day ' + (diffDays(trip.start_date, today) + 1) + ' of ' + total;
+      const facts = [plural(total, 'day'), [phases.length ? plural(phases.length, 'phase') : null, stops.length ? plural(stops.length, 'stop') : null].filter(Boolean).join(' · ') || null,
+        stops.length > 1 ? short(stops[0]) + ' → ' + short(stops[stops.length - 1]) : null, soon].filter(Boolean);
+      const [sl, tilt, dot] = SLIPS[k % SLIPS.length];
+      const label = (trip.name || 'Untitled trip') + ', ' + when + ', ' + facts.join(', ') + '. Open';
+      return h('a', { class: 'fold', href: '#/trip/' + trip.id, 'aria-label': label, style: { '--dot': dot } },
+        h('span', { class: 'dots', 'aria-hidden': 'true' }, ...STICKERS[k % STICKERS.length].map(([x, y]) => h('i', { style: { left: x + '%', top: y + '%' } }))),
+        h('div', { class: 'board' }),
+        phases.length ? h('div', { class: 'tabs', 'aria-hidden': 'true' }, ...phases.slice(0, 6).map((ph, i) =>
+          h('span', { class: 'tab', style: { '--tc': pdark(ph.colour) } }, h('b', null, String(i + 1).padStart(2, '0')), (ph.name || 'Phase ' + (i + 1)).split(/[\s,]+/)[0]))) : null,
+        h('div', { class: 'sheet' + (k % 2 ? ' alt' : '') }, h('div', { class: 'stars t' }, stars(14)), h('h2', { class: 'tt' }, trip.name || 'Untitled trip'),
+          h('div', { class: 'when' }, when), h('div', { class: 'stars b' }, stars(14))),
+        h('div', { class: 'slip', style: { '--sl': sl, transform: 'translateY(-50%) rotate(' + tilt + 'deg)' } },
+          h('span', { class: 'sdots', 'aria-hidden': 'true' }, h('i', { style: { right: '14px', top: '-6px' } }), h('i', { style: { left: '58%', bottom: '-7px' } })),
+          h('span', { class: 'pclip', 'aria-hidden': 'true', html: '<svg viewBox="0 0 16 44" fill="none"><path d="M5 16V6a3 3 0 0 1 6 0v28a5 5 0 0 1-10 0V10" stroke="#8E887D" stroke-width="1.8" stroke-linecap="round"/></svg>' }),
+          h('div', { class: 'facts' }, ...facts.map(f => h('span', null, f)))));
+    };
+    // Create new trip: today circled on the date slip, as a place to start
+    const envelope = () => {
+      const now = new Date(), m = now.getMonth() + 1, dd = now.getDate(), wd = now.getDay(), yy = String(now.getFullYear()).slice(2);
+      const row = (items, on, cls) => h('span', { class: 'dv ' + cls }, ...items.map((x, i) => h('span', { class: on(x, i) }, x)));
+      return h('button', { class: 'env', type: 'button', onclick: newTripModal, 'aria-label': 'Create new trip' },
+        h('div', { class: 'env-paper' }, h('div', { class: 'stars t' }, stars(11)), h('h2', { class: 'tt' }, 'Create', h('br'), 'New Trip'), h('div', { class: 'stars b' }, stars(11))),
+        h('div', { class: 'env-card', 'aria-hidden': 'true' },
+          h('span', { class: 'bclip', html: '<svg viewBox="0 0 44 50" fill="none"><path d="M4 2h36v22l-4 4H8l-4-4z" fill="#1F1D1A"/><path d="M12 26c-3 8-3 14 2 18s10 2 8-4M32 26c3 8 3 14-2 18s-10 2-8-4" stroke="#B5AFA4" stroke-width="2" stroke-linecap="round"/></svg>' }),
+          h('div', { class: 'dform' },
+            h('span', { class: 'dl' }, 'Year'), h('span', { class: 'dv yr' }, '20 ', h('b', null, yy[0]), h('b', null, yy[1])),
+            h('span', { class: 'dl' }, 'Month'), row([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], x => x === m ? 'o' : '', 'mo'),
+            h('span', { class: 'dl' }, 'Date'), row(Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0')), (x, i) => i + 1 === dd ? 'o' : '', 'dt'),
+            h('span', { class: 'dl' }, 'Day'), row(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], (x, i) => i === wd ? 'u' : '', 'dy')),
+          h('span', { class: 'holes' }, h('i'), h('i'), h('i'), h('i'))),
+        h('div', { class: 'env-sleeve' }));
     };
     const live = trips.filter(x => !x.archived && (!x.end_date || x.end_date >= today));
     const past = trips.filter(x => !x.archived && x.end_date && x.end_date < today).reverse();
     const archived = trips.filter(x => x.archived);
-    const newCard = h('button', { class: 'new-card', onclick: newTripModal }, h('span', { class: 'plus' }, svg(ICON.plus)), 'New trip');
-
-    let body;
-    if (!trips.length) {
-      body = h('div', { class: 'empty' }, h('div', { class: 'art' }, svg(ICON.map)),
-        h('h2', null, 'Your first trip starts here'),
-        h('p', null, 'Give it a name and dates. You can add phases, places and bookings after.'),
-        h('button', { class: 'btn primary', onclick: newTripModal }, svg(ICON.plus), 'New trip'));
-    } else {
-      body = [
-        h('div', { class: 'trip-grid' }, live.map(card), newCard),
-        past.length ? [h('div', { class: 'section-label' }, 'Past trips'), h('div', { class: 'trip-grid' }, past.map(card))] : null,
-        archived.length ? h('details', { class: 'archived' },
-          h('summary', { class: 'section-label' }, 'Archived · ' + archived.length),
-          h('div', { class: 'trip-grid' }, archived.map(card))) : null
-      ];
-    }
-    show(topbar(), h('main', null,
-      h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'My trips'),
-        trips.length ? h('div', { class: 'sub' }, plural(live.length, 'trip') + ' coming up') : null),
+    let n = 0; const fold = x => folder(x, n++);
+    const body = [
+      h('div', { class: 'shelf' }, live.map(fold), envelope()),
+      past.length ? [h('div', { class: 'section-label' }, 'Past trips'), h('div', { class: 'shelf' }, past.map(fold))] : null,
+      archived.length ? h('details', { class: 'archived' },
+        h('summary', { class: 'section-label' }, 'Archived · ' + archived.length),
+        h('div', { class: 'shelf' }, archived.map(fold))) : null
+    ];
+    const soonN = live.filter(x => x.start_date && x.start_date > today).length;
+    show(homeBar(), h('main', { class: 'mt' },
+      h('div', { class: 'mt-hd' }, h('h1', null, 'My trips'),
+        trips.length ? h('span', { class: 'sub' }, plural(trips.filter(x => !x.archived).length, 'trip') + (soonN ? ' · ' + soonN + ' coming up' : '')) : h('span', { class: 'sub' }, 'Your first trip starts here'),
         h('div', { class: 'spacer' }),
-        trips.length ? h('button', { class: 'btn primary', onclick: newTripModal }, svg(ICON.plus), 'New trip') : null),
+        h('button', { class: 'mt-new', onclick: newTripModal }, '+ New trip')),
       body));
   }
 

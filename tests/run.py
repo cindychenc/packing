@@ -60,12 +60,12 @@ try:
 
         # 2. signed in, no trips
         page.evaluate("localStorage.setItem('fake:signedin','1')"); page.goto(U + '#/'); page.reload()
-        page.wait_for_selector('.empty')
-        ok(page.is_visible('text=Your first trip starts here'), 'empty state')
+        page.wait_for_selector('.mt .env')
+        ok(page.is_visible('text=Your first trip starts here') and not page.query_selector('.mt .fold'), 'empty state: only Create new trip')
         page.screenshot(path=str(SHOTS / '03-empty.png'))
 
         # 3. new trip pop-up: where + dates (range calendar), Next, the sentence, or an empty trip
-        page.click('.empty .btn.primary')
+        page.click('.mt .env')
         page.wait_for_selector('.modal.newtrip')
         nxt = '.nt-foot button:has-text("Next →")'
         ok(page.inner_text('.nt-lbl') == 'NEW TRIP · 1 OF 3' or page.inner_text('.nt-lbl').upper() == 'NEW TRIP · 1 OF 3', 'step label')
@@ -218,26 +218,26 @@ try:
         ok(not page.is_visible('.dates-editor'), 'Done closes the date editor')
 
         # 9. My trips card
-        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
-        ok('Portugal' in page.inner_text('.trip-card'), 'trip card shown')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.mt .fold')
+        ok('Portugal' in page.inner_text('.mt .fold'), 'trip card shown')
         page.screenshot(path=str(SHOTS / '08-trips.png'))
 
         # 9b. a trip without dates, from the pop-up ("Not yet" · 2 weeks)
-        page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
+        page.click('.mt-new'); page.wait_for_selector('.modal.newtrip')
         page.click('.modal .dest-in'); page.keyboard.type('Toky'); page.wait_for_selector('.ac-i:has-text("Tokyo")'); page.keyboard.press('Enter')
         page.click('.seg-btn:has-text("Not yet")'); page.click('.len-pill:has-text("2 weeks")')
         page.click('.modal button:has-text("Next →")'); page.wait_for_selector('.fsec'); page.click('.modal .empty-start'); page.wait_for_selector('.planner')
         ok(page.input_value('#firststop') == 'Tokyo' and page.text_content('.start-t') == 'Japan', 'a single city becomes the first stop, ready to add')
         ok('14 days · no dates yet' in page.inner_text('.tsw-nm small'), 'rough trip created without dates')
-        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card >> nth=1')
-        card = page.inner_text('.trip-card:has-text("Tokyo")')
-        ok('no dates yet' in card.lower() and '14 days · dates open' in card, f'undated trip card ({card!r})')
-        page.click('.trip-card:has-text("Tokyo")'); page.wait_for_selector('.planner')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.mt .fold >> nth=1')
+        card = page.inner_text('.mt .fold:has-text("Tokyo")')
+        ok('dates open, about 14 days' in card.lower() and '14 days' in card, f'undated trip folder ({card!r})')
+        page.click('.mt .fold:has-text("Tokyo")'); page.wait_for_selector('.planner')
         page.click('#firststop')
         ok(page.is_visible('.f-row.gh .f-day:has-text("DAY")') and len(page.query_selector_all('.f-row.gh')) == 2, 'undated trip: days are DAY 1, DAY 2…')
         page.evaluate("location.hash = location.hash.replace(/\\/(itinerary|bookings).*$/, '') + '/itinerary'"); page.wait_for_selector('.itin-empty')
         ok('14 days · no dates yet' in page.inner_text('.itin-empty'), 'undated empty itinerary')
-        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.mt .fold')
 
         # 9c. apply_layout in the fake backend (same rules as the database)
         res = page.evaluate("""async () => {
@@ -254,7 +254,7 @@ try:
         ok(res[0] is None and res[1] == 'LAYOUT_CHANGED' and res[2].startswith('BAD_LAYOUT') and res[3] == 2, f'apply_layout rules ({res})')
 
         # 9d. the Planner: phase timeline + phase cards
-        page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
+        page.click('.mt-new'); page.wait_for_selector('.modal.newtrip')
         page.fill('.modal .dest-in', 'Planner test'); page.click('.seg-btn:has-text("Not yet")'); page.click('.len-pill:has-text("3 weeks")')
         page.click('.modal button:has-text("Next →")'); page.wait_for_selector('.fsec'); page.click('.modal .empty-start'); page.wait_for_selector('.pcard.start')
         rows = lambda: len(page.query_selector_all('.pcard.live .f-row:not(.gh)'))
@@ -380,10 +380,10 @@ try:
         page.set_viewport_size({'width': 420, 'height': 860}); page.wait_for_timeout(200)
         page.screenshot(path=str(SHOTS / '12-planner-phone.png'), full_page=True)
         page.set_viewport_size({'width': 1360, 'height': 900})
-        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.mt .fold')
 
         # 9e. the form → draft-trip (faked) → three routes in a table → tweak one → Build my trip
-        page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
+        page.click('.mt-new'); page.wait_for_selector('.modal.newtrip')
         page.fill('.modal .dest-in', 'Patagonia'); page.click('.seg-btn:has-text("Not yet")'); page.click('.len-pill:has-text("3 weeks")'); page.click('.fp:has-text("Fall")')
         page.click('.modal button:has-text("Next →")'); page.wait_for_selector('.fsec')
         page.click('.fsg:has-text("Solo")'); page.click('.fp:has-text("Outdoor adventure")'); page.click('.fmore'); page.click('.fp:has-text("Markets")'); page.click('.fmore')
@@ -807,10 +807,10 @@ try:
         page.wait_for_selector('.modal.ask'); mt = page.inner_text('.modal.ask')
         ok('Start the trip on Jan 12?' in mt and 'booked items to update' in mt.lower() and 'Bus · Pucón → El Chaltén' in mt, f'a new start date with booked items asks first ({mt!r})')
         page.click('.modal.ask button:has-text("Keep dates")')
-        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.mt .fold')
 
         # 9f. import: a link (private, then a shared sheet), a PDF, then an .xlsx file read in the browser
-        page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
+        page.click('.mt-new'); page.wait_for_selector('.modal.newtrip')
         page.click('.nt-foot button:has-text("Import a plan you have")'); page.wait_for_selector('.imp-link')
         ok('IMPORT A PLAN' in page.inner_text('.nt-lbl').upper() and page.is_disabled('.nt-foot button:has-text("Import plan")') and page.is_disabled('.imp-read') and 'Upload a PDF or CSV' in page.inner_text('.impdrop'),
            'import screen: a link or a PDF / CSV; Read link and Import wait')
@@ -836,8 +836,8 @@ try:
         ok(sorted((x['kind'], x['status'], x.get('ref'), bool(x.get('needs_check'))) for x in xs) == [('bus', 'to book', None, False), ('flight', 'booked', 'LA 97', True)] and all(x['from_route'] for x in xs)
            and [x for x in xs if x['kind'] == 'flight'][0]['day_id'] == days[1]['id'] and [x for x in xs if x['kind'] == 'flight'][0]['date'] == '2027-02-04', f'transfers are added as the route legs ({xs})')
         ok(hg and hg[0]['day_id'] == days[3]['id'] and 'Stay from your plan' not in (days[3].get('notes') or '') and 'maybe Ushuaia' in (days[0].get('notes') or ''), 'a stay the plan names comes in to check, unplaced lines go in the notes')
-        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
-        page.click('.page-head .btn.primary'); page.wait_for_selector('.modal.newtrip')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.mt .fold')
+        page.click('.mt-new'); page.wait_for_selector('.modal.newtrip')
         page.click('.nt-foot button:has-text("Import a plan you have")'); page.wait_for_selector('.imp-link')
         page.set_input_files('.newtrip input[type=file]', files=[{'name': 'Trip.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 fake'}]); page.wait_for_selector('.imp-pl')
         sent = page.evaluate('window.__lastInvoke')
@@ -859,12 +859,12 @@ try:
         page.click('.nt-foot button:has-text("Import plan")'); page.wait_for_selector('.pcard.live')
         ok([e.query_selector('b').text_content() for e in page.query_selector_all('.tl-ph')] == ['Coast', 'Andes'] and 'Apr 5 – Apr 7, 2027' in page.inner_text('.tsw-nm small').replace('Mon, ', '').replace('Wed, ', ''), f"imported trip ({page.inner_text('.tsw-nm small')!r})")
         ok(page.text_content('.trip-head h1') == 'Peru plan' if page.query_selector('.trip-head h1') else True, 'named after the file')
-        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.trip-card')
+        page.click('.tsw-btn'); page.click('.tsw-all'); page.wait_for_selector('.mt .fold')
 
         # 10. delete
-        page.click('.trip-card:has-text("Portugal")'); page.wait_for_selector('.planner')
+        page.click('.mt .fold:has-text("Portugal")'); page.wait_for_selector('.planner')
         page.click('.tl-all'); page.click('.ov-l .tact-b'); page.click('.tact-m .del')
-        page.click('.modal .btn.danger'); page.wait_for_selector('.trip-card')
+        page.click('.modal .btn.danger'); page.wait_for_selector('.mt .fold')
         ok('Portugal' not in page.inner_text('main'), 'trip gone from My trips')
         ok(True, 'trip deleted')
 
