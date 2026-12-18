@@ -171,7 +171,7 @@
 
   /* ───────────── My trips ─────────────
      Board "1 · My trips": each trip a folder (a punched sheet, its phases as tabs down the right edge, a coloured slip of
-     facts clipped on, a few round stickers); Create new trip is a typed sheet and a date slip in a vellum sleeve. */
+     facts clipped on); Create new trip is a typed sheet and a date slip in a vellum sleeve. */
   function homeBar() {
     const you = h('div', { class: 'menu hidden you-menu' }, session ? h('span', { class: 'you-mail' }, session.user.email) : null, h('button', { onclick: signOut }, 'Sign out'));
     const av = session ? h('button', { class: 'tb-av', 'aria-label': 'You: ' + session.user.email, onclick: e => { e.stopPropagation(); you.classList.toggle('hidden'); } }, (session.user.email || '?').slice(0, 1).toUpperCase()) : null;
@@ -179,8 +179,7 @@
     return h('header', { class: 'mt-top' }, h('a', { class: 'mt-word', href: '#/', 'aria-label': 'Suitcase, my trips' }, 'suitcase', h('i', { 'aria-hidden': 'true' }, '✶')),
       h('div', { class: 'spacer' }), av ? h('div', { class: 'menu-wrap' }, av, you) : null);
   }
-  const STICKERS = [[[5, 4], [87, 16], [8, 84]], [[88, 4], [6, 70], [84, 88]], [[50, 3], [86, 60], [7, 90]]];
-  const SLIPS = [['#F1E3B4', -2.5, '#A9CDE0'], ['#D6E4DC', 2, '#E9B9A4'], ['#EADCE6', -1.5, '#B9D3B0']];
+  const SLIPS = [['#F1E3B4', -2.5], ['#D6E4DC', 2], ['#EADCE6', -1.5]];
   async function tripsView() {
     loading();
     const [t, p, d] = await Promise.all([
@@ -208,17 +207,15 @@
       else if (trip.start_date && today <= trip.end_date) soon = 'day ' + (diffDays(trip.start_date, today) + 1) + ' of ' + total;
       const facts = [plural(total, 'day'), [phases.length ? plural(phases.length, 'phase') : null, stops.length ? plural(stops.length, 'stop') : null].filter(Boolean).join(' · ') || null,
         stops.length > 1 ? short(stops[0]) + ' → ' + short(stops[stops.length - 1]) : null, soon].filter(Boolean);
-      const [sl, tilt, dot] = SLIPS[k % SLIPS.length];
+      const [sl, tilt] = SLIPS[k % SLIPS.length];
       const label = (trip.name || 'Untitled trip') + ', ' + when + ', ' + facts.join(', ') + '. Open';
-      return h('a', { class: 'fold', href: '#/trip/' + trip.id, 'aria-label': label, style: { '--dot': dot } },
-        h('span', { class: 'dots', 'aria-hidden': 'true' }, ...STICKERS[k % STICKERS.length].map(([x, y]) => h('i', { style: { left: x + '%', top: y + '%' } }))),
+      return h('a', { class: 'fold', href: '#/trip/' + trip.id, 'aria-label': label },
         h('div', { class: 'board' }),
         phases.length ? h('div', { class: 'tabs', 'aria-hidden': 'true' }, ...phases.slice(0, 6).map((ph, i) =>
           h('span', { class: 'tab', style: { '--tc': pdark(ph.colour) } }, h('b', null, String(i + 1).padStart(2, '0')), (ph.name || 'Phase ' + (i + 1)).split(/[\s,]+/)[0]))) : null,
         h('div', { class: 'sheet' + (k % 2 ? ' alt' : '') }, h('div', { class: 'stars t' }, stars(14)), h('h2', { class: 'tt' }, trip.name || 'Untitled trip'),
           h('div', { class: 'when' }, when), h('div', { class: 'stars b' }, stars(14))),
         h('div', { class: 'slip', style: { '--sl': sl, transform: 'translateY(-50%) rotate(' + tilt + 'deg)' } },
-          h('span', { class: 'sdots', 'aria-hidden': 'true' }, h('i', { style: { right: '14px', top: '-6px' } }), h('i', { style: { left: '58%', bottom: '-7px' } })),
           h('span', { class: 'pclip', 'aria-hidden': 'true', html: '<svg viewBox="0 0 16 44" fill="none"><path d="M5 16V6a3 3 0 0 1 6 0v28a5 5 0 0 1-10 0V10" stroke="#8E887D" stroke-width="1.8" stroke-linecap="round"/></svg>' }),
           h('div', { class: 'facts' }, ...facts.map(f => h('span', null, f)))));
     };

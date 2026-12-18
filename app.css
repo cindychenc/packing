@@ -2345,7 +2345,7 @@ main.mt { padding: 0 40px 60px; }
 .mt-new { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: #2B2722; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .mt-new:focus-visible { outline: 2px solid #2B2722; outline-offset: 3px; }
 .mt .shelf{display:flex;gap:56px;padding:56px 40px 0 48px;align-items:flex-start}
-.mt .fold{position:relative;width:340px;height:460px;flex:none;zoom:.8;cursor:pointer;transition:transform .25s cubic-bezier(.3,.7,.3,1)}
+.mt .fold{position:relative;width:340px;height:460px;flex:none;zoom:.66;cursor:pointer;transition:transform .25s cubic-bezier(.3,.7,.3,1)}
 .mt .fold:hover{transform:translateY(-6px) rotate(-.4deg)}
 .mt .fold:focus-visible{outline:2px solid #2B2722;outline-offset:8px;border-radius:12px}
 .mt .board{position:absolute;inset:0;border-radius:10px 4px 4px 10px;box-shadow:0 1px 2px rgba(43,39,34,.1),0 8px 16px -12px rgba(43,39,34,.22)}
@@ -2373,7 +2373,7 @@ main.mt { padding: 0 40px 60px; }
 .mt .slip .facts span::before{color:#6E685E}
 .mt .pclip{position:absolute;left:2px;top:12px;width:16px;height:44px;transform:rotate(90deg)}
 .mt .grey .snap .rt{background:#E6DFD2}
-.mt .env{position:relative;width:340px;height:460px;flex:none;zoom:.8;cursor:pointer;transition:transform .25s cubic-bezier(.3,.7,.3,1)}
+.mt .env{position:relative;width:340px;height:460px;flex:none;zoom:.66;cursor:pointer;transition:transform .25s cubic-bezier(.3,.7,.3,1)}
 .mt .env:hover{transform:translateY(-6px) rotate(.4deg)}
 .mt .env:focus-visible{outline:2px solid #2B2722;outline-offset:8px;border-radius:6px}
 .mt .env-paper{position:absolute;left:22px;right:30px;top:24px;bottom:28px;background:#EFE9CF;border-radius:2px;padding:30px 24px 0 44px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 1px 1px rgba(43,39,34,.08);
@@ -2424,3 +2424,6 @@ main.mt { padding: 0 40px 60px; }
 @media (max-width: 719px) { .mt-top, main.mt { padding-left: 16px; padding-right: 16px; } .mt .shelf { gap: 40px; justify-content: center; padding-left: 0; } .mt-hd { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .mt .fold, .mt .env { transition: none; } }
 .mt .slip .pclip { top: -5px; left: 4px; }
+
+/* board 1 update: smaller folders, no stickers */
+.mt .shelf { gap: 44px; }
